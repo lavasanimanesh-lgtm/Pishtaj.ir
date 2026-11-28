@@ -18,11 +18,11 @@ var sync = read('crm/sync.js');
 var bak = read('crm/backup.js');
 var gate = read('_tools/uat/run-ci-gate.js');
 
-T('VERSION.json = v34.39.68', ver.crm_version === 'v34.39.68', ver.crm_version);
-T('index PTF_CRM_RELEASE = v34.39.68', /window\.PTF_CRM_RELEASE = 'v34\.39\.68'/.test(idx));
-T('sw.js RELEASE = v34.39.68', /RELEASE = 'v34\.39\.68'/.test(sw));
-T('sync.js cache-bust 34.39.68', /sync\.js\?v=34\.39\.68/.test(idx));
-T('backup.js cache-bust 34.39.68', /backup\.js\?v=34\.39\.68/.test(idx));
+T('VERSION.json = v34.39.69', ver.crm_version === 'v34.39.69', ver.crm_version);
+T('index PTF_CRM_RELEASE = v34.39.69', /window\.PTF_CRM_RELEASE = 'v34\.39\.69'/.test(idx));
+T('sw.js RELEASE = v34.39.69', /RELEASE = 'v34\.39\.69'/.test(sw));
+T('sync.js cache-bust 34.39.69', /sync\.js\?v=34\.39\.69/.test(idx));
+T('backup.js cache-bust 34.39.69', /backup\.js\?v=34\.39\.69/.test(idx));
 
 /* ---------- تشخیص سرور ---------- */
 T('ptfSyncServerStatus تعریف شده', /window\.ptfSyncServerStatus = function/.test(sync));

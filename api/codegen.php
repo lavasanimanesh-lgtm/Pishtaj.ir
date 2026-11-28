@@ -20,7 +20,7 @@ function load_counters($file){
  if(!isset($counters['seq'])) $counters['seq']=[];
  if(!isset($counters['yearSeq'])) $counters['yearSeq']=[];
  $data_dir = __DIR__ . '/../crm/data';
- $keys_map=['CUST'=>'ptf_crm_customers','SUP'=>'ptf_crm_suppliers','P'=>'ptf_crm_products','RFQ'=>'ptf_crm_rfqs','IQI'=>'ptf_crm_inqitems','LEAD'=>'ptf_crm_leads'];
+ $keys_map=['CUST'=>'ptf_crm_customers','SUP'=>'ptf_crm_suppliers','P'=>'ptf_crm_products','RFQ'=>'ptf_crm_rfqs','IQI'=>'ptf_crm_inqitems','LEAD'=>'ptf_crm_leads','OPX'=>'ptf_crm_opex','COM'=>'ptf_crm_commission_records','COMPAY'=>'ptf_crm_commission_records'];
  foreach($keys_map as $pref=>$jsonKey){
   /* v31.7.20 BUG-CODE-DUP-002 (گزارش کارفرما: کد تکراری RFQ/کالا): داده واقعی از مسیر sync
      در crm/data/sync/ ذخیره می‌شود، نه crm/data/ — اسکن قبلی فایل sync را نمی‌دید و

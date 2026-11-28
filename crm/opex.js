@@ -16,8 +16,12 @@
   var K = 'ptf_crm_opex';
   var OPEX_ROW_ID = '_opexRowId';
   var opexRowSeq = 0;
-  window.PTF_OPEX_CATS = ['اجاره‌بها', 'حقوق و دستمزد', 'بیمه', 'مالیات', 'پذیرایی و اداری', 'پورسانت بیرونی', 'ایاب‌ذهاب و ماموریت', 'کارمزد فاکتورساز', 'سایر'];
+  window.PTF_OPEX_CATS = ['اجاره‌بها', 'حقوق و دستمزد', 'بیمه', 'مالیات', 'پذیرایی و اداری', 'پورسانت فروش کارکنان', 'پورسانت بیرونی', 'ایاب‌ذهاب و ماموریت', 'کارمزد فاکتورساز', 'سایر'];
   var COVER_OPEX_CAT = 'کارمزد فاکتورساز';
+
+  function isCommissionOpex(x) {
+    return !!(x && (x.commissionApprovalCd || x.commissionPaymentCd));
+  }
 
   function oAll() { return getData(K) || []; }
   function canFin() { try { return !!(roleDef() || {}).finance; } catch (e) { return false; } }
@@ -239,6 +243,9 @@
      هزینهٔ یک‌بارهٔ بدون چک همان لحظه نقد است — صفر کردن سراسریِ پرداخت‌نشده ممنوع. */
   function opexCashReady(x) {
     if (!x) return false;
+    if (isCommissionOpex(x)) {
+      return !!(x.commissionPaymentCd || x.st === 'settled');
+    }
     var linked = !!(x.chequeCd || x.payHow === 'cheque' || opexChequeForRow(x));
     if (x.tplId || linked) {
       if (linked) {
@@ -645,6 +652,10 @@
     if (!canFin() || !key) return;
     var all = oRows(), rec = opexFindRow(all, cd, rowId, true);
     if (!rec) return;
+    if (isCommissionOpex(rec)) {
+      alert('⛔ اسناد تسویه پورسانت فروش برای حفظ یکپارچگی مالی فقط از تب «پورسانت فروش» مدیریت می‌شوند و حذف تنها سند تسویه مجاز نیست.');
+      return;
+    }
     var file = (rec.files || []).filter(function (x) { return x.key === key; })[0] || {};
     if (!confirm('پیوست «' + (file.name || 'فایل') + '» حذف شود؟')) return;
     rec.files = (rec.files || []).filter(function (x) { return x.key !== key; });
@@ -763,6 +774,10 @@
       alert('این ردیف از فاکتور خرید پوششی ساخته شده است. برای حذف، همان فاکتور را در حساب تأمین‌کننده ابطال کنید.');
       return;
     }
+    if (isCommissionOpex(rec)) {
+      alert('این ردیف از تسویه پورسانت فروش ساخته شده است. برای حفظ تطابق خزانه و پورسانت، ابطال آن را فقط از تب «پورسانت فروش» انجام دهید.');
+      return;
+    }
     if (typeof window.ptfFinanceAssertWritable === 'function' && !window.ptfFinanceAssertWritable(rec.month, { action: 'حذف هزینه جاری' }).ok) return;
     var recurring = !!(rec.recurringKey || rec.serverMaterialized || rec.shareholderSalary || rec.autoApplied || rec.tplId);
     if (recurring) {
@@ -831,6 +846,10 @@
     if (!rec || !opexRowActive(rec)) return;
     if (rec.fromCoverInvoice || rec.coverInvoiceCd) {
       alert('این ردیف از فاکتور خرید پوششی ساخته شده است. مبلغ کارمزد را از همان فاکتور ویرایش کنید.');
+      return;
+    }
+    if (isCommissionOpex(rec)) {
+      alert('این ردیف از تسویه پورسانت فروش ساخته شده است و مستقیم ویرایش نمی‌شود. برای اصلاح یا ابطال به تب «پورسانت فروش» مراجعه کنید.');
       return;
     }
     if (rec.shareholderSalary || String(rec.recurringKey || '').indexOf('salary:') === 0) {
@@ -1318,6 +1337,7 @@
         (x.dealRef ? ' <span class="bd" style="background:#ecfdf5;color:#166534;font-size:10px">📁 پرونده فروش</span>' : '') +
         (x.autoApplied ? ' <span class="bd" style="background:#e0f2fe;color:#0369a1;font-size:10px">🤖 خودکار</span>' : '') +
         (isCoverOpex(x) ? ' <span class="bd" style="background:#fff7ed;color:#c2410c;font-size:10px">از فاکتور پوششی</span>' : '') +
+        (isCommissionOpex(x) ? ' <span class="bd" style="background:#ecfeff;color:#0e7490;font-size:10px">💸 از تسویه پورسانت</span>' : '') +
         (opexSettled(x) ? ' <span class="bd" style="background:#ecfdf5;color:#166534;font-size:10px">تسویه شد</span>' : (opexSettlementRequired(x) ? ' <span class="bd" style="background:#fef3c7;color:#b45309;font-size:10px">در انتظار تسویه</span>' : '')) +
         (x.chequeCd ? ' <span class="bd" style="background:#fff7ed;color:#c2410c;font-size:10px">چک ' + escP(x.chequeCd) + '</span>' : '') +
         (x.desc ? ' <small style="color:#64748b">' + escP(x.desc) + '</small>' : '') +
@@ -1327,8 +1347,8 @@
         '<span class="opex-row-actions" role="group" aria-label="عملیات هزینه ' + escP(x.cat || '') + '">' +
         opexAction('attach', '📎', fileCount ? fileCount + ' سند' : 'سند', 'مدیریت قبض، رسید پرداخت، چک یا فاکتورهای این ردیف', 'ptfOpexAttachOpen(\'' + cdArg + '\',\'' + rowArg + '\')', false) +
         (opexSettlementRequired(x) && !opexSettled(x) ? opexAction('settle', '✔', 'تسویه', isCoverOpex(x) ? 'تسویه کارمزد فاکتورساز و ثبت مدرک پرداخت' : 'تسویه هزینه تکرارشونده، ثبت مدرک پرداخت و خروج از خزانه', 'ptfOpexSettle(\'' + cdArg + '\',\'' + rowArg + '\')', true) : '') +
-        (isCoverOpex(x) ? '' : opexAction('edit', '✏️', 'اصلاح', 'اصلاح همین ردیف هزینهٔ جاری', 'ptfOpexEdit(\'' + cdArg + '\',\'' + rowArg + '\')', false)) +
-        (isCoverOpex(x) ? '' : opexAction('delete', '🗑', 'حذف', 'حذف همین ردیف هزینهٔ جاری', 'ptfOpexDel(\'' + cdArg + '\',\'' + rowArg + '\')', false)) +
+        ((isCoverOpex(x) || isCommissionOpex(x)) ? '' : opexAction('edit', '✏️', 'اصلاح', 'اصلاح همین ردیف هزینهٔ جاری', 'ptfOpexEdit(\'' + cdArg + '\',\'' + rowArg + '\')', false)) +
+        ((isCoverOpex(x) || isCommissionOpex(x)) ? '' : opexAction('delete', '🗑', 'حذف', 'حذف همین ردیف هزینهٔ جاری', 'ptfOpexDel(\'' + cdArg + '\',\'' + rowArg + '\')', false)) +
         '</span></div>';
     }).join('');
     var tplRows = tpls().map(function (t) {
