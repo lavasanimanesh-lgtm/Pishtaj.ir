@@ -2298,6 +2298,92 @@ switch ($action) {
         ));
         break;
 
+    /* ═══ v34.39.69 (INDEXNOW-PUSH): ارسال آنی URLها به موتورهای جستجو و AI (Bing/Copilot/Yandex/IndexNow) ═══ */
+    case 'indexnow_push':
+        $keyId = 'f8a3c91e74d205b69e1c4a82d70f35b1';
+        $keyFile = $ROOT . '/' . $keyId . '.txt';
+        if (!is_file($keyFile) || trim((string)@file_get_contents($keyFile)) !== $keyId) {
+            jerr('فایل کلید تایید IndexNow در ریشهٔ سایت یافت نشد یا نامعتبر است.');
+        }
+        $rawUrls = trim((string)($_POST['urls'] ?? ''));
+        $scope = trim((string)($_POST['scope'] ?? 'all'));
+        $urlList = array();
+        if ($rawUrls !== '') {
+            $parts = preg_split('/[\r\n,\s]+/', $rawUrls, -1, PREG_SPLIT_NO_EMPTY);
+            foreach ($parts as $u) {
+                $u = trim($u);
+                if (strpos($u, '/') === 0) $u = 'https://pishtaj.ir' . $u;
+                if (preg_match('#^https://pishtaj\.ir/#i', $u)) $urlList[$u] = true;
+            }
+        } else {
+            $sitemaps = ($scope === 'priority')
+                ? array('sitemap-core.xml', 'sitemap-products.xml', 'sitemap-misc.xml', 'sitemap-en.xml')
+                : array('sitemap-core.xml', 'sitemap-products.xml', 'sitemap-knowledge.xml', 'sitemap-misc.xml', 'sitemap-en.xml', 'sitemap-i18n.xml', 'sitemap.xml');
+            foreach ($sitemaps as $sm) {
+                $smPath = $ROOT . '/' . $sm;
+                if (!is_file($smPath)) continue;
+                $xml = (string)@file_get_contents($smPath);
+                if (preg_match_all('#<loc>\s*(https://pishtaj\.ir/[^<\s]+)\s*</loc>#i', $xml, $mm)) {
+                    foreach ($mm[1] as $loc) {
+                        $urlList[trim($loc)] = true;
+                        if (count($urlList) >= 9500) break 2;
+                    }
+                }
+            }
+        }
+        $urlsFinal = array_keys($urlList);
+        if (!$urlsFinal) {
+            jerr('هیچ آدرس معتبری برای ارسال به IndexNow یافت نشد.');
+        }
+        $payload = json_encode(array(
+            'host' => 'pishtaj.ir',
+            'key' => $keyId,
+            'keyLocation' => 'https://pishtaj.ir/' . $keyId . '.txt',
+            'urlList' => $urlsFinal,
+        ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        $httpCode = 0; $respBody = ''; $netErr = '';
+        if (function_exists('curl_init')) {
+            $ch = curl_init('https://api.indexnow.org/indexnow');
+            curl_setopt_array($ch, array(
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $payload,
+                CURLOPT_HTTPHEADER => array(
+                    'Content-Type: application/json; charset=utf-8',
+                    'User-Agent: PishtajSEO-CMS-IndexNow/1.0 (+https://pishtaj.ir)',
+                ),
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 20,
+                CURLOPT_CONNECTTIMEOUT => 8,
+            ));
+            $respBody = (string)curl_exec($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            if ($respBody === '' && $httpCode === 0) $netErr = (string)curl_error($ch);
+            curl_close($ch);
+        } else {
+            $ctx = stream_context_create(array('http' => array(
+                'method' => 'POST',
+                'header' => "Content-Type: application/json; charset=utf-8\r\nUser-Agent: PishtajSEO-CMS-IndexNow/1.0\r\n",
+                'content' => $payload,
+                'timeout' => 20,
+                'ignore_errors' => true,
+            )));
+            $respBody = (string)@file_get_contents('https://api.indexnow.org/indexnow', false, $ctx);
+            if (isset($http_response_header[0]) && preg_match('#HTTP/\S+\s+(\d{3})#', $http_response_header[0], $hm)) {
+                $httpCode = (int)$hm[1];
+            }
+        }
+        $accepted = in_array($httpCode, array(200, 202), true);
+        cms_log('indexnow_push', 'scope=' . $scope . ' count=' . count($urlsFinal) . ' http=' . $httpCode . ($netErr ? ' err=' . $netErr : ''));
+        jok(array(
+            'accepted' => $accepted,
+            'submitted' => count($urlsFinal),
+            'http_code' => $httpCode,
+            'endpoint' => 'https://api.indexnow.org/indexnow',
+            'error_detail' => $accepted ? '' : ($netErr ?: mb_substr($respBody, 0, 240)),
+        ));
+        break;
+
     case 'status':
         jok([
             'zip' => class_exists('ZipArchive'),
