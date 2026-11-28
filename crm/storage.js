@@ -1776,7 +1776,7 @@ window.ptfPurgeCloudOrphans = function (cb) {
      'ptf_crm_petty', 'ptf_crm_petty_tx', 'ptf_crm_petty_periods', 'ptf_crm_offers', 'ptf_crm_invoices', 'ptf_crm_rfqsmart', 'ptf_crm_deals',
      'ptf_crm_packinglists', 'ptf_crm_inqreads', 'ptf_crm_supplier_finance',
      'ptf_crm_cheques_issued', 'ptf_crm_cheques_received', 'ptf_crm_cheque_books',
-     'ptf_crm_opex', 'ptf_crm_payables', 'ptf_crm_sales_returns', 'ptf_crm_sigprofiles'].forEach(function (k) { storeKeys[k] = true; });
+     'ptf_crm_opex', 'ptf_crm_commission_records', 'ptf_crm_payables', 'ptf_crm_sales_returns', 'ptf_crm_sigprofiles'].forEach(function (k) { storeKeys[k] = true; });
     Object.keys(storeKeys).forEach(function (k) {
       try {
         if (typeof getData === 'function') harvest(getData(k));

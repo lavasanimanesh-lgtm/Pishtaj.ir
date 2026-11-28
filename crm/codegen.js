@@ -226,7 +226,7 @@ function legacyMaxNext(prefix, year){
     var keyMap={
       'CUST':'ptf_crm_customers','SUP':'ptf_crm_suppliers','P':'ptf_crm_products',
       'RFQ':'ptf_crm_rfqs','IQI':'ptf_crm_inqitems','LEAD':'ptf_crm_leads',
-      'OPX':'ptf_crm_opex',
+      'OPX':'ptf_crm_opex','COM':'ptf_crm_commission_records','COMPAY':'ptf_crm_commission_records',
       'CHQ':'ptf_crm_cheques','INV':'ptf_crm_invoices','PAY':'ptf_crm_payables',
       'CMP':'ptf_crm_buycmp','TO':'ptf_crm_offers','CO':'ptf_crm_offers','TC':'ptf_crm_offers'
     };
