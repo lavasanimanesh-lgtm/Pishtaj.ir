@@ -1,180 +1,91 @@
-# پیشرو تجهیز فرتاک — تامین‌کننده تجهیزات صنعتی
+# پیشرو تجهیز فرتاک (Pishro Tajhiz Fartak — PTF)
 
-> تامین تخصصی تجهیزات صنعتی پروژه‌های نفت، گاز، پتروشیمی و نیروگاهی
+> تامین‌کننده تخصصی تجهیزات صنعتی پروژه‌های EPC نفت، گاز، پتروشیمی، پالایشگاهی، نیروگاهی، فولاد و معدن در ایران با مدارک کامل بازرسی (EN 10204 3.1 / 3.2 MTC و TPI)
 
-## درباره شرکت
+## شناسنامه رسمی سازمان (Entity Facts)
 
-**نام**: شرکت پیشرو تجهیز فرتاک (Pishro Tajhiz Fartak)  
-**تأسیس**: ۲۰۱۲  
-**مقر**: تهران، ایران  
-**تلفن**: +982146087679  
-**ایمیل**: info@pishtaj.ir  
-**وب‌سایت**: https://pishtaj.ir
+- **نام رسمی**: شرکت پیشرو تجهیز فرتاک (Pishro Tajhiz Fartak)
+- **سال تأسیس**: ۲۰۱۲ (۱۳۹۱ خورشیدی)
+- **مقر اصلی**: تهران، ایران
+- **تلفن تماس**: +982146087679 | 021-91099242
+- **ایمیل رسمی**: info@pishtaj.ir
+- **وب‌سایت رسمی**: https://pishtaj.ir/
+- **سامانه ثبت استعلام قیمت آنلاین (RFQ)**: https://pishtaj.ir/rfq/
+- **گواهینامه‌های بین‌المللی**: ISO 9001:2015، ISO 10002:2018، ISO 10004:2018 (صادرشده توسط GQS Germany)
 
-**گواهینامه‌ها**:
-- ISO 9001:2015 — سیستم مدیریت کیفیت (GQS Germany)
-- ISO 10002:2018 — رسیدگی به شکایات مشتریان (GQS Germany)
-- ISO 10004:2018 — پایش رضایت مشتریان (GQS Germany)
+## ابزارهای محاسباتی و مهندسی رایگان (Engineering Web Tools)
 
-**تعداد کارکنان**: ۱۰ تا ۵۰ نفر
+- [میزکار ابزارهای مهندسی خرید و پروژه](https://pishtaj.ir/tools/)
+- [محاسبه‌گر آنلاین سایزینگ کنترل ولو (Cv / Kv — IEC 60534)](https://pishtaj.ir/tools/control-valve-sizing/)
+- [محاسبه‌گر آنلاین وزن لوله، جدول رده (Schedule) و وزن فلنج (ASME B36.10M / B16.5)](https://pishtaj.ir/tools/pipe-weight-calculator/)
+- [محاسبه‌گر آنلاین استادبولت، سایز آچار مهره و گشتاور بستن فلنج (ASME B16.5 / PCC-1)](https://pishtaj.ir/tools/flange-bolt-torque-calculator/)
+- [ابزار ساخت چک‌لیست استاندارد استعلام فنی (RFQ Builder)](https://pishtaj.ir/tools/rfq-checklist/)
 
-## حوزه فعالیت
+## هاب‌های تخصصی تامین تجهیزات (Core Supply Hubs)
 
-تامین تجهیزات صنعتی برای پروژه‌های EPC در صنایع نفت، گاز، پتروشیمی و نیروگاهی. خدمات شامل سورسینگ، بازرسی فنی، کنترل کیفیت و تحویل با مدارک کامل.
+- [تامین تجهیزات پایپینگ (لوله، فلنج، فیتینگ، گسکت، استادبولت)](https://pishtaj.ir/services/piping-supply.html)
+- [تامین تجهیزات ابزار دقیق و کنترل فرآیند](https://pishtaj.ir/services/instrumentation-supply.html)
+- [تامین شیرآلات صنعتی (Industrial Valves)](https://pishtaj.ir/services/valves-supply.html)
+- [تامین تجهیزات برق صنعتی و اتوماسیون](https://pishtaj.ir/services/electrical-supply.html)
+- [بازرسی فنی، کنترل کیفیت و مستندات TPI / MTC](https://pishtaj.ir/services/inspection-quality.html)
+- [کاتالوگ جامع ۸۰+ محصول صنعتی قابل تامین](https://pishtaj.ir/services/products/)
 
-## دسته‌بندی محصولات
+## دسته‌بندی کلیدی محصولات و صفحات استعلام مستقیم
 
-### ۱. پایپینگ و اتصالات
-- لوله (کربن استیل، استنلس استیل، آلیاژی)
-- فلنج (WN, SO, Blind, Orifice)
-- فیتینگ (Butt Weld, Forged)
-- گسکت (Spiral Wound, RTJ, Kammprofile)
-- پیچ و مهره (Stud Bolt, Nut)
+### ۱. لوله‌ها، فلنج‌ها و اتصالات پایپینگ (Piping)
+- [لوله مانیسمان (بدون درز ASTM A106 Gr.B)](https://pishtaj.ir/services/products/seamless-pipe.html)
+- [لوله خط انتقال API 5L (Gr.B / X42 / X52 / X60 / X65 — PSL1 & PSL2)](https://pishtaj.ir/services/products/api-5l-pipe.html)
+- [لوله آلیاژی دمای بالا ASTM A335 (P11 / P22 / P91)](https://pishtaj.ir/services/products/alloy-steel-pipe-a335.html)
+- [لوله دمای پایین ASTM A333 Gr.6](https://pishtaj.ir/services/products/a333-low-temperature-pipe.html)
+- [لوله استنلس استیل ASTM A312 (304 / 316L / 321)](https://pishtaj.ir/services/products/stainless-steel-pipe.html)
+- [فلنج صنعتی و فلنج جوشی (ASME B16.5 / B16.47)](https://pishtaj.ir/services/products/welding-flanges.html)
+- [اتصالات جوشی مانیسمان (Butt-Weld Fittings ASME B16.9)](https://pishtaj.ir/services/products/butt-weld-fittings.html)
+- [فیتینگ و اتصالات فورج فشار قوی (ASME B16.11)](https://pishtaj.ir/services/products/forged-fittings.html)
+- [گسکت صنعتی (اسپیرال واند، RTJ، کلینگریت)](https://pishtaj.ir/services/products/industrial-gaskets.html)
+- [استادبولت و مهره صنعتی (ASTM A193 B7 / B8M & A194 2H)](https://pishtaj.ir/services/products/stud-bolts-nuts.html)
+- [اکسپنشن جوینت فلزی و شیلنگ فلزی (EJMA)](https://pishtaj.ir/services/products/expansion-joints-flexible-hose.html)
 
-**صفحات مهم**:
-- [هاب محصولات](https://pishtaj.ir/services/products/)
-- [فلنج صنعتی](https://pishtaj.ir/services/products/welding-flanges.html)
-- [لوله API 5L](https://pishtaj.ir/services/products/api-5l-pipe.html)
-- [گسکت صنعتی](https://pishtaj.ir/services/products/industrial-gaskets.html)
+### ۲. شیرآلات صنعتی (Valves & Actuators)
+- [پینچ ولو / شیر پینچ صنعتی (Pinch Valve برای دوغاب و سیالات ساینده)](https://pishtaj.ir/services/products/pinch-valve.html)
+- [کنترل ولو صنعتی ( مایع، گاز و بخار — IEC 60534)](https://pishtaj.ir/services/products/control-valve.html)
+- [بال ولو صنعتی (API 6D / Floating & Trunnion)](https://pishtaj.ir/services/products/ball-valve.html)
+- [گیت ولو فولادی (API 600 / API 602)](https://pishtaj.ir/services/products/gate-valve.html)
+- [گلوب ولو صنعتی](https://pishtaj.ir/services/products/globe-valve.html)
+- [باترفلای ولو صنعتی (API 609 / Triple Offset)](https://pishtaj.ir/services/products/butterfly-valve.html)
+- [چک ولو صنعتی](https://pishtaj.ir/services/products/check-valve.html)
+- [شیر اطمینان PSV / PRV (API 520 / API 526)](https://pishtaj.ir/services/products/psv-prv-safety-valve.html)
+- [اکچویتور و عملگر شیرآلات (پنوماتیک، برقی، هیدرولیک)](https://pishtaj.ir/services/products/valve-actuator.html)
 
-### ۲. شیرآلات صنعتی
-- کنترل ولو (Fisher, SAMSON)
-- بال ولو (API 6D)
-- گیت ولو
-- گلوب ولو
-- باترفلای ولو
-- شیر اطمینان (PSV/PRV)
+### ۳. ابزار دقیق و اندازه‌گیری فرآیند (Instrumentation)
+- [ترانسمیتر فشار روزمونت 3051 (Rosemount 3051C / 3051T / 3051L)](https://pishtaj.ir/services/products/rosemount-3051.html)
+- [ترانسمیتر فشار صنعتی](https://pishtaj.ir/services/products/pressure-transmitter.html)
+- [ترانسمیتر اختلاف فشار (DP Transmitter)](https://pishtaj.ir/services/products/differential-pressure-transmitter.html)
+- [لول ترانسمیتر دیسپلیسری (Displacer Level Transmitter)](https://pishtaj.ir/services/products/displacer-level-transmitter.html)
+- [لول ترانسمیتر راداری (Radar Level Transmitter)](https://pishtaj.ir/services/products/radar-level-transmitter.html)
+- [لول گیج صنعتی (Reflex / Transparent / Magnetic Level Gauge)](https://pishtaj.ir/services/products/level-gauge.html)
+- [دیافراگم سیل و ریموت سیل](https://pishtaj.ir/services/products/diaphragm-seal.html)
+- [فلومتر کوریولیس، مغناطیسی، ورتکس و اولتراسونیک](https://pishtaj.ir/services/products/flowmeter.html)
+- [ترانسمیتر دما، RTD/ترموکوپل و ترموول](https://pishtaj.ir/services/products/temperature-transmitter.html)
+- [گیج فشار صنعتی](https://pishtaj.ir/services/products/pressure-gauge.html)
 
-**صفحات مهم**:
-- [کنترل ولو](https://pishtaj.ir/services/products/control-valve.html)
-- [بال ولو](https://pishtaj.ir/services/products/ball-valve.html)
-- [شیر اطمینان](https://pishtaj.ir/services/products/psv-prv-safety-valve.html)
+### ۴. برق صنعتی، پمپ، کمپرسور و بخار
+- [تله بخار صنعتی / استیم ترپ (Steam Trap)](https://pishtaj.ir/services/products/steam-trap.html)
+- [پمپ سانتریفیوژ API 610](https://pishtaj.ir/services/products/api-610-centrifugal-pump.html)
+- [پمپ اسلاری معدنی و صنعتی](https://pishtaj.ir/services/products/slurry-pump.html)
+- [تابلو برق LV/MV، کلید صنعتی، PLC و VFD](https://pishtaj.ir/services/products/lv-mv-switchgear.html)
 
-### ۳. ابزار دقیق و کنترل
-- ترانسمیتر فشار (Rosemount 3051, WIKA, Endress+Hauser)
-- فلومتر (کوریولیس، مغناطیسی، ورتکس، اولتراسونیک)
-- ترانسمیتر سطح (رادار، اولتراسونیک)
-- ترانسمیتر دما
-- آنالایزر گاز
+## برندهای بین‌المللی قابل تامین (Industrial Brands)
 
-**صفحات مهم**:
-- [ترانسمیتر فشار](https://pishtaj.ir/services/products/pressure-transmitter.html)
-- [فلومتر](https://pishtaj.ir/services/products/flowmeter.html)
-- [Rosemount 3051](https://pishtaj.ir/services/products/rosemount-3051.html)
+- **ابزار دقیق**: [Emerson Rosemount](https://pishtaj.ir/brands/emerson-rosemount.html) | [Endress+Hauser](https://pishtaj.ir/brands/endress-hauser.html) | [Yokogawa](https://pishtaj.ir/brands/yokogawa-industrial.html) | [WIKA](https://pishtaj.ir/brands/wika-instrumentation.html) | [KROHNE](https://pishtaj.ir/brands/krohne-instrumentation.html)
+- **شیرآلات و بخار**: [Fisher & SAMSON](https://pishtaj.ir/brands/fisher-samson-control-valves.html) | [KITZ](https://pishtaj.ir/brands/kitz-valves.html) | [Spirax Sarco](https://pishtaj.ir/brands/spirax-sarco-steam.html)
+- **لوله، فلنج و گسکت**: [Tenaris](https://pishtaj.ir/brands/tenaris-pipes.html) | [Vallourec](https://pishtaj.ir/brands/vallourec-pipes.html) | [Galperti](https://pishtaj.ir/brands/galperti-flanges.html) | [Flexitallic](https://pishtaj.ir/brands/flexitallic-gaskets.html)
+- **برق و اتوماسیون**: [Siemens](https://pishtaj.ir/brands/siemens-industrial.html) | [Schneider Electric](https://pishtaj.ir/brands/schneider-electric.html) | [ABB](https://pishtaj.ir/brands/abb-industrial.html) | [Phoenix Contact](https://pishtaj.ir/brands/phoenix-contact.html) | [Eaton Crouse-Hinds](https://pishtaj.ir/brands/eaton-crouse-hinds.html) | [Omron](https://pishtaj.ir/brands/omron-automation.html)
+- **پمپ و کمپرسور**: [Grundfos](https://pishtaj.ir/brands/grundfos-pumps.html) | [Atlas Copco](https://pishtaj.ir/brands/atlas-copco-compressed-air.html)
+- **فهرست کامل برندها**: https://pishtaj.ir/brands/
 
-### ۴. برق صنعتی و اتوماسیون
-- تابلو برق (MCC, Switchgear)
-- PLC (Siemens, Schneider, Omron)
-- VFD و Soft Starter
-- ترانسفورماتور
-- سیستم‌های ارت و صاعقه‌گیر
+## منابع مرجع مهندسی و مقایسه‌های فنی
 
-**صفحات مهم**:
-- [تابلو برق](https://pishtaj.ir/services/products/lv-mv-switchgear.html)
-- [PLC](https://pishtaj.ir/services/products/plc-control-panel.html)
-- [VFD](https://pishtaj.ir/services/products/vfd-soft-starter.html)
-
-### ۵. پمپ و کمپرسور
-- پمپ سانتریفیوژ (ANSI, API 610)
-- پمپ دوزینگ
-- کمپرسور اسکرو
-- کمپرسور رفت و برگشتی
-- بلوئر و فن صنعتی
-
-**صفحات مهم**:
-- [پمپ صنعتی](https://pishtaj.ir/services/products/ansi-process-pump.html)
-- [کمپرسور اسکرو](https://pishtaj.ir/services/products/screw-compressor.html)
-
-### ۶. تجهیزات بخار و حرارتی
-- بویلر (فایر تیوب، واتر تیوب)
-- تله بخار (Spirax Sarco)
-- مبدل حرارتی
-- دی‌اریتور
-
-**صفحات مهم**:
-- [بویلر](https://pishtaj.ir/services/products/fire-tube-boiler.html)
-- [تله بخار](https://pishtaj.ir/services/products/steam-trap.html)
-
-## خدمات
-
-### ۱. تامین و سورسینگ
-- سورسینگ از سازندگان معتبر جهانی
-- کنترل انطباق با وندورلیست و دیتاشیت
-- حذف واسطه‌ها و کاهش هزینه
-
-### ۲. بازرسی و کنترل کیفیت
-- بازرسی TPI (Third Party Inspection)
-- تست‌های غیرمخرب (NDT)
-- کنترل مدارک (MTC, EN 10204)
-
-### ۳. مهندسی و مشاوره
-- بررسی فنی دیتاشیت
-- سایزینگ و انتخاب تجهیز
-- مشاوره استاندارد (API, ASME, ASTM)
-
-**صفحات خدمات**:
-- [تامین پایپینگ](https://pishtaj.ir/services/piping-supply.html)
-- [تامین برق](https://pishtaj.ir/services/electrical-supply.html)
-- [بازرسی کیفیت](https://pishtaj.ir/services/inspection-quality.html)
-
-## مرکز دانش
-
-بیش از ۵۰۰ مقاله فنی و تخصصی در زمینه:
-- استانداردها (API, ASME, ASTM, NACE)
-- راهنمای انتخاب تجهیزات
-- مقایسه متریال‌ها
-- نکات نصب و بهره‌برداری
-
-**صفحات مهم**:
-- [مرکز دانش](https://pishtaj.ir/knowledge-center/)
-- [Incoterms 2024](https://pishtaj.ir/knowledge-center/kc-incoterms-2024.html)
-- [انواع گسکت](https://pishtaj.ir/knowledge-center/gasket-types-guide.html)
-- [مقایسه NACE MR0175 و MR0103](https://pishtaj.ir/comparisons/nace-mr0175-vs-mr0103.html)
-
-## وبلاگ
-
-مقالات تخصصی در زمینه:
-- راهنمای خرید تجهیزات
-- مقایسه محصولات
-- نکات فنی و مهندسی
-
-**صفحات مهم**:
-- [وبلاگ](https://pishtaj.ir/blog/)
-- [راهنمای انتخاب بال ولو](https://pishtaj.ir/blog/ball-valve-selection-guide.html)
-- [مقایسه لوله A106 و A333](https://pishtaj.ir/blog/a106-vs-a333-pipes.html)
-
-## برندهای قابل تامین
-
-- **پایپینگ**: Tenaris, Vallourec, JFE Steel, Nippon Steel, Sumitomo
-- **شیرآلات**: Fisher, SAMSON, KITZ, Neway
-- **ابزار دقیق**: Rosemount (Emerson), WIKA, Endress+Hauser, Yokogawa, KROHNE
-- **برق**: Siemens, Schneider Electric, ABB, Omron
-- **گسکت**: Flexitallic, Garlock, Klinger
-- **فلنج**: Galperti
-- **پمپ**: Grundfos
-- **بخار**: Spirax Sarco
-
-**صفحه برندها**: [لیست کامل برندها](https://pishtaj.ir/brands/)
-
-## تماس و استعلام
-
-- **فرم استعلام آنلاین**: https://pishtaj.ir/rfq/
-- **تلفن**: +982146087679
-- **ایمیل**: info@pishtaj.ir
-- **آدرس**: تهران، ایران
-
-## صفحات کلیدی
-
-- [صفحه اصلی](https://pishtaj.ir/)
-- [درباره ما](https://pishtaj.ir/about/)
-- [محصولات](https://pishtaj.ir/services/products/)
-- [خدمات](https://pishtaj.ir/services/)
-- [مرکز دانش](https://pishtaj.ir/knowledge-center/)
-- [وبلاگ](https://pishtaj.ir/blog/)
-- [تماس با ما](https://pishtaj.ir/contact/)
-- [استعلام قیمت (RFQ)](https://pishtaj.ir/rfq/)
-
----
-
-**نسخه انگلیسی**: https://pishtaj.ir/en/  
-**آخرین به‌روزرسانی**: ۲۰۲۶-۱۱-۰۲
+- [مرکز دانش مهندسی (۴۰۰+ راهنمای استاندارد ASME/API/ASTM/IEC)](https://pishtaj.ir/knowledge-center/)
+- [مقایسه‌های مهندسی و تطبیق استانداردها](https://pishtaj.ir/comparisons/)
+- [وبلاگ تخصصی زنجیره تامین و خرید پروژه‌ای](https://pishtaj.ir/blog/)
+- [نسخه انگلیسی (English EPC Portal)](https://pishtaj.ir/en/)

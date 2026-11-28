@@ -1,0 +1,446 @@
+<!doctype html><html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/images/favicon/favicon-32.png"><link rel="icon" type="image/png" sizes="96x96" href="../../assets/images/favicon/favicon-96.png"><link rel="icon" type="image/png" sizes="192x192" href="../../assets/images/favicon/favicon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="../../assets/images/favicon/apple-touch-icon.png"><link rel="shortcut icon" href="../../favicon.ico">
+<title>جدول و محاسبه‌گر استادبولت، سایز آچار و گشتاور فلنج | PTF</title>
+<meta name="description" content="محاسبه‌گر آنلاین تعداد، قطر و طول استاد بولت فلنج (ASME B16.5)، سایز آچار مهره سنگین A194، گشتاور بستن ۳ مرحله‌ای (ASME PCC-1) و شماره رینگ RTJ + ساخت MTO.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://pishtaj.ir/tools/flange-bolt-torque-calculator/">
+<link rel="alternate" hreflang="fa-IR" href="https://pishtaj.ir/tools/flange-bolt-torque-calculator/">
+<link rel="alternate" hreflang="x-default" href="https://pishtaj.ir/tools/flange-bolt-torque-calculator/">
+<meta property="og:locale" content="fa_IR">
+<meta property="og:site_name" content="پیشرو تجهیز فرتاک">
+<meta property="og:title" content="جدول و محاسبه‌گر استادبولت، سایز آچار و گشتاور فلنج | PTF">
+<meta property="og:description" content="محاسبه‌گر آنلاین تعداد، قطر و طول استاد بولت فلنج (ASME B16.5)، سایز آچار مهره سنگین A194، گشتاور بستن ۳ مرحله‌ای (ASME PCC-1) و شماره رینگ RTJ + ساخت MTO.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pishtaj.ir/tools/flange-bolt-torque-calculator/">
+<meta property="og:image" content="https://pishtaj.ir/assets/images/ptf-logo.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="جدول و محاسبه‌گر استادبولت، سایز آچار و گشتاور فلنج | PTF">
+<meta name="twitter:description" content="محاسبه‌گر آنلاین تعداد، قطر و طول استاد بولت فلنج (ASME B16.5)، سایز آچار مهره سنگین A194، گشتاور بستن ۳ مرحله‌ای (ASME PCC-1) و شماره رینگ RTJ + ساخت MTO.">
+<meta name="twitter:image" content="https://pishtaj.ir/assets/images/ptf-logo.png">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+.bt-page{background:#f8fafc;color:#172033}
+.bt-hero{background:radial-gradient(circle at 20% 18%,rgba(239,75,26,.22),transparent 30%),linear-gradient(135deg,#0f172a,#17233a 62%,#243858);color:#fff;padding:128px 0 54px}
+.bt-hero h1{font-size:clamp(24px,3.5vw,40px);line-height:1.4;margin:10px 0 14px;color:#fff}
+.bt-hero p{color:#dbeafe;line-height:2.05;max-width:880px;margin:0;font-size:15px}
+.bt-badges{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.bt-badge{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:900;color:#e0f2fe}
+.bt-wrap{max-width:1120px;margin:28px auto 52px;padding:0 18px}
+.bt-card{background:#fff;border:1px solid #e2e8f0;border-radius:24px;padding:24px;box-shadow:0 14px 38px rgba(15,23,42,.06);margin-bottom:22px}
+.bt-card h2{margin:0 0 12px;color:#0f2744;font-size:22px}
+.bt-card h3{margin:18px 0 8px;color:#ef4b1a;font-size:17px}
+.bt-card p,.bt-card li{color:#334155;line-height:2.05;font-size:14.5px}
+.bt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.bt-field label{display:block;font-size:12.5px;font-weight:900;color:#475569;margin-bottom:6px}
+.bt-field select,.bt-field input{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;font-family:inherit;font-size:13.5px;color:#0f172a}
+.bt-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:18px}
+.bt-kpi{background:linear-gradient(180deg,#f8fafc,#f1f5f9);border:1px solid #dbe3ef;border-radius:16px;padding:14px;text-align:center}
+.bt-kpi.highlight{background:linear-gradient(135deg,#fff7ed,#ffedd5);border-color:#fdba74}
+.bt-kpi small{display:block;font-size:12px;color:#64748b;font-weight:800;margin-bottom:4px}
+.bt-kpi b{font-size:19px;color:#0f2744;direction:ltr;display:inline-block}
+.bt-kpi.highlight b{color:#c2410c;font-size:21px}
+.bt-passes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}
+.bt-pass{background:#f0f9ff;border:1px solid #bae6fd;border-radius:14px;padding:11px 14px;font-size:13px;color:#0c4a6e}
+.bt-pass b{display:block;color:#0369a1;margin-bottom:3px}
+.bt-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.bt-btn{border:0;border-radius:13px;padding:11px 18px;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.bt-btn-primary{background:linear-gradient(135deg,#ef4b1a,#f79400);color:#fff}
+.bt-btn-secondary{background:#0f2744;color:#fff}
+.bt-btn-ghost{background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1}
+.bt-table-wrap{overflow-x:auto;margin-top:12px}
+.bt-table{width:100%;border-collapse:collapse;font-size:13px}
+.bt-table th,.bt-table td{border:1px solid #dbe3ef;padding:9px 10px;text-align:right;vertical-align:middle}
+.bt-table th{background:#f1f5f9;color:#1e293b;font-weight:900}
+.bt-ltr{direction:ltr;text-align:left;unicode-bidi:isolate;font-family:Inter,Tahoma,sans-serif}
+.bt-faq details{background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:13px 16px;margin:9px 0}
+.bt-faq summary{cursor:pointer;font-weight:900;color:#0f172a;font-size:14.5px}
+.bt-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}
+.bt-links a{display:block;text-decoration:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;color:#0f2744;font-weight:900;font-size:13.5px}
+html.ptf-dark .bt-page{background:#0b1120;color:#e2e8f0}
+html.ptf-dark .bt-card{background:#111827;border-color:#1f2937}
+html.ptf-dark .bt-card h2,html.ptf-dark .bt-kpi b,html.ptf-dark .bt-faq summary{color:#f8fafc}
+html.ptf-dark .bt-card p,html.ptf-dark .bt-card li{color:#cbd5e1}
+html.ptf-dark .bt-field select,html.ptf-dark .bt-field input,html.ptf-dark .bt-kpi,html.ptf-dark .bt-faq details,html.ptf-dark .bt-links a{background:#1e293b;border-color:#334155;color:#f1f5f9}
+html.ptf-dark .bt-table th{background:#1e293b;color:#f1f5f9;border-color:#334155}
+html.ptf-dark .bt-table td{border-color:#334155;color:#e2e8f0}
+@media(max-width:760px){.bt-hero{padding:102px 0 38px}.bt-card{padding:17px}}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["Organization","LocalBusiness"],"@id":"https://pishtaj.ir/#organization","name":"شرکت پیشرو تجهیز فرتاک","url":"https://pishtaj.ir/","logo":"https://pishtaj.ir/assets/images/ptf-logo.png","telephone":"+982146087679","areaServed":"IR"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"خانه","item":"https://pishtaj.ir/"},{"@type":"ListItem","position":2,"name":"ابزارهای مهندسی","item":"https://pishtaj.ir/tools/"},{"@type":"ListItem","position":3,"name":"محاسبه‌گر استادبولت و گشتاور فلنج","item":"https://pishtaj.ir/tools/flange-bolt-torque-calculator/"}]},{"@type":"WebApplication","name":"جدول و محاسبه‌گر آنلاین استادبولت، سایز آچار و گشتاور بستن فلنج (ASME B16.5 / PCC-1)","alternateName":"ASME B16.5 Flange Stud Bolt, Wrench Size & PCC-1 Torque Calculator","url":"https://pishtaj.ir/tools/flange-bolt-torque-calculator/","applicationCategory":"EngineeringApplication","operatingSystem":"Web","inLanguage":"fa-IR","description":"محاسبه تعداد، قطر و طول استادبولت فلنج RF و RTJ مطابق ASME B16.5، سایز آچار مهره سنگین A194، گشتاور بستن ۳ مرحله‌ای مطابق ASME PCC-1 و ساخت جدول MTO خرید پیچ و گسکت.","publisher":{"@type":"Organization","@id":"https://pishtaj.ir/#organization","name":"شرکت پیشرو تجهیز فرتاک"},"offers":{"@type":"Offer","price":"0","priceCurrency":"IRR","availability":"https://schema.org/InStock"}},{"@type":"FAQPage","inLanguage":"fa-IR","mainEntity":[{"@type":"Question","name":"فرمول محاسبه سایز آچار مهره سنگین استادبولت (Heavy Hex Nut) چیست؟","acceptedAnswer":{"@type":"Answer","text":"طبق استاندارد ASME B18.2.2 برای مهره‌های شش‌گوش سنگین (ASTM A194 2H/8M)، اندازه دهانه آچار (Across Flats) برابر با 1.5 برابر قطر نامی استادبولت به اضافه 1/8 اینچ است؛ برای مثال استادبولت 3/4 اینچ نیاز به آچار 1-1/4 اینچ (معادل 31.75 یا آچار 32 میلی‌متر) دارد."}},{"@type":"Question","name":"تفاوت طول استادبولت در فلنج RF و فلنج RTJ چیست؟","acceptedAnswer":{"@type":"Answer","text":"در فلنج‌های Ring Type Joint (RTJ) به دلیل وجود شیار رینگ فلزی و فاصله ایستایی بین دو پیشانی فلنج، طول استادبولت معمولاً بین 6 تا 19 میلی‌متر (بسته به سایز و کلاس) بلندتر از فلنج Raised Face (RF) همان کلاس است."}},{"@type":"Question","name":"چرا ضریب اصطکاک روان‌کار (K-Factor) روی گشتاور بستن استادبولت اثر مستقیم دارد؟","acceptedAnswer":{"@type":"Answer","text":"بیش از ۸۰ درصد گشتاور اعمالی صرف غلبه بر اصطکاک رزوه و زیر مهره می‌شود. استفاده از خمیر مولیبدن دی‌سولفید (K=0.12) یا پوشش PTFE (K=0.18) به جای بستن خشک، گشتاور لازم برای رسیدن به پیش‌تنیدگی هدف طبق ASME PCC-1 را تا ۴۰ درصد کاهش داده و از بریدن یا گالینگ رزوه جلوگیری می‌کند."}},{"@type":"Question","name":"توالی صحیح بستن پیچ‌های فلنج طبق ASME PCC-1 چگونه است؟","acceptedAnswer":{"@type":"Answer","text":"بستن باید به روش ضربدری (الگوی ستاره‌ای) در سه مرحله ۳۰ درصد، ۷۰ درصد و ۱۰۰ درصد گشتاور هدف انجام شود و در پایان یک دور چرخشی (Rotational Pass) با ۱۰۰ درصد گشتاور برای جبران شل‌شدگی الاستیک واشر و گسکت تکرار گردد."}}]}]}</script>
+<link rel="stylesheet" href="../../assets/css/discover.css?v=20260919" />
+<script>try{var c=document.cookie,hc=c.indexOf("ptf_theme=")>-1,ckd=c.indexOf("ptf_theme=dark")>-1,wn="";try{wn=window.name||""}catch(e){}var wnd=wn.indexOf("ptf_theme=dark")>-1,wnl=wn.indexOf("ptf_theme=light")>-1;if(ckd||!hc&&(wnd||!wnl&&window.matchMedia&&matchMedia("(prefers-color-scheme:dark)").matches))document.documentElement.classList.add("ptf-dark")}catch(e){}</script><!--ptf-shell-assets--><link rel="stylesheet" href="/assets/css/site-shell.css?v=20260930-1"><script src="/assets/js/site-shell.js?v=20260926-5" defer></script><noscript><style>@media(max-width:790px){#top[data-ptf-shell="header"]{position:static!important}#top[data-ptf-shell="header"] .nav-wrap{height:auto;flex-wrap:wrap}#top[data-ptf-shell="header"] #mainNav{position:static!important;display:flex!important;flex-wrap:wrap;opacity:1!important;visibility:visible!important;transform:none!important;width:100%}#top[data-ptf-shell="header"] .menu-toggle{display:none!important}}</style></noscript><!--/ptf-shell-assets-->
+</head>
+<body class="bt-page">
+<a class="ptf-skip" href="#main-content" data-ptf-skip="yes">رفتن به محتوا</a>
+<header class="site-header" id="top" data-ptf-shell="header">
+    <div class="container nav-wrap">
+      <a class="brand" href="/about/logo-philosophy/" aria-label="فلسفه لوگوی پیشرو تجهیز فرتاک" style="min-height:66px">
+        <img width="54" height="54" loading="eager" src="/assets/images/ptf-logo.png" alt="لوگو شرکت پیشرو تجهیز فرتاک" style="object-fit:contain">
+        <span><b>پیشرو تجهیز فرتاک</b><small>Pishro Tajhiz Fartak</small></span>
+      </a>
+      <button class="menu-toggle" id="menuToggle" aria-label="باز کردن منو" aria-controls="mainNav" aria-expanded="false"><span></span><span></span><span></span></button>
+      <nav class="main-nav" id="mainNav" aria-label="منوی اصلی">
+        <a href="/#home">خانه</a><span class="nav-drop"><a href="/about/" aria-haspopup="true">درباره ما</a><span class="nav-drop-menu"><a href="/news/">اخبار</a><a href="/blog/">وبلاگ</a></span></span><a href="/services/">خدمات</a><span class="nav-drop nav-products"><a href="/services/products/" aria-haspopup="true">محصولات</a><span class="nav-mega" ><span class="nav-mega-col"><b class="nav-mega-head">پایپینگ</b><a href="/services/products/seamless-pipe.html">لوله مانیسمان</a><a href="/services/products/api-5l-pipe.html">لوله API 5L</a><a href="/services/products/stainless-steel-pipe.html">لوله استنلس</a><a href="/services/products/alloy-steel-pipe-a335.html">لوله A335</a><a href="/services/products/a333-low-temperature-pipe.html">لوله A333</a><a href="/services/products/welding-flanges.html">فلنج جوشی</a><a href="/services/products/butt-weld-fittings.html">فیتینگ جوشی</a><a href="/services/products/forged-fittings.html">فیتینگ فورج</a><a href="/services/products/industrial-gaskets.html">گسکت صنعتی</a><a href="/services/products/stud-bolts-nuts.html">استادبولت</a><a href="/services/products/industrial-strainer-filter.html">استرینر</a><a href="/services/products/pipe-supports-spring-hangers.html">ساپورت لوله</a></span><span class="nav-mega-col"><b class="nav-mega-head">شیرآلات</b><a href="/services/products/gate-valve.html">گیت ولو</a><a href="/services/products/globe-valve.html">گلوب ولو</a><a href="/services/products/ball-valve.html">بال ولو</a><a href="/services/products/butterfly-valve.html">باترفلای ولو</a><a href="/services/products/check-valve.html">چک ولو</a><a href="/services/products/control-valve.html">کنترل ولو</a><a href="/services/products/psv-prv-safety-valve.html">شیر اطمینان PSV</a><a href="/services/products/valve-actuator.html">اکچویتور ولو</a></span><span class="nav-mega-col"><b class="nav-mega-head">ابزار دقیق</b><a href="/services/products/rosemount-3051.html">Rosemount 3051</a><a href="/services/products/pressure-transmitter.html">ترانسمیتر فشار</a><a href="/services/products/differential-pressure-transmitter.html">ترانسمیتر DP</a><a href="/services/products/temperature-transmitter.html">ترانسمیتر دما</a><a href="/services/products/pressure-gauge.html">گیج فشار</a><a href="/services/products/flowmeter.html">فلومتر</a><a href="/services/products/coriolis-flowmeter.html">فلومتر کوریولیس</a><a href="/services/products/magnetic-flowmeter.html">فلومتر مغناطیسی</a><a href="/services/products/vortex-flowmeter.html">فلومتر ورتکس</a><a href="/services/products/radar-level-transmitter.html">رادار سطح</a><a href="/services/products/thermowell.html">ترموول</a><a href="/services/products/fixed-gas-detector.html">دتکتور گاز</a></span><span class="nav-mega-col"><b class="nav-mega-head">برق صنعتی</b><a href="/services/products/lv-mv-switchgear.html">تابلو LV/MV</a><a href="/services/products/industrial-circuit-breakers.html">کلید ACB/MCCB</a><a href="/services/products/power-transformer.html">ترانسفورماتور</a><a href="/services/products/vfd-soft-starter.html">VFD و سافت‌استارتر</a><a href="/services/products/industrial-power-instrument-cable.html">کابل صنعتی</a><a href="/services/products/cable-accessories.html">متعلقات کابل</a><a href="/services/products/industrial-ups-battery-charger.html">UPS صنعتی</a><a href="/services/products/plc-control-panel.html">تابلو PLC</a><a href="/services/products/motor-control-center-mcc.html">تابلو MCC</a></span><span class="nav-mega-col"><b class="nav-mega-head">پمپ و کمپرسور</b><a href="/services/products/api-610-centrifugal-pump.html">پمپ API 610</a><a href="/services/products/ansi-process-pump.html">پمپ ANSI</a><a href="/services/products/dosing-metering-pump.html">دوزینگ پمپ</a><a href="/services/products/vertical-multistage-pump.html">پمپ طبقاتی</a><a href="/services/products/slurry-pump.html">پمپ اسلاری</a><a href="/services/products/mechanical-seal.html">مکانیکال سیل</a><a href="/services/products/screw-compressor.html">کمپرسور اسکرو</a><a href="/services/products/reciprocating-compressor.html">کمپرسور رفت‌وبرگشتی</a><a href="/services/products/instrument-air-package.html">هوای ابزار دقیق</a></span><span class="nav-mega-col"><b class="nav-mega-head">بویلر و ثابت</b><a href="/services/products/fire-tube-boiler.html">بویلر فایرتیوب</a><a href="/services/products/water-tube-boiler.html">بویلر واترتیوب</a><a href="/services/products/industrial-burner.html">مشعل صنعتی</a><a href="/services/products/steam-trap.html">تله بخار</a><a href="/services/products/shell-tube-heat-exchanger.html">مبدل Shell &amp; Tube</a><a href="/services/products/plate-heat-exchanger.html">مبدل صفحه‌ای</a><a href="/services/products/pressure-vessel.html">مخزن تحت فشار</a><a href="/services/products/air-cooler-fin-fan.html">ایرکولر</a></span><a class="nav-mega-all" href="/services/products/">همه محصولات قابل تامین</a></span></span><a href="/industries/">صنایع</a><a href="/projects/">پروژه‌ها</a><a href="/knowledge-center/">مرکز دانش</a><a href="/tools/">ابزارها</a><a href="/rfq/">استعلام</a><a href="/#contact">تماس</a>
+        <button class="theme-toggle" id="ptfThemeToggle" type="button" aria-pressed="false" aria-label="تعویض نمای روز و شب" title="روز / شب" data-label="نمای شب"><svg class="tt-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.4 12h2.2M19.4 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></svg><svg class="tt-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5A8.2 8.2 0 1110.5 4 6.6 6.6 0 0020 13.5z"/></svg><span class="tt-txt">نمای شب</span></button>
+      </nav>
+      <a class="header-call" href="tel:02191099242">021-91099242</a>
+      <div class="hdr-actions">
+        <a href="/search/" class="hdr-search" aria-label="جستجو" title="جستجو"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg></a>
+        <a href="/en/" class="lang-switch" aria-label="English — نسخه انگلیسی" title="English"><svg viewBox="0 0 60 45" width="21" height="16" aria-hidden="true" focusable="false" style="border-radius:4px;display:block"><defs><clipPath id="ptfUkC"><rect width="60" height="45"/></clipPath></defs><g clip-path="url(#ptfUkC)"><rect width="60" height="45" fill="#012169"/><path d="M0 0L60 45M60 0L0 45" stroke="#fff" stroke-width="10"/><path d="M0 0L60 45M60 0L0 45" stroke="#C8102E" stroke-width="4"/><path d="M30 0V45M0 22.5H60" stroke="#fff" stroke-width="12"/><path d="M30 0V45M0 22.5H60" stroke="#C8102E" stroke-width="8"/></g></svg></a>
+      </div>
+    </div>
+</header>
+<nav class="ptf-bc" aria-label="مسیر صفحه" data-ptf-bc="yes"><div class="container"><ol><li><a href="/">خانه</a></li><li><a href="/tools/">ابزارها</a></li><li><span aria-current="page">محاسبه‌گر استادبولت و گشتاور فلنج</span></li></ol></div></nav>
+
+<main id="main-content">
+<section class="bt-hero">
+  <div class="container">
+    <h1>محاسبه‌گر آنلاین استادبولت، سایز آچار مهره و گشتاور بستن فلنج صنعتی</h1>
+    <p>ابزار مهندسی پایپینگ، تعمیرات اساسی (Overhaul) و تدارکات خرید برای تعیین دقیق <b>تعداد، قطر و طول استاد بولت</b> فلنج‌های <b>ASME B16.5</b> (سطح RF و RTJ)، <b>سایز آچار مهره سنگین ASTM A194</b>، <b>شماره رینگ گسکت RTJ</b> و محاسبه <b>گشتاور بستن سه‌مرحله‌ای مطابق ASME PCC-1</b> همراه با ساخت لیست MTO سفارش.</p>
+    <div class="bt-badges">
+      <span class="bt-badge">ASME B16.5 / B18.2.2</span>
+      <span class="bt-badge">ASME PCC-1 Bolt Torque</span>
+      <span class="bt-badge">کلاس 150 تا 1500</span>
+      <span class="bt-badge">خروجی MTO استادبولت و گسکت + RFQ</span>
+    </div>
+  </div>
+</section>
+
+<div class="bt-wrap">
+  <section class="bt-card" aria-label="ماشین‌حساب استادبولت و گشتاور">
+    <h2>انتخاب مشخصات اتصال فلنجی (Flanged Joint Input)</h2>
+    <div class="bt-grid">
+      <div class="bt-field">
+        <label for="btNps">سایز فلنج (NPS / DN)</label>
+        <select id="btNps" onchange="window.ptfBtCalc()">
+          <option value="0.5">1/2" (DN15)</option><option value="0.75">3/4" (DN20)</option><option value="1">1" (DN25)</option><option value="1.5">1-1/2" (DN40)</option><option value="2">2" (DN50)</option><option value="3">3" (DN80)</option><option value="4" selected>4" (DN100)</option><option value="6">6" (DN150)</option><option value="8">8" (DN200)</option><option value="10">10" (DN250)</option><option value="12">12" (DN300)</option><option value="14">14" (DN350)</option><option value="16">16" (DN400)</option><option value="18">18" (DN450)</option><option value="20">20" (DN500)</option><option value="24">24" (DN600)</option>
+        </select>
+      </div>
+      <div class="bt-field">
+        <label for="btClass">کلاس فشاری (ASME Class)</label>
+        <select id="btClass" onchange="window.ptfBtCalc()">
+          <option value="150">Class 150</option>
+          <option value="300" selected>Class 300</option>
+          <option value="600">Class 600</option>
+          <option value="900">Class 900</option>
+          <option value="1500">Class 1500</option>
+        </select>
+      </div>
+      <div class="bt-field">
+        <label for="btFace">نوع پیشانی فلنج (Facing)</label>
+        <select id="btFace" onchange="window.ptfBtCalc()">
+          <option value="RF" selected>Raised Face (RF — گسکت اسپیرال واند)</option>
+          <option value="RTJ">Ring Type Joint (RTJ — رینگ فلزی)</option>
+        </select>
+      </div>
+      <div class="bt-field">
+        <label for="btGrade">گرید متریال استادبولت و مهره</label>
+        <select id="btGrade" onchange="window.ptfBtCalc()">
+          <option value="345|ASTM A193 B7 + A194 2H" selected>ASTM A193 Gr.B7 + A194 2H (استاندارد)</option>
+          <option value="275|ASTM A193 B7M + A194 2HM (NACE)">ASTM A193 Gr.B7M + 2HM (سرویس ترش NACE)</option>
+          <option value="345|ASTM A193 B16 + A194 Gr.4/7">ASTM A193 Gr.B16 + A194 Gr.7 (دمای بالا بخار)</option>
+          <option value="240|ASTM A320 L7 + A194 Gr.7L">ASTM A320 Gr.L7 + A194 L7 (دمای پایین LTCS)</option>
+          <option value="310|ASTM A193 B8M Cl.2 + A194 8M">ASTM A193 Gr.B8M Cl.2 + 8M (استنلس 316)</option>
+        </select>
+      </div>
+      <div class="bt-field">
+        <label for="btLub">روان‌کار رزوه و ضریب اصطکاک (K-Factor)</label>
+        <select id="btLub" onchange="window.ptfBtCalc()">
+          <option value="0.12">خمیر مولیبدن دی‌سولفید MoS2 (K = 0.12)</option>
+          <option value="0.15" selected>گریس مس / گرافیت صنعتی (K = 0.15)</option>
+          <option value="0.17">گریس پایه نیکل دمای بالا (K = 0.17)</option>
+          <option value="0.18">پوشش تفلون PTFE / Xylan (K = 0.18)</option>
+        </select>
+      </div>
+      <div class="bt-field">
+        <label for="btJoints">تعداد اتصال فلنجی (Joints)</label>
+        <input type="number" id="btJoints" min="1" step="1" value="5" oninput="window.ptfBtCalc()">
+      </div>
+    </div>
+
+    <div class="bt-kpis" aria-live="polite">
+      <div class="bt-kpi"><small>تعداد استادبولت هر فلنج</small><b id="resBtCount">—</b></div>
+      <div class="bt-kpi"><small>قطر و گام رزوه (UNC / 8UN)</small><b id="resBtDia">—</b></div>
+      <div class="bt-kpi"><small>طول استاندارد استادبولت</small><b id="resBtLen">—</b></div>
+      <div class="bt-kpi"><small>سایز آچار مهره (Heavy Hex)</small><b id="resBtWrench">—</b></div>
+      <div class="bt-kpi"><small>مشخصه گسکت / رینگ RTJ</small><b id="resBtGasket">—</b></div>
+      <div class="bt-kpi highlight"><small>گشتاور هدف نهایی (100%)</small><b id="resBtTorque">—</b></div>
+    </div>
+
+    <div class="bt-passes">
+      <div class="bt-pass"><b>مرحله اول ستاره‌ای (Pass 1 — 30%)</b><span id="resPass1">—</span></div>
+      <div class="bt-pass"><b>مرحله دوم ستاره‌ای (Pass 2 — 70%)</b><span id="resPass2">—</span></div>
+      <div class="bt-pass"><b>مرحله سوم ستاره‌ای (Pass 3 — 100%)</b><span id="resPass3">—</span></div>
+      <div class="bt-pass"><b>جمع کل استادبولت موردنیاز خرید</b><span id="resTotalBolts">—</span></div>
+    </div>
+
+    <div class="bt-actions">
+      <button type="button" class="bt-btn bt-btn-primary" onclick="window.ptfBtAddMto()">+ افزودن استادبولت و گسکت به لیست MTO پروژه</button>
+      <a id="btDirectRfq" class="bt-btn bt-btn-secondary" href="../../rfq/?product=stud-bolts-nuts">استعلام مستقیم همین سایز استادبولت ←</a>
+    </div>
+  </section>
+
+  <section class="bt-card" aria-label="لیست MTO استادبولت و گسکت">
+    <h2>لیست تجمیعی سفارش استادبولت، مهره و گسکت (MTO Builder)</h2>
+    <p>اتصالات مختلف خط لوله را اضافه کنید تا مجموع دقیق تعداد استادبولت (با ۲ مهره سنگین به ازای هر استادبولت) و تعداد گسکت‌ها برای ثبت سفارش آماده شود.</p>
+    <div class="bt-table-wrap">
+      <table class="bt-table">
+        <thead>
+          <tr><th>ردیف</th><th>سایز و کلاس فلنج</th><th>مشخصات استادبولت و مهره</th><th>تعداد کل استادبولت</th><th>گسکت / رینگ</th><th>گشتاور هدف</th><th>حذف</th></tr>
+        </thead>
+        <tbody id="btMtoBody">
+          <tr><td colspan="7" style="text-align:center;color:#64748b">هنوز اتصالی به جدول MTO اضافه نشده است.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="bt-actions">
+      <a id="btMtoRfqLink" class="bt-btn bt-btn-primary" href="../../rfq/?product=stud-bolts-nuts&source=flange-bolt-torque-calculator">ارسال لیست MTO به فرم استعلام قیمت (RFQ) ←</a>
+      <button type="button" class="bt-btn bt-btn-ghost" onclick="window.ptfBtExportCsv()">دانلود فایل CSV (Excel)</button>
+      <button type="button" class="bt-btn bt-btn-ghost" onclick="window.ptfBtClearMto()">پاک‌سازی لیست</button>
+    </div>
+  </section>
+
+  <article class="bt-card">
+    <h2>راهنمای مهندسی ابعاد استادبولت، آچار مهره و گشتاور بستن فلنج (ASME B16.5 &amp; PCC-1)</h2>
+    <p>در پروژه‌های پایپینگ نفت، گاز، پتروشیمی و نیروگاهی، نشتی اتصالات فلنجی یکی از پرهزینه‌ترین چالش‌های راه‌اندازی و تست هیدرواستاتیک است. انتخاب صحیح طول و گرید <a href="../../services/products/stud-bolts-nuts.html">استادبولت و مهره صنعتی (ASTM A193 / A194)</a>، استفاده از <a href="../../services/products/industrial-gaskets.html">گسکت اسپیرال واند یا رینگ RTJ استاندارد</a> روی <a href="../../services/products/welding-flanges.html">فلنج جوشی ASME B16.5</a> و اعمال گشتاور کنترل‌شده با ترکمتر کالیبره، ضامن آب‌بندی ایمن خط لوله است.</p>
+
+    <h3>جدول مرجع سایز آچار مهره شش‌گوش سنگین (Heavy Hex Nut — ASME B18.2.2)</h3>
+    <div class="bt-table-wrap">
+      <table class="bt-table">
+        <thead>
+          <tr><th>قطر استادبولت (inch)</th><th>گام رزوه استاندارد</th><th>سطح مقطع تنش As (mm²)</th><th>سایز آچار اینچی (AF)</th><th>معادل متریک آچار (mm)</th><th>گشتاور نمونه B7 با K=0.15</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="bt-ltr">1/2"</td><td class="bt-ltr">13 UNC</td><td class="bt-ltr">91.5</td><td class="bt-ltr">7/8"</td><td class="bt-ltr">22.2 mm</td><td class="bt-ltr">60 N·m (44 ft·lb)</td></tr>
+          <tr><td class="bt-ltr">5/8"</td><td class="bt-ltr">11 UNC</td><td class="bt-ltr">145.8</td><td class="bt-ltr">1-1/16"</td><td class="bt-ltr">27.0 mm</td><td class="bt-ltr">120 N·m (88 ft·lb)</td></tr>
+          <tr><td class="bt-ltr">3/4"</td><td class="bt-ltr">10 UNC</td><td class="bt-ltr">215.5</td><td class="bt-ltr">1-1/4"</td><td class="bt-ltr">31.8 mm (32)</td><td class="bt-ltr">212 N·m (156 ft·lb)</td></tr>
+          <tr><td class="bt-ltr">7/8"</td><td class="bt-ltr">9 UNC</td><td class="bt-ltr">298.1</td><td class="bt-ltr">1-7/16"</td><td class="bt-ltr">36.5 mm</td><td class="bt-ltr">342 N·m (252 ft·lb)</td></tr>
+          <tr><td class="bt-ltr">1"</td><td class="bt-ltr">8 UNC / 8 UN</td><td class="bt-ltr">390.8</td><td class="bt-ltr">1-5/8"</td><td class="bt-ltr">41.3 mm</td><td class="bt-ltr">514 N·m (379 ft·lb)</td></tr>
+          <tr><td class="bt-ltr">1-1/8"</td><td class="bt-ltr">8 UN</td><td class="bt-ltr">510.0</td><td class="bt-ltr">1-13/16"</td><td class="bt-ltr">46.0 mm</td><td class="bt-ltr">754 N·m (556 ft·lb)</td></tr>
+          <tr><td class="bt-ltr">1-1/4"</td><td class="bt-ltr">8 UN</td><td class="bt-ltr">645.0</td><td class="bt-ltr">2"</td><td class="bt-ltr">50.8 mm</td><td class="bt-ltr">1060 N·m (782 ft·lb)</td></tr>
+          <tr><td class="bt-ltr">1-3/8"</td><td class="bt-ltr">8 UN</td><td class="bt-ltr">795.0</td><td class="bt-ltr">2-3/16"</td><td class="bt-ltr">55.6 mm</td><td class="bt-ltr">1437 N·m (1060 ft·lb)</td></tr>
+          <tr><td class="bt-ltr">1-1/2"</td><td class="bt-ltr">8 UN</td><td class="bt-ltr">962.0</td><td class="bt-ltr">2-3/8"</td><td class="bt-ltr">60.3 mm</td><td class="bt-ltr">1897 N·m (1399 ft·lb)</td></tr>
+          <tr><td class="bt-ltr">1-7/8"</td><td class="bt-ltr">8 UN</td><td class="bt-ltr">1555.0</td><td class="bt-ltr">2-15/16"</td><td class="bt-ltr">74.6 mm</td><td class="bt-ltr">3833 N·m (2827 ft·lb)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>نکات کلیدی فنی در خرید استادبولت و بستن فلنج‌های صنعتی</h3>
+    <ul>
+      <li><b>تفاوت گام رزوه UNC و 8UN در سایز بالای ۱ اینچ:</b> طبق استاندارد <b>ASTM A193</b>، استادبولت‌های تا قطر ۱ اینچ دارای رزوه درشت استاندارد <b>UNC</b> هستند، اما برای قطر `1-1/8"` و بالاتر (در اتصالات پرفشار نفت و گاز) گام ثابت <b>8UN</b> (۸ دندانه در هر اینچ) استاندارد است تا تمرکز تنش ریشه رزوه کاهش یابد و باز و بسته کردن مهره در دمای بالا ساده‌تر شود.</li>
+      <li><b>قانون بیرون‌زدگی رزوه (First Thread Engagement):</b> طول استاندارد استادبولت در ASME B16.5 به‌گونه‌ای محاسبه شده است که پس از سفت شدن کامل دو مهره سنگین (Heavy Hex Nut)، حداقل ۱ تا ۲ گام رزوه از هر طرف مهره بیرون بزند (بدون احتساب پخ سر استادبولت). اگر واشر تخت سخت‌کاری‌شده (ASTM F436) زیر هر دو مهره قرار می‌گیرد، باید ضخامت دو واشر (حدود ۶ تا ۱۰ میلی‌متر) به طول سفارش استادبولت اضافه شود.</li>
+      <li><b>سرویس ترش (Sour Service — NACE MR0175 / ISO 15156):</b> در خطوط حاوی گاز H2S، استفاده از استادبولت معمولی B7 مجاز نیست و باید از گرید کنترل‌سختی‌شده <b>ASTM A193 Gr.B7M</b> (حداکثر سختی 22 HRC) به همراه مهره <b>ASTM A194 Gr.2HM</b> با تنش پیش‌تنیدگی کنترل‌شده استفاده گردد تا از ترک‌خوردگی تنشی سولفیدی (SSC) جلوگیری شود.</li>
+      <li><b>جلوگیری از گالینگ (Galling) در استنلس استیل B8 / B8M:</b> پیچ و مهره‌های استنلس استیل آستنیتی در صورت بستن خشک یا با سرعت بالا دچار جوش سرد رزوه می‌شوند؛ استفاده الزامی از گریس ضدگریپاژ (Anti-Seize) عاری از کلرید و سفت کردن آرام با آچار ترکمتر ضروری است.</li>
+    </ul>
+
+    <h3>لینک‌های مستقیم تامین و ابزارهای مکمل مهندسی</h3>
+    <div class="bt-links">
+      <a href="../../services/products/stud-bolts-nuts.html">خرید استاد بولت و مهره صنعتی (A193 / A194)</a>
+      <a href="../../services/products/welding-flanges.html">خرید فلنج صنعتی و فلنج جوشی ASME B16.5</a>
+      <a href="../../services/products/industrial-gaskets.html">خرید گسکت اسپیرال واند و رینگ RTJ</a>
+      <a href="../../brands/flexitallic-gaskets.html">تامین گسکت صنعتی برند Flexitallic</a>
+      <a href="../../brands/galperti-flanges.html">تامین فلنج فورج برند Galperti</a>
+      <a href="../pipe-weight-calculator/">محاسبه‌گر آنلاین وزن لوله و جدول رده (Schedule)</a>
+      <a href="../control-valve-sizing/">ابزار سایزینگ کنترل ولو (Cv / Kv)</a>
+      <a href="../rfq-checklist/">چک‌لیست استاندارد استعلام فنی (RFQ)</a>
+    </div>
+  </article>
+
+  <section class="bt-card bt-faq" aria-label="پرسش‌های متداول استادبولت و گشتاور">
+    <h2>پرسش‌های متداول استادبولت و گشتاور فلنج</h2>
+    <details open><summary>فرمول محاسبه سایز آچار مهره سنگین استادبولت (Heavy Hex Nut) چیست؟</summary><p>طبق ASME B18.2.2، دهانه آچار مهره سنگین برابر با <b>1.5 × قطر پیچ + 1/8 اینچ</b> است؛ مثلاً برای استادبولت `3/4"` سایز آچار `1-1/4"` (حدود ۳۲ میلی‌متر) و برای استادبولت `1"` سایز آچار `1-5/8"` (۴۱.۳ میلی‌متر) است.</p></details>
+    <details><summary>تفاوت طول استادبولت در فلنج RF و فلنج RTJ چیست؟</summary><p>در فلنج‌های RTJ به دلیل ضخامت رینگ فلزی بیضوی یا هشت‌ضلعی و فاصله بین دو پیشانی فلنج، طول استادبولت بسته به سایز و کلاس ۶ تا ۱۹ میلی‌متر بلندتر از فلنج RF همان کلاس است.</p></details>
+    <details><summary>چرا ضریب اصطکاک روان‌کار (K-Factor) روی گشتاور بستن اثر مستقیم دارد؟</summary><p>بیش از ۸۰٪ گشتاور صرف اصطکاک رزوه و سطح زیر مهره می‌شود؛ انتخاب صحیح روان‌کار (مانند خمیر MoS2 یا پوشش PTFE) گشتاور موردنیاز برای ایجاد نیروی آب‌بندی گسکت را دقیق و ایمن می‌کند.</p></details>
+    <details><summary>توالی صحیح بستن پیچ‌های فلنج طبق ASME PCC-1 چگونه است؟</summary><p>ابتدا پیچ‌ها با دست بسته می‌شوند، سپس به ترتیب ستاره‌ای (ضربدری) در سه مرحله ۳۰٪، ۷۰٪ و ۱۰۰٪ گشتاور هدف سفت شده و در نهایت یک دور گردشی ساعت‌گرد با ۱۰۰٪ گشتاور برای یکنواخت‌سازی بار گسکت اجرا می‌گردد.</p></details>
+  </section>
+</div>
+</main>
+
+<footer data-ptf-shell="footer" id="ptf-site-footer" class="footer" style="background:#111113; color:#cbd5e1; padding:4.5rem 0 2rem; border-top:4px solid var(--red);">
+    <div class="container" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:35px; margin-bottom:3.5rem; text-align:right;">
+      <div>
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:18px;">
+          <img width="54" height="54" loading="lazy" src="/assets/images/ptf-logo.png" alt="لوگو پیشرو تجهیز فرتاک" style="width:54px; height:54px;object-fit:contain">
+          <span style="color:#fff; font-weight:900; font-size:18px;">پیشرو تجهیز فرتاک<small style="display:block; font-size:11px; color:var(--red);">Pishro Tajhiz Fartak</small></span>
+        </div>
+        <p style="font-size:13.5px; color:#94a3b8; line-height:1.8;">تامین‌کننده تخصصی تجهیزات پایپینگ، برق صنعتی و ابزار دقیق برای پروژه‌های ملی نفت، گاز، پتروشیمی، فولاد و نیروگاهی.</p>
+      </div>
+      <div>
+        <b style="color:#fff; font-size:16px; display:block; margin-bottom:16px; border-bottom:2px solid rgba(255,255,255,.1); padding-bottom:8px;">دسترسی سریع پروژه‌ای</b>
+        <div style="display:grid; gap:10px; font-size:14px;">
+          <a href="/suppliers/" style="color:#cbd5e1;">• تامین‌کننده تجهیزات صنعتی</a>
+          <a href="/rfq/" style="color:#cbd5e1;">• سامانه استعلام هوشمند (RFQ)</a>
+          <a href="/tools/" style="color:#cbd5e1;">• میزکار ابزارهای مهندسی</a>
+          <a href="/tools/pipe-weight-calculator/" style="color:#cbd5e1;">• محاسبه‌گر وزن لوله و جدول رده</a>
+        </div>
+      </div>
+      <div>
+        <b style="color:#fff; font-size:16px; display:block; margin-bottom:16px; border-bottom:2px solid rgba(255,255,255,.1); padding-bottom:8px;">حوزه‌های تخصصی تامین</b>
+        <div style="display:grid; gap:10px; font-size:14px;">
+          <a href="/services/products/stud-bolts-nuts.html" style="color:#cbd5e1;">• استادبولت و مهره ASTM A193/A194</a>
+          <a href="/services/products/welding-flanges.html" style="color:#cbd5e1;">• فلنج‌های جوشی ASME B16.5</a>
+          <a href="/services/products/industrial-gaskets.html" style="color:#cbd5e1;">• گسکت اسپیرال واند و رینگ RTJ</a>
+          <a href="/services/products/seamless-pipe.html" style="color:#cbd5e1;">• لوله مانیسمان ASTM A106</a>
+        </div>
+      </div>
+      <div>
+        <b style="color:#fff; font-size:16px; display:block; margin-bottom:16px; border-bottom:2px solid rgba(255,255,255,.1); padding-bottom:8px;">تماس با ما</b>
+        <div style="display:grid; gap:10px; font-size:14px;">
+          <a dir="ltr" href="tel:02146087679" style="color:#ffb033; font-weight:900;">021-46087679</a>
+          <a dir="ltr" href="tel:02191099242" style="color:#ffb033; font-weight:900;">021-91099242</a>
+          <a dir="ltr" href="mailto:info@pishtaj.ir" style="color:#cbd5e1;">info@pishtaj.ir</a>
+        </div>
+      </div>
+    </div>
+    <div style="text-align:center; padding-top:1.5rem; border-top:1px solid rgba(255,255,255,.08); font-size:12.5px; color:#64748b;">© 2026 Pishro Tajhiz Fartak. All rights reserved. · <a href="/sitemap.html" style="color:#94a3b8">نقشه سایت</a></div>
+</footer>
+
+<script>
+(function(){
+  // Bolt tensile stress area As (mm2), diameter (mm), thread label, Heavy Hex AF (inch label + mm)
+  var BOLT_SPECS = {
+    '1/2':  {dMm:12.70, as:91.5,  th:'1/2"-13 UNC',   af:'7/8" (22.2 mm)'},
+    '5/8':  {dMm:15.88, as:145.8, th:'5/8"-11 UNC',   af:'1-1/16" (27.0 mm)'},
+    '3/4':  {dMm:19.05, as:215.5, th:'3/4"-10 UNC',   af:'1-1/4" (31.8 mm)'},
+    '7/8':  {dMm:22.23, as:298.1, th:'7/8"-9 UNC',    af:'1-7/16" (36.5 mm)'},
+    '1':    {dMm:25.40, as:390.8, th:'1"-8 UNC',      af:'1-5/8" (41.3 mm)'},
+    '1-1/8':{dMm:28.58, as:510.0, th:'1-1/8"-8 UN',   af:'1-13/16" (46.0 mm)'},
+    '1-1/4':{dMm:31.75, as:645.0, th:'1-1/4"-8 UN',   af:'2" (50.8 mm)'},
+    '1-3/8':{dMm:34.93, as:795.0, th:'1-3/8"-8 UN',   af:'2-3/16" (55.6 mm)'},
+    '1-1/2':{dMm:38.10, as:962.0, th:'1-1/2"-8 UN',   af:'2-3/8" (60.3 mm)'},
+    '1-5/8':{dMm:41.28, as:1148.0,th:'1-5/8"-8 UN',   af:'2-9/16" (65.1 mm)'},
+    '1-3/4':{dMm:44.45, as:1342.0,th:'1-3/4"-8 UN',   af:'2-3/4" (69.9 mm)'},
+    '1-7/8':{dMm:47.63, as:1555.0,th:'1-7/8"-8 UN',   af:'2-15/16" (74.6 mm)'},
+    '2':    {dMm:50.80, as:1787.0,th:'2"-8 UN',       af:'3-1/8" (79.4 mm)'},
+    '2-1/4':{dMm:57.15, as:2297.0,th:'2-1/4"-8 UN',   af:'3-1/2" (88.9 mm)'},
+    '2-1/2':{dMm:63.50, as:2865.0,th:'2-1/2"-8 UN',   af:'3-7/8" (98.4 mm)'},
+    '2-3/4':{dMm:69.85, as:3503.0,th:'2-3/4"-8 UN',   af:'4-1/4" (108.0 mm)'},
+    '3':    {dMm:76.20, as:4200.0,th:'3"-8 UN',       af:'4-5/8" (117.5 mm)'},
+    '3-1/2':{dMm:88.90, as:5780.0,th:'3-1/2"-8 UN',   af:'5-3/8" (136.5 mm)'}
+  };
+
+  // ASME B16.5 [qty, diaKey, lenRfMm, lenRtjMm, rtjRing]
+  var B165 = {
+    '0.5': {'150':[4,'1/2',60,0,'—'],'300':[4,'1/2',65,75,'R11'],'600':[4,'1/2',80,80,'R11'],'900':[4,'3/4',105,105,'R12'],'1500':[4,'3/4',110,110,'R12']},
+    '0.75':{'150':[4,'1/2',65,0,'—'],'300':[4,'5/8',75,90,'R13'],'600':[4,'5/8',90,90,'R13'],'900':[4,'3/4',115,115,'R14'],'1500':[4,'3/4',115,115,'R14']},
+    '1':   {'150':[4,'1/2',65,80,'R15'],'300':[4,'5/8',80,90,'R16'],'600':[4,'5/8',90,90,'R16'],'900':[4,'7/8',125,125,'R16'],'1500':[4,'7/8',125,125,'R16']},
+    '1.5': {'150':[4,'1/2',70,85,'R19'],'300':[4,'3/4',90,105,'R20'],'600':[4,'3/4',105,105,'R20'],'900':[4,'1',140,140,'R20'],'1500':[4,'1',140,140,'R20']},
+    '2':   {'150':[4,'5/8',85,95,'R22'],'300':[8,'5/8',90,105,'R23'],'600':[8,'5/8',105,110,'R23'],'900':[8,'7/8',145,145,'R24'],'1500':[8,'7/8',145,145,'R24']},
+    '3':   {'150':[4,'5/8',90,105,'R29'],'300':[8,'3/4',110,125,'R31'],'600':[8,'3/4',125,130,'R31'],'900':[8,'7/8',145,150,'R31'],'1500':[8,'1-1/8',180,180,'R35']},
+    '4':   {'150':[8,'5/8',90,105,'R36'],'300':[8,'3/4',115,130,'R37'],'600':[8,'7/8',145,150,'R37'],'900':[8,'1-1/8',170,175,'R37'],'1500':[8,'1-1/4',195,200,'R39']},
+    '6':   {'150':[8,'3/4',100,115,'R43'],'300':[12,'3/4',125,140,'R45'],'600':[12,'1',170,175,'R45'],'900':[12,'1-1/8',195,200,'R45'],'1500':[12,'1-3/8',260,265,'R46']},
+    '8':   {'150':[8,'3/4',110,120,'R48'],'300':[12,'7/8',140,155,'R49'],'600':[12,'1-1/8',195,200,'R49'],'900':[12,'1-3/8',220,225,'R49'],'1500':[12,'1-5/8',290,300,'R50']},
+    '10':  {'150':[12,'7/8',120,135,'R52'],'300':[16,'1',160,175,'R53'],'600':[16,'1-1/4',215,220,'R53'],'900':[16,'1-3/8',235,240,'R53'],'1500':[12,'1-7/8',335,345,'R54']},
+    '12':  {'150':[12,'7/8',120,135,'R56'],'300':[16,'1-1/8',170,185,'R57'],'600':[20,'1-1/4',220,225,'R57'],'900':[20,'1-3/8',255,260,'R57'],'1500':[16,'2',375,390,'R58']},
+    '14':  {'150':[12,'1',135,150,'R59'],'300':[20,'1-1/8',180,195,'R61'],'600':[20,'1-3/8',235,240,'R61'],'900':[20,'1-1/2',275,285,'R62'],'1500':[16,'2-1/4',405,425,'R63']},
+    '16':  {'150':[16,'1',135,150,'R64'],'300':[20,'1-1/4',190,205,'R65'],'600':[20,'1-1/2',255,260,'R65'],'900':[20,'1-5/8',285,295,'R66'],'1500':[16,'2-1/2',445,470,'R67']},
+    '18':  {'150':[16,'1-1/8',150,165,'R68'],'300':[24,'1-1/4',195,210,'R69'],'600':[20,'1-5/8',275,280,'R69'],'900':[20,'1-7/8',325,340,'R70'],'1500':[16,'2-3/4',495,525,'R71']},
+    '20':  {'150':[20,'1-1/8',160,175,'R72'],'300':[24,'1-1/4',205,225,'R73'],'600':[24,'1-5/8',290,300,'R73'],'900':[20,'2',350,365,'R74'],'1500':[16,'3',540,570,'R75']},
+    '24':  {'150':[20,'1-1/4',175,190,'R76'],'300':[24,'1-1/2',230,255,'R77'],'600':[24,'1-7/8',330,340,'R77'],'900':[20,'2-1/2',435,455,'R78'],'1500':[16,'3-1/2',615,655,'R79']}
+  };
+
+  var mto = [];
+  var lastRow = null;
+
+  window.ptfBtCalc = function(){
+    var nps = document.getElementById('btNps').value;
+    var cls = document.getElementById('btClass').value;
+    var face = document.getElementById('btFace').value;
+    var gradeParts = document.getElementById('btGrade').value.split('|');
+    var targetStressMpa = parseFloat(gradeParts[0]) || 345;
+    var gradeLabel = gradeParts[1] || 'ASTM A193 B7';
+    var kFactor = parseFloat(document.getElementById('btLub').value) || 0.15;
+    var joints = Math.max(1, parseInt(document.getElementById('btJoints').value, 10) || 1);
+
+    var item = (B165[nps] && B165[nps][cls]) ? B165[nps][cls] : [8,'3/4',115,130,'R37'];
+    var qtyPerJoint = item[0];
+    var diaKey = item[1];
+    var spec = BOLT_SPECS[diaKey];
+    var lenMm = (face === 'RTJ' && item[3] > 0) ? item[3] : item[2];
+    var lenIn = (lenMm / 25.4);
+
+    // Preload F (N) = targetStressMpa * As (mm2)
+    // Torque T (N.m) = K * (dMm / 1000) * F
+    var preloadN = targetStressMpa * spec.as;
+    var torqueNm = kFactor * (spec.dMm / 1000) * preloadN;
+    var torqueFtLb = torqueNm * 0.73756;
+
+    var gasketText = face === 'RTJ'
+      ? (item[4] !== '—' ? 'RTJ Ring ' + item[4] : 'SWG (کلاس 150 معمولاً RF)')
+      : 'SWG ' + nps + '" CL' + cls + ' (ASME B16.20)';
+
+    var totalBolts = qtyPerJoint * joints;
+
+    document.getElementById('resBtCount').textContent = qtyPerJoint + ' pcs / فلنج';
+    document.getElementById('resBtDia').textContent = spec.th;
+    document.getElementById('resBtLen').textContent = lenMm + ' mm (' + lenIn.toFixed(2) + '")';
+    document.getElementById('resBtWrench').textContent = spec.af;
+    document.getElementById('resBtGasket').textContent = gasketText;
+    document.getElementById('resBtTorque').textContent = Math.round(torqueNm) + ' N·m (' + Math.round(torqueFtLb) + ' ft·lb)';
+
+    document.getElementById('resPass1').textContent = Math.round(torqueNm * 0.30) + ' N·m (' + Math.round(torqueFtLb * 0.30) + ' ft·lb)';
+    document.getElementById('resPass2').textContent = Math.round(torqueNm * 0.70) + ' N·m (' + Math.round(torqueFtLb * 0.70) + ' ft·lb)';
+    document.getElementById('resPass3').textContent = Math.round(torqueNm) + ' N·m + 1 دور چرخشی';
+    document.getElementById('resTotalBolts').textContent = totalBolts + ' عدد استادبولت + ' + (totalBolts * 2) + ' مهره (' + joints + ' اتصال)';
+
+    var rfqStr = totalBolts + ' pcs Stud Bolt ' + spec.th + ' x ' + lenMm + 'mm (' + gradeLabel + ') + ' + joints + ' pcs ' + gasketText;
+    document.getElementById('btDirectRfq').href = '../../rfq/?product=stud-bolts-nuts&item=' + encodeURIComponent(rfqStr);
+
+    lastRow = {
+      flange: 'NPS ' + nps + '" Class ' + cls + ' (' + face + ') × ' + joints + ' Joint',
+      boltSpec: spec.th + ' × L=' + lenMm + ' mm — ' + gradeLabel,
+      totalBolts: totalBolts,
+      gasket: joints + ' × ' + gasketText,
+      torque: Math.round(torqueNm) + ' N·m (K=' + kFactor + ')'
+    };
+  };
+
+  function renderBtMto(){
+    var tb = document.getElementById('btMtoBody');
+    tb.innerHTML = '';
+    if (!mto.length){
+      tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b">هنوز اتصالی به جدول MTO اضافه نشده است.</td></tr>';
+      document.getElementById('btMtoRfqLink').href = '../../rfq/?product=stud-bolts-nuts&source=flange-bolt-torque-calculator';
+      return;
+    }
+    var parts = [];
+    mto.forEach(function(r, i){
+      parts.push((i+1) + ') ' + r.totalBolts + ' pcs ' + r.boltSpec + ' + ' + r.gasket);
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + (i+1) + '</td>' +
+        '<td class="bt-ltr">' + r.flange + '</td>' +
+        '<td class="bt-ltr">' + r.boltSpec + '</td>' +
+        '<td class="bt-ltr"><b>' + r.totalBolts + ' pcs (+' + (r.totalBolts*2) + ' Nuts)</b></td>' +
+        '<td class="bt-ltr">' + r.gasket + '</td>' +
+        '<td class="bt-ltr">' + r.torque + '</td>' +
+        '<td><button type="button" onclick="window.ptfBtRemoveMto(' + i + ')" style="border:0;background:#fee2e2;color:#b91c1c;border-radius:8px;padding:4px 9px;cursor:pointer;font-weight:900">×</button></td>';
+      tb.appendChild(tr);
+    });
+    document.getElementById('btMtoRfqLink').href = '../../rfq/?product=stud-bolts-nuts&source=flange-bolt-torque-calculator&item=' + encodeURIComponent(parts.join(' | ').slice(0, 650));
+  }
+
+  window.ptfBtAddMto = function(){ if (!lastRow) window.ptfBtCalc(); mto.push(Object.assign({}, lastRow)); renderBtMto(); };
+  window.ptfBtRemoveMto = function(i){ mto.splice(i, 1); renderBtMto(); };
+  window.ptfBtClearMto = function(){ mto = []; renderBtMto(); };
+  window.ptfBtExportCsv = function(){
+    if (!mto.length) return;
+    var csv = '\uFEFFRow,Flange,StudBolt,TotalBolts,Gasket,TargetTorque\n' + mto.map(function(r, i){
+      return [i+1, '"' + r.flange + '"', '"' + r.boltSpec + '"', r.totalBolts, '"' + r.gasket + '"', '"' + r.torque + '"'].join(',');
+    }).join('\n');
+    var blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ptf-studbolt-gasket-mto.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  window.ptfBtCalc();
+})();
+</script>
+<script src="../../assets/js/ptf-discover.js?v=20260919" defer></script>
+<script defer src="../../assets/js/ptf-analytics.js"></script>
+</body></html>

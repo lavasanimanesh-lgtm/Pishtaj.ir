@@ -617,6 +617,7 @@
       '<button class="bt bt-o" style="padding:6px 10px;font-size:12px;color:#d97706" onclick="cmsCanonBulk()" title="صفحات با canonical ناهماهنگ/جاافتاده به آدرس خودشان برمی‌گردند (stubهای ریدایرکت دست نمی‌خورند)">🔧 canonical گروهی</button>' +
       '<button class="bt bt-o" style="padding:6px 10px;font-size:12px;color:#7c3aed" onclick="cmsSeoAiBatch()" title="هوش مصنوعی همهٔ صفحاتِ دارای ایراد عنوان/توضیح/H1 را طبق قوانین سئو و سرچ کنسول گوگل آنالیز و اصلاح می‌کند">🤖 اصلاح هوشمند گروهی</button>' +
       '<button class="bt bt-o" style="padding:6px 10px;font-size:12px;color:#0e7490" onclick="cmsSeoSitemapPush()" title="نقشهٔ سایت (شامل آخرین صفحات منتشرشده) در سرچ کنسول ثبت/به‌روزرسانی می‌شود">📤 سایت‌مپ + سرچ کنسول</button>' +
+      '<button class="bt bt-o" style="padding:6px 10px;font-size:12px;color:#ea580c" onclick="cmsIndexNowPush(\'all\')" title="ارسال آنی همهٔ آدرس‌های نقشهٔ سایت به پروتکل IndexNow (Bing, Copilot, Yandex, Naver)">⚡ ثبت فوری IndexNow</button>' +
       '<button class="bt bt-o" style="padding:6px 10px;font-size:12px;color:#7c3aed" onclick="cmsGscSelfTest()" title="اتصال به سرچ کنسول، ایمیل سرویس‌اکانت و فهرست پراپرتی‌های قابل‌دسترسی را زنده بررسی می‌کند و علت خطای ثبت را دقیق می‌گوید">🧪 آزمون اتصال GSC</button>' +
       '<button class="bt bt-o" style="padding:6px 10px;font-size:12px;color:#059669" onclick="cmsIndexWizard()" title="بررسی وضعیت ایندکس صفحات + درخواست ایندکس آن‌هایی که ایندکس نشده‌اند">🚀 ایندکس‌یاب</button>' +
       '<button class="bt bt-o" style="padding:6px 10px;font-size:12px" onclick="cmsSeoExport()">⬇️ CSV</button>' +
@@ -2139,6 +2140,25 @@
       if (!d.ok) { if (st) st.innerHTML = '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:8px 14px;font-size:12.5px;color:#b91c1c">⚠️ ثبت نقشه ناموفق: ' + escP(d.error || '') + '</div><button class="bt bt-o" style="margin-top:6px;padding:5px 14px;font-size:12px;color:#7c3aed" onclick="cmsGscSelfTest()">🧪 آزمون اتصال GSC — علت دقیق + راهنمای رفع</button>'; return; }
       if (st) st.innerHTML = '<div style="background:#ecfdf5;border:1px solid #10b981;border-radius:12px;padding:8px 14px;font-size:12.5px;color:#065f46">✅ نقشهٔ سایت (sitemap-index + همهٔ زیرنقشه‌ها از جمله محصولات و صفحات جدید) در سرچ کنسول ثبت/به‌روزرسانی شد — وضعیت: ' + escP(d.state || '') + ' · خطا: ' + escP(String(d.errors || 0)) + (d.lastDownload ? ' · آخرین دانلود گوگل: ' + escP(d.lastDownload) : '') + '</div>';
       try { audit('CMS', 'ثبت نقشهٔ سایت در سرچ کنسول از CMS', 'sitemap-index.xml'); } catch (eA) {}
+      /* پینگ خودکار IndexNow (Bing / Copilot / Yandex) به صورت غیرمسدودکننده پس از ثبت نقشه */
+      try { api('indexnow_push', { scope: 'priority' }, function () {}); } catch (eIn) {}
+    });
+  };
+  /* ═══ v34.39.69 (INDEXNOW-PUSH): ثبت آنی URLها در IndexNow از پنل سئوی CRM ═══ */
+  window.cmsIndexNowPush = function (scope, urls) {
+    var st = document.getElementById('cmsStatus');
+    if (st) st.innerHTML = '<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:8px 14px;font-size:12.5px;color:#9a3412">⏳ ارسال آنی آدرس‌های سایت به IndexNow (Bing / Copilot / Yandex)…</div>';
+    api('indexnow_push', { scope: scope || 'all', urls: urls || '' }, function (r) {
+      if (!r || !r.ok) {
+        if (st) st.innerHTML = '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:8px 14px;font-size:12.5px;color:#b91c1c">⚠️ خطا در فراخوانی IndexNow: ' + escP((r && r.error) || 'خطای سرور') + '</div>';
+        return;
+      }
+      if (r.accepted) {
+        if (st) st.innerHTML = '<div style="background:#ecfdf5;border:1px solid #10b981;border-radius:12px;padding:8px 14px;font-size:12.5px;color:#065f46">⚡ <b>' + escP(String(r.submitted || 0)) + '</b> آدرس با موفقیت در پروتکل IndexNow ثبت شد (HTTP ' + escP(String(r.http_code || 200)) + ') — موتورهای Bing، Microsoft Copilot و Yandex صف خزش فوری را دریافت کردند.</div>';
+        try { audit('CMS', 'ارسال آدرس‌ها به IndexNow', 'count=' + (r.submitted || 0)); } catch (eAu) {}
+      } else {
+        if (st) st.innerHTML = '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:8px 14px;font-size:12.5px;color:#92400e">⚠️ پاسخ IndexNow کد HTTP ' + escP(String(r.http_code || 0)) + ' برگرداند (' + escP(String(r.submitted || 0)) + ' آدرس آماده شد): ' + escP(r.error_detail || 'دسترسی خروجی سرور به api.indexnow.org را بررسی کنید.') + '</div>';
+      }
     });
   };
   /* ═══ v34.29.1 (GSC-SELF-TEST): آزمون اتصال سرچ کنسول — علتِ دقیقِ «ثبت ناموفق» ═══ */

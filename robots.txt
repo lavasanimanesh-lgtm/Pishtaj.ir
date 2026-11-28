@@ -1,10 +1,20 @@
 # robots.txt for pishtaj.ir
-# پیشرو تجهیز فرتاک — تامین‌کننده تجهیزات صنعتی
+# پیشرو تجهیز فرتاک — تامین‌کننده تجهیزات صنعتی نفت، گاز، پتروشیمی و نیروگاه
+# RFC 9309 compliant: ONE shared rule group so AI & search crawlers explicitly
+# receive permission for public pages while still respecting private Disallow paths.
 
 User-agent: *
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: PerplexityBot
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: GoogleOther
+User-agent: CCBot
+User-agent: cohere-ai
 Allow: /
-
-# Admin / application areas (not for indexing)
 Disallow: /crm/
 Disallow: /api/
 Disallow: /_tools/
@@ -14,45 +24,7 @@ Disallow: /_personas/
 Disallow: /docs-deploy/
 Disallow: /ptf-snapshots/
 Disallow: /.well-known/
-
-# Avoid indexing parameterised duplicates of the RFQ form
 Disallow: /rfq/?*
 
-# AI search crawlers — explicitly allowed for visibility in AI search results
-# (ChatGPT, Perplexity, Claude, Google AI Mode, etc.)
-User-agent: GPTBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: OAI-SearchBot
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: anthropic-ai
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
-
-User-agent: GoogleOther
-Allow: /
-
-User-agent: CCBot
-Allow: /
-
-User-agent: cohere-ai
-Allow: /
-
-# One shared group: named Allow-only groups would override these exclusions.
-# Public pages and rendering assets remain crawlable for all compliant bots.
-# robots.txt controls crawling, not authentication or guaranteed deindexing.
-
-# Sitemap
+# Sitemaps
 Sitemap: https://pishtaj.ir/sitemap-index.xml

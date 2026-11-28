@@ -1,0 +1,580 @@
+<!doctype html><html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/images/favicon/favicon-32.png"><link rel="icon" type="image/png" sizes="96x96" href="../../assets/images/favicon/favicon-96.png"><link rel="icon" type="image/png" sizes="192x192" href="../../assets/images/favicon/favicon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="../../assets/images/favicon/apple-touch-icon.png"><link rel="shortcut icon" href="../../favicon.ico">
+<title>محاسبه آنلاین وزن لوله، جدول رده (Schedule) و فلنج | PTF</title>
+<meta name="description" content="محاسبه‌گر آنلاین وزن لوله مانیسمان، فولادی و استنلس استیل (ASME B36.10M / B36.19M)، جدول ضخامت رده 10 تا XXS، وزن فلنج B16.5 و ساخت لیست MTO برای استعلام.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://pishtaj.ir/tools/pipe-weight-calculator/">
+<link rel="alternate" hreflang="fa-IR" href="https://pishtaj.ir/tools/pipe-weight-calculator/">
+<link rel="alternate" hreflang="x-default" href="https://pishtaj.ir/tools/pipe-weight-calculator/">
+<meta property="og:locale" content="fa_IR">
+<meta property="og:site_name" content="پیشرو تجهیز فرتاک">
+<meta property="og:title" content="محاسبه آنلاین وزن لوله، جدول رده (Schedule) و فلنج | PTF">
+<meta property="og:description" content="محاسبه‌گر آنلاین وزن لوله مانیسمان، فولادی و استنلس استیل (ASME B36.10M / B36.19M)، جدول ضخامت رده 10 تا XXS، وزن فلنج B16.5 و ساخت لیست MTO برای استعلام.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pishtaj.ir/tools/pipe-weight-calculator/">
+<meta property="og:image" content="https://pishtaj.ir/assets/images/ptf-logo.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="محاسبه آنلاین وزن لوله، جدول رده (Schedule) و فلنج | PTF">
+<meta name="twitter:description" content="محاسبه‌گر آنلاین وزن لوله مانیسمان، فولادی و استنلس استیل (ASME B36.10M / B36.19M)، جدول ضخامت رده 10 تا XXS، وزن فلنج B16.5 و ساخت لیست MTO برای استعلام.">
+<meta name="twitter:image" content="https://pishtaj.ir/assets/images/ptf-logo.png">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<style>
+.pw-page{background:#f8fafc;color:#172033}
+.pw-hero{background:radial-gradient(circle at 18% 16%,rgba(247,148,0,.20),transparent 30%),linear-gradient(135deg,#0f172a,#17233a 62%,#243858);color:#fff;padding:128px 0 54px}
+.pw-hero h1{font-size:clamp(25px,3.6vw,42px);line-height:1.4;margin:10px 0 14px;color:#fff}
+.pw-hero p{color:#dbeafe;line-height:2.05;max-width:880px;margin:0;font-size:15px}
+.pw-badges{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.pw-badge{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:900;color:#e0f2fe}
+.pw-wrap{max-width:1120px;margin:28px auto 52px;padding:0 18px}
+.pw-card{background:#fff;border:1px solid #e2e8f0;border-radius:24px;padding:24px;box-shadow:0 14px 38px rgba(15,23,42,.06);margin-bottom:22px}
+.pw-card h2{margin:0 0 12px;color:#0f2744;font-size:22px}
+.pw-card h3{margin:18px 0 8px;color:#ef4b1a;font-size:17px}
+.pw-card p,.pw-card li{color:#334155;line-height:2.05;font-size:14.5px}
+.pw-tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.pw-tab{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:14px;padding:10px 18px;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;transition:.18s}
+.pw-tab.active{background:linear-gradient(135deg,#ef4b1a,#f79400);color:#fff;border-color:transparent;box-shadow:0 8px 20px rgba(239,75,26,.22)}
+.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.pw-field label{display:block;font-size:12.5px;font-weight:900;color:#475569;margin-bottom:6px}
+.pw-field select,.pw-field input{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;font-family:inherit;font-size:13.5px;color:#0f172a}
+.pw-field select:focus,.pw-field input:focus{outline:2px solid rgba(14,116,144,.25);border-color:#0e7490;background:#fff}
+.pw-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-top:18px}
+.pw-kpi{background:linear-gradient(180deg,#f8fafc,#f1f5f9);border:1px solid #dbe3ef;border-radius:16px;padding:14px;text-align:center}
+.pw-kpi.highlight{background:linear-gradient(135deg,#fff7ed,#ffedd5);border-color:#fdba74}
+.pw-kpi small{display:block;font-size:12px;color:#64748b;font-weight:800;margin-bottom:4px}
+.pw-kpi b{font-size:20px;color:#0f2744;direction:ltr;display:inline-block}
+.pw-kpi.highlight b{color:#c2410c;font-size:22px}
+.pw-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.pw-btn{border:0;border-radius:13px;padding:11px 18px;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.pw-btn-primary{background:linear-gradient(135deg,#ef4b1a,#f79400);color:#fff}
+.pw-btn-secondary{background:#0f2744;color:#fff}
+.pw-btn-ghost{background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1}
+.pw-table-wrap{overflow-x:auto;margin-top:12px}
+.pw-table{width:100%;border-collapse:collapse;font-size:13px}
+.pw-table th,.pw-table td{border:1px solid #dbe3ef;padding:9px 10px;text-align:right;vertical-align:middle}
+.pw-table th{background:#f1f5f9;color:#1e293b;font-weight:900}
+.pw-ltr{direction:ltr;text-align:left;unicode-bidi:isolate;font-family:Inter,Tahoma,sans-serif}
+.pw-faq details{background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:13px 16px;margin:9px 0}
+.pw-faq summary{cursor:pointer;font-weight:900;color:#0f172a;font-size:14.5px}
+.pw-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}
+.pw-links a{display:block;text-decoration:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;color:#0f2744;font-weight:900;font-size:13.5px;transition:.15s}
+.pw-links a:hover{border-color:#ef4b1a;color:#c2410c;background:#fff7ed}
+html.ptf-dark .pw-page{background:#0b1120;color:#e2e8f0}
+html.ptf-dark .pw-card{background:#111827;border-color:#1f2937}
+html.ptf-dark .pw-card h2,html.ptf-dark .pw-kpi b,html.ptf-dark .pw-faq summary{color:#f8fafc}
+html.ptf-dark .pw-card p,html.ptf-dark .pw-card li{color:#cbd5e1}
+html.ptf-dark .pw-field select,html.ptf-dark .pw-field input,html.ptf-dark .pw-kpi,html.ptf-dark .pw-faq details,html.ptf-dark .pw-links a{background:#1e293b;border-color:#334155;color:#f1f5f9}
+html.ptf-dark .pw-table th{background:#1e293b;color:#f1f5f9;border-color:#334155}
+html.ptf-dark .pw-table td{border-color:#334155;color:#e2e8f0}
+@media(max-width:760px){.pw-hero{padding:102px 0 38px}.pw-card{padding:17px}}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["Organization","LocalBusiness"],"@id":"https://pishtaj.ir/#organization","name":"شرکت پیشرو تجهیز فرتاک","url":"https://pishtaj.ir/","logo":"https://pishtaj.ir/assets/images/ptf-logo.png","telephone":"+982146087679","areaServed":"IR"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"خانه","item":"https://pishtaj.ir/"},{"@type":"ListItem","position":2,"name":"ابزارهای مهندسی","item":"https://pishtaj.ir/tools/"},{"@type":"ListItem","position":3,"name":"محاسبه وزن لوله و جدول رده","item":"https://pishtaj.ir/tools/pipe-weight-calculator/"}]},{"@type":"WebApplication","name":"محاسبه‌گر آنلاین وزن لوله، جدول رده (Schedule) و فلنج صنعتی","alternateName":"ASME B36.10M / B36.19M Pipe & Flange Weight Calculator","url":"https://pishtaj.ir/tools/pipe-weight-calculator/","applicationCategory":"EngineeringApplication","operatingSystem":"Web","inLanguage":"fa-IR","description":"محاسبه دقیق وزن هر متر و هر شاخه لوله فولادی، مانیسمان A106، آلیاژی A335 و استنلس استیل A312 بر اساس استاندارد ASME B36.10M / B36.19M به همراه تخمین وزن فلنج ASME B16.5 و خروجی مستقیم MTO برای استعلام قیمت.","publisher":{"@type":"Organization","@id":"https://pishtaj.ir/#organization","name":"شرکت پیشرو تجهیز فرتاک"},"offers":{"@type":"Offer","price":"0","priceCurrency":"IRR","availability":"https://schema.org/InStock"}},{"@type":"FAQPage","inLanguage":"fa-IR","mainEntity":[{"@type":"Question","name":"فرمول محاسبه وزن لوله فولادی و مانیسمان چیست؟","acceptedAnswer":{"@type":"Answer","text":"طبق استاندارد ASME B36.10M، وزن هر متر لوله کربن استیل از رابطه W (kg/m) = 0.0246615 × (OD - WT) × WT محاسبه می‌شود که در آن OD قطر خارجی بر حسب میلی‌متر و WT ضخامت دیواره بر حسب میلی‌متر است. برای استنلس استیل ضریب چگالی (7.98 تقسیم بر 7.85) اعمال می‌گردد."}},{"@type":"Question","name":"تفاوت وزن لوله رده 40 (SCH 40) و رده استاندارد (STD) چیست؟","acceptedAnswer":{"@type":"Answer","text":"از سایز 1/2 اینچ تا 10 اینچ، ضخامت و وزن لوله رده 40 و STD کاملاً یکسان است. اما از سایز 12 اینچ به بالا، ضخامت STD روی 9.53 میلی‌متر ثابت می‌ماند در حالی که ضخامت SCH 40 افزایش می‌یابد (مثلاً در سایز 12 اینچ برابر 10.31 میلی‌متر است)."}},{"@type":"Question","name":"چرا وزن واقعی باسکول با وزن جدول استاندارد لوله تفاوت دارد؟","acceptedAnswer":{"@type":"Answer","text":"استاندارد ASTM A530 / API 5L تلرانس تولید ضخامت دیواره (معمولاً منفی 12.5 درصد در لوله مانیسمان نورد گرم) و تلرانس وزنی (معمولاً مثبت 10 و منفی 3.5 درصد) را مجاز می‌داند؛ بنابراین در خرید کیلویی، معیار تسویه وزن باسکول به همراه کنترل حداقل ضخامت مجاز است."}},{"@type":"Question","name":"چگونه خروجی این محاسبه‌گر را برای استعلام قیمت ارسال کنیم؟","acceptedAnswer":{"@type":"Answer","text":"کافی است هر سایز و رده لوله یا فلنج را با دکمه افزودن به لیست MTO ثبت کنید و سپس روی دکمه ارسال مستقیم لیست به فرم RFQ کلیک کنید تا اقلام و تناژ کل برای تیم فروش مهندسی پیشرو تجهیز فرتاک ارسال شود."}}]}]}</script>
+<link rel="stylesheet" href="../../assets/css/discover.css?v=20260919" />
+<script>try{var c=document.cookie,hc=c.indexOf("ptf_theme=")>-1,ckd=c.indexOf("ptf_theme=dark")>-1,wn="";try{wn=window.name||""}catch(e){}var wnd=wn.indexOf("ptf_theme=dark")>-1,wnl=wn.indexOf("ptf_theme=light")>-1;if(ckd||!hc&&(wnd||!wnl&&window.matchMedia&&matchMedia("(prefers-color-scheme:dark)").matches))document.documentElement.classList.add("ptf-dark")}catch(e){}</script><!--ptf-shell-assets--><link rel="stylesheet" href="/assets/css/site-shell.css?v=20260930-1"><script src="/assets/js/site-shell.js?v=20260926-5" defer></script><noscript><style>@media(max-width:790px){#top[data-ptf-shell="header"]{position:static!important}#top[data-ptf-shell="header"] .nav-wrap{height:auto;flex-wrap:wrap}#top[data-ptf-shell="header"] #mainNav{position:static!important;display:flex!important;flex-wrap:wrap;opacity:1!important;visibility:visible!important;transform:none!important;width:100%}#top[data-ptf-shell="header"] .menu-toggle{display:none!important}}</style></noscript><!--/ptf-shell-assets-->
+</head>
+<body class="pw-page">
+<a class="ptf-skip" href="#main-content" data-ptf-skip="yes">رفتن به محتوا</a>
+<header class="site-header" id="top" data-ptf-shell="header">
+    <div class="container nav-wrap">
+      <a class="brand" href="/about/logo-philosophy/" aria-label="فلسفه لوگوی پیشرو تجهیز فرتاک" style="min-height:66px">
+        <img width="54" height="54" loading="eager" src="/assets/images/ptf-logo.png" alt="لوگو شرکت پیشرو تجهیز فرتاک" style="object-fit:contain">
+        <span><b>پیشرو تجهیز فرتاک</b><small>Pishro Tajhiz Fartak</small></span>
+      </a>
+      <button class="menu-toggle" id="menuToggle" aria-label="باز کردن منو" aria-controls="mainNav" aria-expanded="false"><span></span><span></span><span></span></button>
+      <nav class="main-nav" id="mainNav" aria-label="منوی اصلی">
+        <a href="/#home">خانه</a><span class="nav-drop"><a href="/about/" aria-haspopup="true">درباره ما</a><span class="nav-drop-menu"><a href="/news/">اخبار</a><a href="/blog/">وبلاگ</a></span></span><a href="/services/">خدمات</a><span class="nav-drop nav-products"><a href="/services/products/" aria-haspopup="true">محصولات</a><span class="nav-mega" ><span class="nav-mega-col"><b class="nav-mega-head">پایپینگ</b><a href="/services/products/seamless-pipe.html">لوله مانیسمان</a><a href="/services/products/api-5l-pipe.html">لوله API 5L</a><a href="/services/products/stainless-steel-pipe.html">لوله استنلس</a><a href="/services/products/alloy-steel-pipe-a335.html">لوله A335</a><a href="/services/products/a333-low-temperature-pipe.html">لوله A333</a><a href="/services/products/welding-flanges.html">فلنج جوشی</a><a href="/services/products/butt-weld-fittings.html">فیتینگ جوشی</a><a href="/services/products/forged-fittings.html">فیتینگ فورج</a><a href="/services/products/industrial-gaskets.html">گسکت صنعتی</a><a href="/services/products/stud-bolts-nuts.html">استادبولت</a><a href="/services/products/industrial-strainer-filter.html">استرینر</a><a href="/services/products/pipe-supports-spring-hangers.html">ساپورت لوله</a></span><span class="nav-mega-col"><b class="nav-mega-head">شیرآلات</b><a href="/services/products/gate-valve.html">گیت ولو</a><a href="/services/products/globe-valve.html">گلوب ولو</a><a href="/services/products/ball-valve.html">بال ولو</a><a href="/services/products/butterfly-valve.html">باترفلای ولو</a><a href="/services/products/check-valve.html">چک ولو</a><a href="/services/products/control-valve.html">کنترل ولو</a><a href="/services/products/psv-prv-safety-valve.html">شیر اطمینان PSV</a><a href="/services/products/valve-actuator.html">اکچویتور ولو</a></span><span class="nav-mega-col"><b class="nav-mega-head">ابزار دقیق</b><a href="/services/products/rosemount-3051.html">Rosemount 3051</a><a href="/services/products/pressure-transmitter.html">ترانسمیتر فشار</a><a href="/services/products/differential-pressure-transmitter.html">ترانسمیتر DP</a><a href="/services/products/temperature-transmitter.html">ترانسمیتر دما</a><a href="/services/products/pressure-gauge.html">گیج فشار</a><a href="/services/products/flowmeter.html">فلومتر</a><a href="/services/products/coriolis-flowmeter.html">فلومتر کوریولیس</a><a href="/services/products/magnetic-flowmeter.html">فلومتر مغناطیسی</a><a href="/services/products/vortex-flowmeter.html">فلومتر ورتکس</a><a href="/services/products/radar-level-transmitter.html">رادار سطح</a><a href="/services/products/thermowell.html">ترموول</a><a href="/services/products/fixed-gas-detector.html">دتکتور گاز</a></span><span class="nav-mega-col"><b class="nav-mega-head">برق صنعتی</b><a href="/services/products/lv-mv-switchgear.html">تابلو LV/MV</a><a href="/services/products/industrial-circuit-breakers.html">کلید ACB/MCCB</a><a href="/services/products/power-transformer.html">ترانسفورماتور</a><a href="/services/products/vfd-soft-starter.html">VFD و سافت‌استارتر</a><a href="/services/products/industrial-power-instrument-cable.html">کابل صنعتی</a><a href="/services/products/cable-accessories.html">متعلقات کابل</a><a href="/services/products/industrial-ups-battery-charger.html">UPS صنعتی</a><a href="/services/products/plc-control-panel.html">تابلو PLC</a><a href="/services/products/motor-control-center-mcc.html">تابلو MCC</a></span><span class="nav-mega-col"><b class="nav-mega-head">پمپ و کمپرسور</b><a href="/services/products/api-610-centrifugal-pump.html">پمپ API 610</a><a href="/services/products/ansi-process-pump.html">پمپ ANSI</a><a href="/services/products/dosing-metering-pump.html">دوزینگ پمپ</a><a href="/services/products/vertical-multistage-pump.html">پمپ طبقاتی</a><a href="/services/products/slurry-pump.html">پمپ اسلاری</a><a href="/services/products/mechanical-seal.html">مکانیکال سیل</a><a href="/services/products/screw-compressor.html">کمپرسور اسکرو</a><a href="/services/products/reciprocating-compressor.html">کمپرسور رفت‌وبرگشتی</a><a href="/services/products/instrument-air-package.html">هوای ابزار دقیق</a></span><span class="nav-mega-col"><b class="nav-mega-head">بویلر و ثابت</b><a href="/services/products/fire-tube-boiler.html">بویلر فایرتیوب</a><a href="/services/products/water-tube-boiler.html">بویلر واترتیوب</a><a href="/services/products/industrial-burner.html">مشعل صنعتی</a><a href="/services/products/steam-trap.html">تله بخار</a><a href="/services/products/shell-tube-heat-exchanger.html">مبدل Shell &amp; Tube</a><a href="/services/products/plate-heat-exchanger.html">مبدل صفحه‌ای</a><a href="/services/products/pressure-vessel.html">مخزن تحت فشار</a><a href="/services/products/air-cooler-fin-fan.html">ایرکولر</a></span><a class="nav-mega-all" href="/services/products/">همه محصولات قابل تامین</a></span></span><a href="/industries/">صنایع</a><a href="/projects/">پروژه‌ها</a><a href="/knowledge-center/">مرکز دانش</a><a href="/tools/">ابزارها</a><a href="/rfq/">استعلام</a><a href="/#contact">تماس</a>
+        <button class="theme-toggle" id="ptfThemeToggle" type="button" aria-pressed="false" aria-label="تعویض نمای روز و شب" title="روز / شب" data-label="نمای شب"><svg class="tt-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.4 12h2.2M19.4 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></svg><svg class="tt-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5A8.2 8.2 0 1110.5 4 6.6 6.6 0 0020 13.5z"/></svg><span class="tt-txt">نمای شب</span></button>
+      </nav>
+      <a class="header-call" href="tel:02191099242">021-91099242</a>
+      <div class="hdr-actions">
+        <a href="/search/" class="hdr-search" aria-label="جستجو" title="جستجو"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg></a>
+        <a href="/en/" class="lang-switch" aria-label="English — نسخه انگلیسی" title="English"><svg viewBox="0 0 60 45" width="21" height="16" aria-hidden="true" focusable="false" style="border-radius:4px;display:block"><defs><clipPath id="ptfUkC"><rect width="60" height="45"/></clipPath></defs><g clip-path="url(#ptfUkC)"><rect width="60" height="45" fill="#012169"/><path d="M0 0L60 45M60 0L0 45" stroke="#fff" stroke-width="10"/><path d="M0 0L60 45M60 0L0 45" stroke="#C8102E" stroke-width="4"/><path d="M30 0V45M0 22.5H60" stroke="#fff" stroke-width="12"/><path d="M30 0V45M0 22.5H60" stroke="#C8102E" stroke-width="8"/></g></svg></a>
+      </div>
+    </div>
+</header>
+<nav class="ptf-bc" aria-label="مسیر صفحه" data-ptf-bc="yes"><div class="container"><ol><li><a href="/">خانه</a></li><li><a href="/tools/">ابزارها</a></li><li><span aria-current="page">محاسبه وزن لوله و جدول رده</span></li></ol></div></nav>
+
+<main id="main-content">
+<section class="pw-hero">
+  <div class="container">
+    <h1>محاسبه‌گر آنلاین وزن لوله، جدول رده (Schedule) و وزن فلنج صنعتی</h1>
+    <p>ابزار رایگان مهندسی پایپینگ و بازرگانی خرید برای محاسبه دقیق وزن هر متر و هر شاخه لوله مانیسمان، درزدار، آلیاژی و استنلس استیل مطابق استانداردهای <b>ASME B36.10M / ASME B36.19M</b> و برآورد وزن فلنج‌های <b>ASME B16.5</b> به همراه ساخت لیست MTO و ارسال مستقیم به فرم استعلام قیمت (RFQ).</p>
+    <div class="pw-badges">
+      <span class="pw-badge">ASME B36.10M / B36.19M</span>
+      <span class="pw-badge">NPS 1/2" – 36"</span>
+      <span class="pw-badge">SCH 5S تا XXS</span>
+      <span class="pw-badge">خروجی MTO / CSV + ثبت مستقیم RFQ</span>
+    </div>
+  </div>
+</section>
+
+<div class="pw-wrap">
+  <section class="pw-card" aria-label="ماشین‌حساب وزن لوله و فلنج">
+    <div class="pw-tabs" role="tablist">
+      <button type="button" class="pw-tab active" id="tabBtnPipe" onclick="ptfPwSwitch('pipe')">۱. محاسبه وزن لوله و جدول رده (Pipe)</button>
+      <button type="button" class="pw-tab" id="tabBtnFlange" onclick="ptfPwSwitch('flange')">۲. تخمین وزن فلنج صنعتی (ASME B16.5)</button>
+    </div>
+
+    <div id="panelPipe">
+      <div class="pw-grid">
+        <div class="pw-field">
+          <label for="pwNps">سایز نامی لوله (NPS / DN)</label>
+          <select id="pwNps" onchange="ptfPwSyncSchedules();ptfPwCalcPipe()"></select>
+        </div>
+        <div class="pw-field">
+          <label for="pwSch">رده ضخامت (Schedule)</label>
+          <select id="pwSch" onchange="ptfPwOnSchChange()"></select>
+        </div>
+        <div class="pw-field" id="pwCustomWtBox" style="display:none">
+          <label for="pwWtCustom">ضخامت دلخواه دیواره WT (mm)</label>
+          <input type="number" id="pwWtCustom" min="0.5" max="120" step="0.01" value="7.11" oninput="ptfPwCalcPipe()">
+        </div>
+        <div class="pw-field">
+          <label for="pwMat">گرید متریال و چگالی</label>
+          <select id="pwMat" onchange="ptfPwCalcPipe()">
+            <option value="7.85|Carbon Steel (ASTM A106 Gr.B / API 5L)">کربن استیل (A106 Gr.B / API 5L) — 7.85</option>
+            <option value="7.85|Alloy Steel (ASTM A335 P11 / P22 / P91)">فولاد آلیاژی (A335 P11/P22/P91) — 7.85</option>
+            <option value="7.85|LTCS (ASTM A333 Gr.6)">کربن استیل دمای پایین (A333 Gr.6) — 7.85</option>
+            <option value="7.93|Stainless Steel 304 / 304L (ASTM A312)">استنلس استیل 304 / 304L — 7.93</option>
+            <option value="7.98|Stainless Steel 316 / 316L (ASTM A312)">استنلس استیل 316 / 316L — 7.98</option>
+            <option value="7.80|Duplex Stainless 2205 (ASTM A790)">دوپلکس 2205 (UNS S31803) — 7.80</option>
+          </select>
+        </div>
+        <div class="pw-field">
+          <label for="pwUnit">مبنای متراژ / شاخه</label>
+          <select id="pwUnit" onchange="ptfPwCalcPipe()">
+            <option value="1">متر طول (Meter)</option>
+            <option value="6" selected>شاخه ۶ متری (6m Joint)</option>
+            <option value="12">شاخه ۱۲ متری (12m Joint)</option>
+          </select>
+        </div>
+        <div class="pw-field">
+          <label for="pwQty">تعداد شاخه / متراژ</label>
+          <input type="number" id="pwQty" min="0.1" step="1" value="10" oninput="ptfPwCalcPipe()">
+        </div>
+      </div>
+
+      <div class="pw-kpis" aria-live="polite">
+        <div class="pw-kpi"><small>قطر خارجی (OD)</small><b id="resOd">—</b></div>
+        <div class="pw-kpi"><small>ضخامت دیواره (WT)</small><b id="resWt">—</b></div>
+        <div class="pw-kpi"><small>قطر داخلی (ID)</small><b id="resId">—</b></div>
+        <div class="pw-kpi"><small>وزن هر متر طول</small><b id="resKgM">—</b></div>
+        <div class="pw-kpi"><small>وزن شاخه ۶ / ۱۲ متری</small><b id="resJoints">—</b></div>
+        <div class="pw-kpi highlight"><small>وزن کل سفارش</small><b id="resTotalKg">—</b></div>
+      </div>
+      <p id="resSubInfo" style="margin:12px 0 0;font-size:13px;color:#64748b"></p>
+      <div class="pw-actions">
+        <button type="button" class="pw-btn pw-btn-primary" onclick="ptfPwAddPipeMto()">+ افزودن این ردیف لوله به لیست MTO پروژه</button>
+        <a id="pwDirectPipeRfq" class="pw-btn pw-btn-secondary" href="../../rfq/?product=seamless-pipe">استعلام مستقیم همین سایز لوله ←</a>
+      </div>
+    </div>
+
+    <div id="panelFlange" style="display:none">
+      <div class="pw-grid">
+        <div class="pw-field">
+          <label for="flNps">سایز فلنج (NPS)</label>
+          <select id="flNps" onchange="ptfPwCalcFlange()">
+            <option value="0.5">1/2" (DN15)</option><option value="0.75">3/4" (DN20)</option><option value="1">1" (DN25)</option><option value="1.5">1-1/2" (DN40)</option><option value="2">2" (DN50)</option><option value="3">3" (DN80)</option><option value="4" selected>4" (DN100)</option><option value="6">6" (DN150)</option><option value="8">8" (DN200)</option><option value="10">10" (DN250)</option><option value="12">12" (DN300)</option><option value="14">14" (DN350)</option><option value="16">16" (DN400)</option><option value="18">18" (DN450)</option><option value="20">20" (DN500)</option><option value="24">24" (DN600)</option>
+          </select>
+        </div>
+        <div class="pw-field">
+          <label for="flType">نوع فلنج (ASME B16.5)</label>
+          <select id="flType" onchange="ptfPwCalcFlange()">
+            <option value="WN">گلودار جوشی (Weld Neck — WNRF)</option>
+            <option value="SO">اسلیپون (Slip-On — SORF)</option>
+            <option value="BL">کور (Blind — BLRF)</option>
+          </select>
+        </div>
+        <div class="pw-field">
+          <label for="flClass">کلاس فشاری (Pressure Class)</label>
+          <select id="flClass" onchange="ptfPwCalcFlange()">
+            <option value="150" selected>Class 150</option>
+            <option value="300">Class 300</option>
+            <option value="600">Class 600</option>
+            <option value="900">Class 900</option>
+            <option value="1500">Class 1500</option>
+          </select>
+        </div>
+        <div class="pw-field">
+          <label for="flMat">متریال فورج</label>
+          <select id="flMat" onchange="ptfPwCalcFlange()">
+            <option value="1.00|ASTM A105N">کربن استیل فورج (ASTM A105N)</option>
+            <option value="1.00|ASTM A350 LF2">دمای پایین (ASTM A350 LF2)</option>
+            <option value="1.00|ASTM A182 F11/F22">آلیاژی (ASTM A182 F11 / F22)</option>
+            <option value="1.02|ASTM A182 F304L/F316L">استنلس استیل (A182 F304L / F316L)</option>
+          </select>
+        </div>
+        <div class="pw-field">
+          <label for="flQty">تعداد (عدد)</label>
+          <input type="number" id="flQty" min="1" step="1" value="8" oninput="ptfPwCalcFlange()">
+        </div>
+      </div>
+      <div class="pw-kpis">
+        <div class="pw-kpi"><small>وزن تقریبی هر عدد فلنج</small><b id="resFlUnit">—</b></div>
+        <div class="pw-kpi highlight"><small>وزن کل فلنج‌ها</small><b id="resFlTotal">—</b></div>
+      </div>
+      <div class="pw-actions">
+        <button type="button" class="pw-btn pw-btn-primary" onclick="ptfPwAddFlangeMto()">+ افزودن فلنج به لیست MTO پروژه</button>
+        <a class="pw-btn pw-btn-secondary" href="../../services/products/welding-flanges.html">مشاهده راهنمای خرید فلنج جوشی ←</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="pw-card" aria-label="لیست MTO پروژه">
+    <h2>لیست برآورد وزنی پروژه (MTO / BOM Builder)</h2>
+    <p>اقلام لوله و فلنج محاسبه‌شده را در جدول زیر جمع کنید، خروجی اکسل (CSV) بگیرید یا با یک کلیک مستقیم به فرم استعلام قیمت پروژه‌ای (RFQ) بفرستید.</p>
+    <div class="pw-table-wrap">
+      <table class="pw-table" id="mtoTable">
+        <thead>
+          <tr><th>ردیف</th><th>شرح فنی قلم (سایز / رده / متریال)</th><th>مقدار</th><th>وزن واحد</th><th>وزن کل (kg)</th><th>حذف</th></tr>
+        </thead>
+        <tbody id="mtoBody">
+          <tr id="mtoEmptyRow"><td colspan="6" style="text-align:center;color:#64748b">هنوز ردیفی به لیست MTO اضافه نشده است. از دکمه «+ افزودن به لیست MTO» در بالا استفاده کنید.</td></tr>
+        </tbody>
+        <tfoot>
+          <tr><th colspan="4" style="text-align:left">جمع کل تناژ برآوردی MTO:</th><th id="mtoGrandTotal" class="pw-ltr">0 kg (0.000 Ton)</th><th></th></tr>
+        </tfoot>
+      </table>
+    </div>
+    <div class="pw-actions">
+      <a id="mtoRfqLink" class="pw-btn pw-btn-primary" href="../../rfq/?source=pipe-weight-calculator">ارسال لیست MTO به فرم استعلام قیمت (RFQ) ←</a>
+      <button type="button" class="pw-btn pw-btn-ghost" onclick="ptfPwCopyMto()">کپی متن MTO</button>
+      <button type="button" class="pw-btn pw-btn-ghost" onclick="ptfPwExportCsv()">دانلود فایل CSV (Excel)</button>
+      <button type="button" class="pw-btn pw-btn-ghost" onclick="ptfPwClearMto()">پاک‌سازی لیست</button>
+    </div>
+  </section>
+
+  <article class="pw-card">
+    <h2>جدول استاندارد ابعاد و وزن لوله مانیسمان و فولادی (ASME B36.10M)</h2>
+    <p>در پروژه‌های نفت، گاز، پتروشیمی و نیروگاهی، خرید و حمل لوله‌های بدون درز (<a href="../../services/products/seamless-pipe.html">لوله مانیسمان ASTM A106</a>، <a href="../../services/products/alloy-steel-pipe-a335.html">لوله آلیاژی A335</a> و <a href="../../services/products/a333-low-temperature-pipe.html">لوله دمای پایین A333</a>) و لوله‌های خط انتقال (<a href="../../services/products/api-5l-pipe.html">لوله API 5L</a>) بر مبنای سایز نامی (NPS) و رده ضخامتی (Schedule) انجام می‌شود. جدول زیر خلاصه پرمصرف‌ترین سایزها و رده‌ها را بر اساس چگالی فولاد کربنی (<b>7.85 g/cm³</b>) نشان می‌دهد:</p>
+    <div class="pw-table-wrap">
+      <table class="pw-table">
+        <thead>
+          <tr><th>سایز (NPS)</th><th>DN</th><th>قطر خارجی OD (mm)</th><th>ضخامت و وزن STD / SCH 40</th><th>ضخامت و وزن XS / SCH 80</th><th>ضخامت و وزن SCH 160</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="pw-ltr">1/2"</td><td class="pw-ltr">15</td><td class="pw-ltr">21.34</td><td class="pw-ltr">2.77 mm → 1.27 kg/m</td><td class="pw-ltr">3.73 mm → 1.62 kg/m</td><td class="pw-ltr">4.78 mm → 1.95 kg/m</td></tr>
+          <tr><td class="pw-ltr">1"</td><td class="pw-ltr">25</td><td class="pw-ltr">33.40</td><td class="pw-ltr">3.38 mm → 2.50 kg/m</td><td class="pw-ltr">4.55 mm → 3.24 kg/m</td><td class="pw-ltr">6.35 mm → 4.24 kg/m</td></tr>
+          <tr><td class="pw-ltr">2"</td><td class="pw-ltr">50</td><td class="pw-ltr">60.33</td><td class="pw-ltr">3.91 mm → 5.44 kg/m</td><td class="pw-ltr">5.54 mm → 7.48 kg/m</td><td class="pw-ltr">8.74 mm → 11.11 kg/m</td></tr>
+          <tr><td class="pw-ltr">3"</td><td class="pw-ltr">80</td><td class="pw-ltr">88.90</td><td class="pw-ltr">5.49 mm → 11.29 kg/m</td><td class="pw-ltr">7.62 mm → 15.27 kg/m</td><td class="pw-ltr">11.13 mm → 21.35 kg/m</td></tr>
+          <tr><td class="pw-ltr">4"</td><td class="pw-ltr">100</td><td class="pw-ltr">114.30</td><td class="pw-ltr">6.02 mm → 16.08 kg/m</td><td class="pw-ltr">8.56 mm → 22.32 kg/m</td><td class="pw-ltr">13.49 mm → 33.54 kg/m</td></tr>
+          <tr><td class="pw-ltr">6"</td><td class="pw-ltr">150</td><td class="pw-ltr">168.28</td><td class="pw-ltr">7.11 mm → 28.26 kg/m</td><td class="pw-ltr">10.97 mm → 42.56 kg/m</td><td class="pw-ltr">18.26 mm → 67.57 kg/m</td></tr>
+          <tr><td class="pw-ltr">8"</td><td class="pw-ltr">200</td><td class="pw-ltr">219.08</td><td class="pw-ltr">8.18 mm → 42.55 kg/m</td><td class="pw-ltr">12.70 mm → 64.64 kg/m</td><td class="pw-ltr">23.01 mm → 111.27 kg/m</td></tr>
+          <tr><td class="pw-ltr">10"</td><td class="pw-ltr">250</td><td class="pw-ltr">273.05</td><td class="pw-ltr">9.27 mm → 60.31 kg/m</td><td class="pw-ltr">12.70 (XS) / 15.09 (80) → 81.55 / 96.01 kg/m</td><td class="pw-ltr">28.58 mm → 172.33 kg/m</td></tr>
+          <tr><td class="pw-ltr">12"</td><td class="pw-ltr">300</td><td class="pw-ltr">323.85</td><td class="pw-ltr">9.53 (STD) / 10.31 (40) → 73.88 / 79.73 kg/m</td><td class="pw-ltr">12.70 (XS) / 17.48 (80) → 97.46 / 132.08 kg/m</td><td class="pw-ltr">33.32 mm → 238.76 kg/m</td></tr>
+          <tr><td class="pw-ltr">16"</td><td class="pw-ltr">400</td><td class="pw-ltr">406.40</td><td class="pw-ltr">9.53 (STD) / 12.70 (40) → 93.27 / 123.30 kg/m</td><td class="pw-ltr">12.70 (XS) / 21.44 (80) → 123.30 / 203.53 kg/m</td><td class="pw-ltr">40.49 mm → 365.35 kg/m</td></tr>
+          <tr><td class="pw-ltr">20"</td><td class="pw-ltr">500</td><td class="pw-ltr">508.00</td><td class="pw-ltr">9.53 (STD) / 15.09 (40) → 117.15 / 183.42 kg/m</td><td class="pw-ltr">12.70 (XS) / 26.19 (80) → 155.12 / 311.17 kg/m</td><td class="pw-ltr">50.01 mm → 564.81 kg/m</td></tr>
+          <tr><td class="pw-ltr">24"</td><td class="pw-ltr">600</td><td class="pw-ltr">609.60</td><td class="pw-ltr">9.53 (STD) / 17.48 (40) → 141.04 / 255.41 kg/m</td><td class="pw-ltr">12.70 (XS) / 30.96 (80) → 186.94 / 442.08 kg/m</td><td class="pw-ltr">59.54 mm → 808.22 kg/m</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>فرمول مهندسی محاسبه وزن لوله و ضریب چگالی متریال‌ها</h3>
+    <p>مطابق بند استاندارد <b>ASME B36.10M</b>، وزن اسمی هر متر طول لوله با انتهای صاف (Plain End — PE) از حاصل‌ضرب سطح مقطع حلقوی فولاد در چگالی متریال به دست می‌آید:</p>
+    <p class="pw-ltr" style="background:#f1f5f9;border-radius:12px;padding:12px 16px;font-weight:800;color:#0f2744">W (kg/m) = 0.0246615 × (OD − WT) × WT × (ρ / 7.85)</p>
+    <ul>
+      <li><b>OD (قطر خارجی لوله بر حسب میلی‌متر):</b> در سیستم پایپینگ آمریکا (NPS)، تا سایز ۱۲ اینچ قطر خارجی بزرگ‌تر از سایز نامی است (مثلاً لوله ۲ اینچ دارای قطر خارجی ۶۰.۳۳ میلی‌متر است) و از سایز ۱۴ اینچ به بالا قطر خارجی دقیقاً معادل سایز اینچی ضرب در ۲۵.۴ میلی‌متر است.</li>
+      <li><b>WT (ضخامت اسمی دیواره بر حسب میلی‌متر):</b> از جداول Schedule استخراج می‌شود. توجه کنید که در سایزهای ۱۰ اینچ برای XS/80 و از سایز ۱۲ اینچ به بالا برای STD/40، مقادیر ضخامت از یکدیگر جدا می‌شوند؛ از این رو درج هم‌زمان عبارت مبهم «STD/40» برای سایز ۱۲ اینچ به بالا در اسناد MTO خطای رایج خرید است.</li>
+      <li><b>ضریب چگالی (Density Factor):</b> برای کربن استیل (ASTM A106 / A53 / API 5L / A333) و فولادهای آلیاژی کروم-مولیبدن (ASTM A335 P11/P22/P91) چگالی مرجع <b>7.85 g/cm³</b> است؛ برای استنلس استیل آستنیتی 304/304L مقدار <b>7.93</b>، برای استنلس استیل 316/316L مقدار <b>7.98</b> (حدود ۱.۶۵٪ سنگین‌تر از فولاد کربنی) و برای دوپلکس 2205 مقدار <b>7.80 g/cm³</b> لحاظ می‌شود.</li>
+    </ul>
+
+    <h3>۴ نکته حیاتی برای کارشناسان خرید و تدارکات پروژه‌های EPC</h3>
+    <ul>
+      <li><b>تفاوت وزن تئوری جدول با وزن باسکول (Mill Tolerance):</b> مطابق استاندارد <b>ASTM A530</b>، لوله‌های مانیسمان نورد گرم دارای تلرانس ضخامت منفی ۱۲.۵٪ و تلرانس وزنی شاخه‌ای هستند. بنابراین هنگام مقایسه پیش‌فاکتور کیلویی و شاخه‌ای، حتماً حداقل ضخامت واقعی (Minimum Wall Thickness) و کشور/کارخانه سازنده (مانند Tenaris، Vallourec یا برندهای تاییدشده آسیایی و داخلی) را همراه گواهی <b>EN 10204 3.1 MTC</b> کنترل کنید.</li>
+      <li><b>شاخه ۶ متری در برابر شاخه ۱۲ متری (SRL vs DRL):</b> سفارش لوله در طول Single Random Length (حدود ۵.۸ تا ۶.۲ متر) یا Double Random Length (حدود ۱۱.۸ تا ۱۲.۲ متر) مستقیماً روی هزینه حمل تریلی کفی، تعداد سرجوش‌های کارگاهی و ضایعات برش تأثیر می‌گذارد.</li>
+      <li><b>تطبیق Bore فلنج جوشی گلودار (Weld Neck Flange):</b> هنگام خرید <a href="../../services/products/welding-flanges.html">فلنج جوشی گلودار</a> و <a href="../../services/products/butt-weld-fittings.html">اتصالات جوشی مانیسمان ASME B16.9</a>، رده ضخامت (Schedule) فلنج و زانویی باید دقیقاً با رده لوله یکسان باشد تا پله داخلی (Internal Misalignment) در ریشه جوش ایجاد نشود.</li>
+      <li><b>حجم آب هیدروتست و سطح رنگ‌آمیزی:</b> ماشین‌حساب بالا علاوه بر وزن، حجم داخلی خط لوله (بر حسب لیتر) برای برنامه‌ریزی <a href="../../knowledge-center/pipe-hydrotest-procedure.html">تست هیدرواستاتیک خط لوله</a> و مساحت بیرونی (مترمربع) برای برآورد سندبلاست، اپوکسی و عایق حرارتی را نیز محاسبه می‌کند.</li>
+    </ul>
+
+    <h3>مسیر مستقیم تامین تجهیزات پایپینگ و مطالعه مهندسی</h3>
+    <div class="pw-links">
+      <a href="../../services/piping-supply.html">هاب تامین تجهیزات پایپینگ پروژه</a>
+      <a href="../../services/products/seamless-pipe.html">خرید لوله مانیسمان ASTM A106</a>
+      <a href="../../services/products/api-5l-pipe.html">خرید لوله خط انتقال API 5L</a>
+      <a href="../../services/products/alloy-steel-pipe-a335.html">خرید لوله A335 آلیاژی (P11/P22/P91)</a>
+      <a href="../../services/products/a333-low-temperature-pipe.html">خرید لوله A333 دمای پایین</a>
+      <a href="../../services/products/stainless-steel-pipe.html">خرید لوله استنلس استیل A312</a>
+      <a href="../../services/products/welding-flanges.html">خرید فلنج صنعتی و فلنج جوشی</a>
+      <a href="../../services/products/butt-weld-fittings.html">خرید اتصالات جوشی مانیسمان</a>
+      <a href="../../knowledge-center/schedule-sch-40-80-160.html">راهنمای جدول رده لوله (SCH 40/80/160)</a>
+      <a href="../control-valve-sizing/">ابزار سایزینگ کنترل ولو (Cv/Kv)</a>
+    </div>
+  </article>
+
+  <section class="pw-card pw-faq" aria-label="سوالات متداول محاسبه وزن لوله">
+    <h2>پرسش‌های متداول مهندسی و بازرگانی</h2>
+    <details open><summary>فرمول محاسبه وزن لوله فولادی و مانیسمان چیست؟</summary><p>طبق استاندارد ASME B36.10M، وزن هر متر لوله فولادی برابر است با <b>0.0246615 × (OD − WT) × WT</b> که در آن قطر خارجی (OD) و ضخامت (WT) بر حسب میلی‌متر وارد می‌شوند. برای استنلس استیل ۳۱۶ ضریب چگالی (7.98 تقسیم بر 7.85) در عدد نهایی ضرب می‌شود.</p></details>
+    <details><summary>تفاوت وزن لوله رده 40 (SCH 40) و رده استاندارد (STD) چیست؟</summary><p>از سایز ۱/۲ اینچ تا ۱۰ اینچ، ضخامت و وزن لوله رده ۴۰ و STD کاملاً برابر است؛ اما از سایز ۱۲ اینچ به بالا، ضخامت STD روی ۹.۵۳ میلی‌متر ثابت می‌ماند در حالی که ضخامت رده ۴۰ متناسب با قطر افزایش می‌یابد.</p></details>
+    <details><summary>چرا وزن واقعی باسکول با وزن جدول استاندارد لوله تفاوت دارد؟</summary><p>به دلیل تلرانس مجاز نورد گرم در استاندارد ASTM A530 و API 5L (تا ۱۲.۵٪ منفی در ضخامت نقطه‌ای و تلرانس وزنی شاخه)، وزن باسکول محموله ممکن است چند درصد با وزن اسمی جدول اختلاف داشته باشد.</p></details>
+    <details><summary>چگونه خروجی این محاسبه‌گر را برای دریافت پیش‌فاکتور ارسال کنیم؟</summary><p>هر قلم لوله یا فلنج را با دکمه «+ افزودن به لیست MTO پروژه» به جدول اضافه کنید و سپس روی «ارسال لیست MTO به فرم استعلام قیمت (RFQ)» کلیک کنید تا اطلاعات تناژ و ابعاد مستقیم به فرم استعلام منتقل شود.</p></details>
+  </section>
+</div>
+</main>
+
+<footer data-ptf-shell="footer" id="ptf-site-footer" class="footer" style="background:#111113; color:#cbd5e1; padding:4.5rem 0 2rem; border-top:4px solid var(--red);">
+    <div class="container" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:35px; margin-bottom:3.5rem; text-align:right;">
+      <div>
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:18px;">
+          <img width="54" height="54" loading="lazy" src="/assets/images/ptf-logo.png" alt="لوگو پیشرو تجهیز فرتاک" style="width:54px; height:54px;object-fit:contain">
+          <span style="color:#fff; font-weight:900; font-size:18px;">پیشرو تجهیز فرتاک<small style="display:block; font-size:11px; color:var(--red);">Pishro Tajhiz Fartak</small></span>
+        </div>
+        <p style="font-size:13.5px; color:#94a3b8; line-height:1.8;">تامین‌کننده تخصصی تجهیزات پایپینگ، برق صنعتی و ابزار دقیق برای پروژه‌های ملی نفت، گاز، پتروشیمی، فولاد و نیروگاهی.</p>
+      </div>
+      <div>
+        <b style="color:#fff; font-size:16px; display:block; margin-bottom:16px; border-bottom:2px solid rgba(255,255,255,.1); padding-bottom:8px;">دسترسی سریع پروژه‌ای</b>
+        <div style="display:grid; gap:10px; font-size:14px;">
+          <a href="/suppliers/" style="color:#cbd5e1; transition:.2s;">• تامین‌کننده تجهیزات صنعتی</a>
+          <a href="/rfq/" style="color:#cbd5e1; transition:.2s;">• سامانه استعلام هوشمند (RFQ)</a>
+          <a href="/tools/" style="color:#cbd5e1; transition:.2s;">• میزکار ابزارهای مهندسی</a>
+          <a href="/knowledge-center/" style="color:#cbd5e1; transition:.2s;">• مرکز دانش مهندسی</a>
+        </div>
+      </div>
+      <div>
+        <b style="color:#fff; font-size:16px; display:block; margin-bottom:16px; border-bottom:2px solid rgba(255,255,255,.1); padding-bottom:8px;">حوزه‌های تخصصی تامین</b>
+        <div style="display:grid; gap:10px; font-size:14px;">
+          <a href="/services/products/seamless-pipe.html" style="color:#cbd5e1; transition:.2s;">• لوله مانیسمان ASTM A106</a>
+          <a href="/services/products/welding-flanges.html" style="color:#cbd5e1; transition:.2s;">• فلنج‌های جوشی ASME B16.5</a>
+          <a href="/services/products/ball-valve.html" style="color:#cbd5e1; transition:.2s;">• شیر توپی Ball Valve API 6D</a>
+          <a href="/services/products/rosemount-3051.html" style="color:#cbd5e1; transition:.2s;">• ترانسمیتر فشار روزمونت Rosemount</a>
+        </div>
+      </div>
+      <div>
+        <b style="color:#fff; font-size:16px; display:block; margin-bottom:16px; border-bottom:2px solid rgba(255,255,255,.1); padding-bottom:8px;">تماس با ما</b>
+        <div style="display:grid; gap:10px; font-size:14px;">
+          <a dir="ltr" href="tel:02146087679" style="color:#ffb033; font-weight:900;">021-46087679</a>
+          <a dir="ltr" href="tel:02191099242" style="color:#ffb033; font-weight:900;">021-91099242</a>
+          <a dir="ltr" href="mailto:info@pishtaj.ir" style="color:#cbd5e1;">info@pishtaj.ir</a>
+        </div>
+      </div>
+    </div>
+    <div style="text-align:center; padding-top:1.5rem; border-top:1px solid rgba(255,255,255,.08); font-size:12.5px; color:#64748b;">© 2026 Pishro Tajhiz Fartak. All rights reserved. · <a href="/sitemap.html" style="color:#94a3b8">نقشه سایت</a></div>
+</footer>
+
+<script>
+(function(){
+  var PIPE_DATA = [
+    {nps:'1/2"',dn:15,od:21.34,sch:{'5S':1.65,'10S':2.11,'STD':2.77,'40':2.77,'XS':3.73,'80':3.73,'160':4.78,'XXS':7.47}},
+    {nps:'3/4"',dn:20,od:26.67,sch:{'5S':1.65,'10S':2.11,'STD':2.87,'40':2.87,'XS':3.91,'80':3.91,'160':5.56,'XXS':7.82}},
+    {nps:'1"',dn:25,od:33.40,sch:{'5S':1.65,'10S':2.77,'STD':3.38,'40':3.38,'XS':4.55,'80':4.55,'160':6.35,'XXS':9.09}},
+    {nps:'1-1/4"',dn:32,od:42.16,sch:{'5S':1.65,'10S':2.77,'STD':3.56,'40':3.56,'XS':4.85,'80':4.85,'160':6.35,'XXS':9.70}},
+    {nps:'1-1/2"',dn:40,od:48.26,sch:{'5S':1.65,'10S':2.77,'STD':3.68,'40':3.68,'XS':5.08,'80':5.08,'160':7.14,'XXS':10.15}},
+    {nps:'2"',dn:50,od:60.33,sch:{'5S':1.65,'10S':2.77,'STD':3.91,'40':3.91,'XS':5.54,'80':5.54,'160':8.74,'XXS':11.07}},
+    {nps:'2-1/2"',dn:65,od:73.03,sch:{'5S':2.11,'10S':3.05,'STD':5.16,'40':5.16,'XS':7.01,'80':7.01,'160':9.53,'XXS':14.02}},
+    {nps:'3"',dn:80,od:88.90,sch:{'5S':2.11,'10S':3.05,'STD':5.49,'40':5.49,'XS':7.62,'80':7.62,'160':11.13,'XXS':15.24}},
+    {nps:'4"',dn:100,od:114.30,sch:{'5S':2.11,'10S':3.05,'STD':6.02,'40':6.02,'XS':8.56,'80':8.56,'120':11.13,'160':13.49,'XXS':17.12}},
+    {nps:'6"',dn:150,od:168.28,sch:{'5S':2.77,'10S':3.40,'STD':7.11,'40':7.11,'XS':10.97,'80':10.97,'120':14.27,'160':18.26,'XXS':21.95}},
+    {nps:'8"',dn:200,od:219.08,sch:{'5S':2.77,'10S':3.76,'20':6.35,'30':7.04,'STD':8.18,'40':8.18,'60':10.31,'XS':12.70,'80':12.70,'100':15.09,'120':18.26,'140':20.62,'160':23.01,'XXS':22.23}},
+    {nps:'10"',dn:250,od:273.05,sch:{'5S':3.40,'10S':4.19,'20':6.35,'30':7.80,'STD':9.27,'40':9.27,'60':12.70,'XS':12.70,'80':15.09,'100':18.26,'120':21.44,'140':25.40,'160':28.58,'XXS':25.40}},
+    {nps:'12"',dn:300,od:323.85,sch:{'5S':3.96,'10S':4.57,'20':6.35,'30':8.38,'STD':9.53,'40':10.31,'60':14.27,'XS':12.70,'80':17.48,'100':21.44,'120':25.40,'140':28.58,'160':33.32,'XXS':25.40}},
+    {nps:'14"',dn:350,od:355.60,sch:{'10':6.35,'20':7.92,'30':9.53,'STD':9.53,'40':11.13,'60':15.09,'XS':12.70,'80':19.05,'100':23.83,'120':27.79,'140':31.75,'160':35.71}},
+    {nps:'16"',dn:400,od:406.40,sch:{'10':6.35,'20':7.92,'30':9.53,'STD':9.53,'40':12.70,'60':16.66,'XS':12.70,'80':21.44,'100':26.19,'120':30.96,'140':36.53,'160':40.49}},
+    {nps:'18"',dn:450,od:457.20,sch:{'10':6.35,'20':7.92,'STD':9.53,'30':11.13,'XS':12.70,'40':14.27,'60':19.05,'80':23.83,'100':29.36,'120':34.93,'140':39.67,'160':45.24}},
+    {nps:'20"',dn:500,od:508.00,sch:{'10':6.35,'20':9.53,'STD':9.53,'30':12.70,'XS':12.70,'40':15.09,'60':20.62,'80':26.19,'100':32.54,'120':38.10,'140':44.45,'160':50.01}},
+    {nps:'24"',dn:600,od:609.60,sch:{'10':6.35,'20':9.53,'STD':9.53,'XS':12.70,'30':14.27,'40':17.48,'60':24.61,'80':30.96,'100':38.89,'120':46.02,'140':52.37,'160':59.54}},
+    {nps:'30"',dn:750,od:762.00,sch:{'10':7.92,'STD':9.53,'20':12.70,'XS':12.70,'30':15.88}},
+    {nps:'36"',dn:900,od:914.40,sch:{'10':7.92,'STD':9.53,'20':12.70,'XS':12.70,'30':15.88,'40':19.05}}
+  ];
+
+  // Approximate ASME B16.5 WN Flange weights (kg) by NPS and Class
+  var FLANGE_WN = {
+    '0.5':{'150':0.9,'300':1.4,'600':1.8,'900':3.2,'1500':3.2},
+    '0.75':{'150':1.1,'300':2.1,'600':2.6,'900':4.1,'1500':4.1},
+    '1':{'150':1.6,'300':2.8,'600':3.5,'900':5.5,'1500':5.5},
+    '1.5':{'150':2.7,'300':4.8,'600':5.8,'900':9.5,'1500':9.5},
+    '2':{'150':4.1,'300':6.4,'600':8.2,'900':17.2,'1500':17.2},
+    '3':{'150':7.5,'300':12.5,'600':16.3,'900':24.5,'1500':35.4},
+    '4':{'150':11.8,'300':19.5,'600':30.8,'900':42.2,'1500':58.5},
+    '6':{'150':18.6,'300':35.8,'600':62.6,'900':88.5,'1500':132.0},
+    '8':{'150':29.5,'300':55.8,'600':99.8,'900':148.0,'1500':225.0},
+    '10':{'150':41.3,'300':82.5,'600':162.0,'900':228.0,'1500':368.0},
+    '12':{'150':62.6,'300':121.0,'600':215.0,'900':325.0,'1500':548.0},
+    '14':{'150':82.0,'300':164.0,'600':268.0,'900':395.0,'1500':690.0},
+    '16':{'150':104.0,'300':212.0,'600':365.0,'900':495.0,'1500':910.0},
+    '18':{'150':125.0,'300':268.0,'600':455.0,'900':650.0,'1500':1180.0},
+    '20':{'150':156.0,'300':332.0,'600':575.0,'900':830.0,'1500':1490.0},
+    '24':{'150':224.0,'300':495.0,'600':835.0,'900':1320.0,'1500':2280.0}
+  };
+
+  var mtoItems = [];
+  var lastPipeState = null;
+  var lastFlangeState = null;
+
+  var npsSel = document.getElementById('pwNps');
+  var schSel = document.getElementById('pwSch');
+
+  PIPE_DATA.forEach(function(row, idx){
+    var opt = document.createElement('option');
+    opt.value = String(idx);
+    opt.textContent = 'NPS ' + row.nps + ' (DN' + row.dn + ' — OD ' + row.od + ' mm)';
+    if (row.nps === '6"') opt.selected = true;
+    npsSel.appendChild(opt);
+  });
+
+  window.ptfPwSwitch = function(mode){
+    var isPipe = mode === 'pipe';
+    document.getElementById('panelPipe').style.display = isPipe ? '' : 'none';
+    document.getElementById('panelFlange').style.display = isPipe ? 'none' : '';
+    document.getElementById('tabBtnPipe').className = 'pw-tab' + (isPipe ? ' active' : '');
+    document.getElementById('tabBtnFlange').className = 'pw-tab' + (!isPipe ? ' active' : '');
+    if (!isPipe) window.ptfPwCalcFlange();
+  };
+
+  window.ptfPwSyncSchedules = function(){
+    var row = PIPE_DATA[Number(npsSel.value) || 0];
+    var prev = schSel.value || '40';
+    schSel.innerHTML = '';
+    Object.keys(row.sch).forEach(function(k){
+      var o = document.createElement('option');
+      o.value = k;
+      o.textContent = 'SCH ' + k + ' (' + row.sch[k] + ' mm)';
+      if (k === prev) o.selected = true;
+      schSel.appendChild(o);
+    });
+    var customOpt = document.createElement('option');
+    customOpt.value = 'CUSTOM';
+    customOpt.textContent = 'ضخامت دلخواه (Custom WT)';
+    if (prev === 'CUSTOM') customOpt.selected = true;
+    schSel.appendChild(customOpt);
+    if (!schSel.value && schSel.options.length) {
+      for (var i=0;i<schSel.options.length;i++){
+        if (schSel.options[i].value === '40' || schSel.options[i].value === 'STD'){ schSel.selectedIndex = i; break; }
+      }
+    }
+    document.getElementById('pwCustomWtBox').style.display = schSel.value === 'CUSTOM' ? '' : 'none';
+  };
+
+  window.ptfPwOnSchChange = function(){
+    document.getElementById('pwCustomWtBox').style.display = schSel.value === 'CUSTOM' ? '' : 'none';
+    window.ptfPwCalcPipe();
+  };
+
+  window.ptfPwCalcPipe = function(){
+    var row = PIPE_DATA[Number(npsSel.value) || 0];
+    var schKey = schSel.value;
+    var wt = schKey === 'CUSTOM' ? Math.max(0.5, parseFloat(document.getElementById('pwWtCustom').value) || 1) : row.sch[schKey];
+    if (wt >= row.od / 2) wt = (row.od / 2) - 0.5;
+    var matParts = (document.getElementById('pwMat').value || '7.85|Carbon Steel').split('|');
+    var density = parseFloat(matParts[0]) || 7.85;
+    var matLabel = matParts[1] || 'Carbon Steel';
+    var unitLen = parseFloat(document.getElementById('pwUnit').value) || 1;
+    var qty = Math.max(0, parseFloat(document.getElementById('pwQty').value) || 0);
+    var totalMeters = unitLen * qty;
+
+    var id = Math.max(0, row.od - 2 * wt);
+    var kgPerM = 0.0246615 * (row.od - wt) * wt * (density / 7.85);
+    var w6 = kgPerM * 6;
+    var w12 = kgPerM * 12;
+    var totalKg = kgPerM * totalMeters;
+    var extArea = (Math.PI * (row.od / 1000)) * totalMeters;
+    var intLiters = (Math.PI * Math.pow(id / 2000, 2)) * totalMeters * 1000;
+
+    document.getElementById('resOd').textContent = row.od.toFixed(2) + ' mm';
+    document.getElementById('resWt').textContent = wt.toFixed(2) + ' mm';
+    document.getElementById('resId').textContent = id.toFixed(2) + ' mm';
+    document.getElementById('resKgM').textContent = kgPerM.toFixed(2) + ' kg/m';
+    document.getElementById('resJoints').textContent = w6.toFixed(1) + ' / ' + w12.toFixed(1) + ' kg';
+    document.getElementById('resTotalKg').textContent = totalKg.toFixed(1) + ' kg (' + (totalKg/1000).toFixed(3) + ' T)';
+    document.getElementById('resSubInfo').textContent =
+      'متراژ کل: ' + totalMeters.toFixed(1) + ' متر | سطح بیرونی پوشش/رنگ: ' + extArea.toFixed(2) + ' m² | حجم آبگیری هیدروتست: ' + intLiters.toFixed(1) + ' لیتر';
+
+    var prodSlug = matLabel.indexOf('A335') > -1 ? 'alloy-steel-pipe-a335' :
+                   matLabel.indexOf('A333') > -1 ? 'a333-low-temperature-pipe' :
+                   matLabel.indexOf('Stainless') > -1 || matLabel.indexOf('Duplex') > -1 ? 'stainless-steel-pipe' : 'seamless-pipe';
+    var rfqItem = 'Pipe NPS ' + row.nps + ' SCH ' + schKey + ' (' + wt.toFixed(2) + 'mm) ' + matLabel + ' - ' + totalMeters + 'm (' + totalKg.toFixed(1) + ' kg)';
+    document.getElementById('pwDirectPipeRfq').href = '../../rfq/?product=' + prodSlug + '&item=' + encodeURIComponent(rfqItem);
+
+    lastPipeState = {
+      desc: 'لوله NPS ' + row.nps + ' (DN' + row.dn + ') — رده ' + schKey + ' (WT ' + wt.toFixed(2) + 'mm) — ' + matLabel,
+      qtyText: totalMeters + ' متر' + (unitLen > 1 ? ' (' + qty + ' شاخه ' + unitLen + 'm)' : ''),
+      unitWeight: kgPerM.toFixed(2) + ' kg/m',
+      totalKg: totalKg
+    };
+  };
+
+  window.ptfPwCalcFlange = function(){
+    var nps = document.getElementById('flNps').value;
+    var fType = document.getElementById('flType').value;
+    var fClass = document.getElementById('flClass').value;
+    var matParts = document.getElementById('flMat').value.split('|');
+    var factor = parseFloat(matParts[0]) || 1.0;
+    var matName = matParts[1] || 'ASTM A105N';
+    var qty = Math.max(1, parseInt(document.getElementById('flQty').value, 10) || 1);
+
+    var baseWn = (FLANGE_WN[nps] && FLANGE_WN[nps][fClass]) ? FLANGE_WN[nps][fClass] : 12;
+    var typeMult = fType === 'SO' ? 0.76 : (fType === 'BL' ? 1.08 : 1.0);
+    var unitW = baseWn * typeMult * factor;
+    var totalW = unitW * qty;
+
+    document.getElementById('resFlUnit').textContent = unitW.toFixed(2) + ' kg/pc';
+    document.getElementById('resFlTotal').textContent = totalW.toFixed(1) + ' kg (' + (totalW/1000).toFixed(3) + ' T)';
+
+    lastFlangeState = {
+      desc: 'فلنج ' + fType + ' سایز ' + nps + '" کلاس ' + fClass + ' — ' + matName + ' (ASME B16.5)',
+      qtyText: qty + ' عدد',
+      unitWeight: unitW.toFixed(2) + ' kg/pc',
+      totalKg: totalW
+    };
+  };
+
+  function renderMto(){
+    var tb = document.getElementById('mtoBody');
+    tb.innerHTML = '';
+    if (!mtoItems.length){
+      tb.innerHTML = '<tr id="mtoEmptyRow"><td colspan="6" style="text-align:center;color:#64748b">هنوز ردیفی به لیست MTO اضافه نشده است.</td></tr>';
+      document.getElementById('mtoGrandTotal').textContent = '0 kg (0.000 Ton)';
+      document.getElementById('mtoRfqLink').href = '../../rfq/?source=pipe-weight-calculator';
+      return;
+    }
+    var sum = 0;
+    var summaryParts = [];
+    mtoItems.forEach(function(it, i){
+      sum += it.totalKg;
+      summaryParts.push((i+1) + ') ' + it.desc + ' [' + it.qtyText + ' = ' + it.totalKg.toFixed(1) + 'kg]');
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + (i+1) + '</td>' +
+        '<td>' + it.desc + '</td>' +
+        '<td>' + it.qtyText + '</td>' +
+        '<td class="pw-ltr">' + it.unitWeight + '</td>' +
+        '<td class="pw-ltr"><b>' + it.totalKg.toFixed(1) + '</b></td>' +
+        '<td><button type="button" onclick="ptfPwRemoveMto(' + i + ')" style="border:0;background:#fee2e2;color:#b91c1c;border-radius:8px;padding:4px 9px;cursor:pointer;font-weight:900">×</button></td>';
+      tb.appendChild(tr);
+    });
+    document.getElementById('mtoGrandTotal').textContent = sum.toFixed(1) + ' kg (' + (sum/1000).toFixed(3) + ' Ton)';
+    document.getElementById('mtoRfqLink').href = '../../rfq/?source=pipe-weight-calculator&item=' + encodeURIComponent('MTO (' + mtoItems.length + ' items, ' + (sum/1000).toFixed(3) + ' Ton): ' + summaryParts.join(' | ').slice(0, 600));
+  }
+
+  window.ptfPwAddPipeMto = function(){ if (!lastPipeState) window.ptfPwCalcPipe(); mtoItems.push(Object.assign({}, lastPipeState)); renderMto(); };
+  window.ptfPwAddFlangeMto = function(){ if (!lastFlangeState) window.ptfPwCalcFlange(); mtoItems.push(Object.assign({}, lastFlangeState)); renderMto(); };
+  window.ptfPwRemoveMto = function(idx){ mtoItems.splice(idx, 1); renderMto(); };
+  window.ptfPwClearMto = function(){ mtoItems = []; renderMto(); };
+
+  window.ptfPwCopyMto = function(){
+    if (!mtoItems.length) return;
+    var lines = mtoItems.map(function(it, i){ return (i+1) + '. ' + it.desc + ' | ' + it.qtyText + ' | ' + it.totalKg.toFixed(1) + ' kg'; });
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(lines.join('\n'));
+  };
+
+  window.ptfPwExportCsv = function(){
+    if (!mtoItems.length) return;
+    var csv = '\uFEFFRow,Description,Quantity,UnitWeight,TotalKg\n' + mtoItems.map(function(it, i){
+      return [i+1, '"' + it.desc.replace(/"/g,'""') + '"', '"' + it.qtyText + '"', '"' + it.unitWeight + '"', it.totalKg.toFixed(2)].join(',');
+    }).join('\n');
+    var blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ptf-piping-mto.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  window.ptfPwSyncSchedules();
+  window.ptfPwCalcPipe();
+  window.ptfPwCalcFlange();
+})();
+</script>
+<script src="../../assets/js/ptf-discover.js?v=20260919" defer></script>
+<script defer src="../../assets/js/ptf-analytics.js"></script>
+</body></html>
