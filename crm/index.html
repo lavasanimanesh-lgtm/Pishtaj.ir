@@ -26,7 +26,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <title>CRM | سامانه مدیریت | پیشرو تجهیز فرتاک</title>
 <meta name="robots" content="noindex, nofollow">
-<link rel="manifest" href="manifest.json?v=34.39.69">
+<link rel="manifest" href="manifest.json?v=34.39.70">
 <meta name="theme-color" content="#ef4b1a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -60,8 +60,8 @@
 })();
 </script>
 
-<link rel="stylesheet" href="ux-enhancements-mobile.css?v=34.39.69">
-<link rel="stylesheet" href="crm-styles.css?v=34.39.69">
+<link rel="stylesheet" href="ux-enhancements-mobile.css?v=34.39.70">
+<link rel="stylesheet" href="crm-styles.css?v=34.39.70">
 
 <!-- Restored CRM baseline styles; UX stylesheets above can layer on top. -->
 <style id="ptfCriticalTheme">
@@ -1648,7 +1648,7 @@ th{padding:10px 8px;font-size:11px;color:#475569;border-bottom:2px solid var(--b
 td{padding:10px 8px;border-bottom:1px solid var(--brd)}
 tr:hover td{background:#fffcfa}
 .bd{display:inline-block;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:900}
-.b-st1{background:#fee2e2;color:#dc2626}.b-st2{background:#e0e7ff;color:#3b82f6}.b-st3{background:#fef3c7;color:#d97706}.b-st4{background:#d1fae5;color:#059669}.b-st5{background:#dbeafe;color:#2563eb}.b-st6{background:#fef3c7;color:#d97706}.b-st7{background:#d1fae5;color:#065f46}.b-st8{background:#fde68a;color:#92400e}.b-st9{background:#bbf7d0;color:#166534}.b-stTO{background:#ede9fe;color:#6d28d9}.b-stCO{background:#cffafe;color:#0e7490}.b-stX{background:#f1f5f9;color:#64748b}
+.b-st1{background:#fee2e2;color:#dc2626}.b-st2{background:#e0e7ff;color:#3b82f6}.b-st3{background:#fef3c7;color:#d97706}.b-st4{background:#d1fae5;color:#059669}.b-st5{background:#dbeafe;color:#2563eb}.b-st6{background:#fef3c7;color:#d97706}.b-st7{background:#d1fae5;color:#065f46}.b-st8{background:#fde68a;color:#92400e}.b-st9{background:#bbf7d0;color:#166534}.b-stTO{background:#ede9fe;color:#6d28d9}.b-stCO{background:#cffafe;color:#0e7490}.b-stX{background:#f1f5f9;color:#64748b}.b-stO{background:#fee2e2;color:#b91c1c}
 .b-ad{background:#f3e8ff;color:#7c3aed}.b-op{background:#dbeafe;color:#2563eb}
 .ba{background:#f1f5f9;border:1px solid var(--brd);padding:4px 8px;border-radius:7px;font-size:11px;cursor:pointer;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:5px;text-align:center;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4;box-sizing:border-box}
 .ba:hover{background:var(--pri);color:#fff}
@@ -2353,7 +2353,7 @@ try {
 } catch(e) {}
 
 // ===== ارتقای خودکار نسخه: با هر نسخه جدید، کش قدیمی PWA یک بار پاک می‌شود (داده‌ها دست نمی‌خورند) =====
-window.PTF_CRM_RELEASE = 'v34.39.69'; window.VER = 'v34.39.69'; window.PTF_CRM_SNAPSHOT_V2 = false; var VER = window.PTF_CRM_RELEASE; // v34.7.60: COMMAND-COMMIT-CERTAINTY
+window.PTF_CRM_RELEASE = 'v34.39.70'; window.VER = 'v34.39.70'; window.PTF_CRM_SNAPSHOT_V2 = false; var VER = window.PTF_CRM_RELEASE; // v34.7.60: COMMAND-COMMIT-CERTAINTY
 /* v34.38.19 (SILENT-LOGIN + AUTO-MIGRATE-001 + LIQUID-RING — درخواست کارفرما ۲۰۲۶-۰۹-۱۰):
    ۱) هشدارهای لحظهٔ ورود (نوار زرد تغییرات معلق + نوار سفید یادآور انتقال) در
       زمان ورود/رفرش دیگر نمایش داده نمی‌شوند؛ در سکوت بوت پنهان‌اند و پس از
@@ -3129,6 +3129,19 @@ window.ptfStandardImportProdXls = function(inp) {
   rd.readAsArrayBuffer(f);
 };
 
+/* v34.39.70 (CUST-IND-OTHER): صنعتِ اکسل متن آزاد است. برای اینکه همان متن در مودال
+   «گزینهٔ اول» نشود و گروه‌بندی «سایر» هم از دست نرود، هر مقدار غیراستاندارد به
+   ind='سایر' + indOther=متن نگاشت می‌شود (رفتار مودال، بدون تغییر دادهٔ قبلی). */
+function ptfXlsInd(raw, fallback) {
+  var v = String(raw == null ? '' : raw).trim();
+  if (!v) v = String(fallback || '');
+  if (!v) return { ind: '', indOther: '' };
+  var norm = (typeof window.ptfIndNorm === 'function') ? window.ptfIndNorm : function (x) { return String(x == null ? '' : x).trim(); };
+  var listed = (typeof window.ptfIndIsListed === 'function') ? window.ptfIndIsListed(v) : false;
+  if (listed) return { ind: norm(v), indOther: '' };
+  return { ind: 'سایر', indOther: norm(v) };
+}
+
 // ورود اکسل استاندارد مشتریان (CUST) طبق US-120
 window.ptfStandardImportCustXls = function(inp) {
   /* v122.2 (US-280): ورود اکسل کامل مشتریان — تفکیک موبایل/ثابت، چند رابط (ردیف تکراری)، چند شماره با /، فیلدهای اختیاری آدرس/شناسه ملی/وب/وندور */
@@ -3158,7 +3171,7 @@ window.ptfStandardImportCustXls = function(inp) {
             if (!dupP) { rec.people.push(person); merged++; }
           }
           // فیلدهای خالی رکورد موجود از اکسل پر شوند (بدون بازنویسی داده موجود)
-          if (!rec.ind && R[1]) rec.ind = String(R[1]).trim();
+          if (!rec.ind && R[1]) { var fillInd = ptfXlsInd(R[1]); rec.ind = fillInd.ind; if (fillInd.indOther) rec.indOther = fillInd.indOther; }
           if (!rec.coAddr && R[8]) rec.coAddr = String(R[8]).trim();
           if (!rec.natId && R[9]) rec.natId = String(R[9]).trim();
           if (!rec.coWeb && R[10]) rec.coWeb = String(R[10]).trim();
@@ -3169,10 +3182,12 @@ window.ptfStandardImportCustXls = function(inp) {
           if (!rec.con && person) rec.con = person.nm;
           if (!rec.ph && person) rec.ph = (person.mobs[0]||person.tels[0]||{}).n || '';
         } else {
+          var xlsInd = ptfXlsInd(R[1], 'نفت و گاز'); /* v34.39.70 */
           rec = {
             cd: (typeof genCode === 'function' ? genCode('CUST') : 'CUST-' + (1001 + custs.length)),
             co: co, kind: 'حقوقی',
-            ind: String(R[1]||'نفت و گاز').trim(),
+            ind: xlsInd.ind,
+            indOther: xlsInd.indOther,
             venSt: ptfXlsVenSt(R[4]),
             venNo: String(R[11]||'').trim(),
             coTels: R[7] ? [{ n: String(R[7]).trim(), ext: '', lb: 'تلفنخانه' }] : [],
@@ -4016,7 +4031,12 @@ function ptfCustCdKey(cd) {
 function ptfCustSortVal(c, key) {
   if (key === 'cd') return ptfCustCdKey(c && c.cd);
   if (key === 'co') { var fa = String(c && (c.co || c.name) || '').trim(); return (fa || String(c && c.coEn || '').trim()).toLowerCase(); }
-  if (key === 'ind') return String(c && c.ind || '').trim().toLowerCase();
+  /* v34.39.70 (CUST-IND-OTHER): سورت روی برچسب نمایشی — «سایر — داروسازی» هم داخل
+     گروه «سایر» می‌ماند و هم با متن تفکیک می‌شود. */
+  if (key === 'ind') {
+    var _indLb = (typeof window.ptfIndLabel === 'function') ? window.ptfIndLabel(c) : String((c && c.ind) || '');
+    return String(_indLb || '').trim().toLowerCase();
+  }
   if (key === 'con') {
     var pp = (typeof window.primaryPerson === 'function') ? window.primaryPerson(c) : null;
     return String((c && c.con) || (pp && pp.nm) || '').trim().toLowerCase();
@@ -4072,7 +4092,7 @@ function renderCustomers() {
   var list = sorted.filter(function(c){
     if (vf && (c.venSt||'unreg') !== vf) return false;
     if (!q) return true;
-    return ((c.cd||'')+' '+(c.co||'')+' '+(c.coEn||'')+' '+(c.ind||'')+' '+(c.con||'')+' '+(c.ph||'')+' '+(c.mob||'')).toLowerCase().indexOf(q) > -1;
+    return ((c.cd||'')+' '+(c.co||'')+' '+(c.coEn||'')+' '+(c.ind||'')+' '+(c.indOther||'')+' '+(c.con||'')+' '+(c.ph||'')+' '+(c.mob||'')).toLowerCase().indexOf(q) > -1;
   });
   tb.innerHTML = '';
   for (var i = 0; i < list.length; i++) {
@@ -4080,7 +4100,7 @@ function renderCustomers() {
     var badge = window.ptfVendorStatusBadge ? window.ptfVendorStatusBadge(c) : '';
     var contact = c.ph || c.mob || c.tel || c.phone || '-';
     tb.innerHTML += '<tr data-cust-cd="' + escP(c.cd) + '"><td><strong>' + escP(c.cd) + '</strong>' + badge + '</td><td>' + (typeof window.ptfCustomerSummaryNameHtml === 'function' ? window.ptfCustomerSummaryNameHtml(c) : '<b>' + escP(ptfCustDualName(c)) + '</b>') + (c.coEn ? '<div class="ptf-s65" dir="ltr">' + escP(c.coEn) + '</div>' : '') + '</td>' +
-      '<td>' + escP(c.ind||'-') + '</td><td>' + escP(c.con||'-') + '</td><td class="ptf-style-5">' + escP(contact) + '</td><td>' + (typeof window.ptfCustomerSummaryActionHtml === 'function' ? window.ptfCustomerSummaryActionHtml(c) : '') + '</td></tr>';
+      '<td>' + escP((typeof window.ptfIndLabel === 'function' ? window.ptfIndLabel(c) : c.ind) || '-') + '</td><td>' + escP(c.con||'-') + '</td><td class="ptf-style-5">' + escP(contact) + '</td><td>' + (typeof window.ptfCustomerSummaryActionHtml === 'function' ? window.ptfCustomerSummaryActionHtml(c) : '') + '</td></tr>';
   }
   if (document.getElementById('dCust')) document.getElementById('dCust').textContent = list.length;
   try { if (typeof window.ptfCustSortMarks === 'function') window.ptfCustSortMarks(); } catch (eMarks) {} /* v34.39.45 */
@@ -4309,7 +4329,10 @@ function showModal(id) {
       '<h3>🤝 کارفرما جدید</h3>' +
       '<div class="fld"><label>شرکت</label><input type="text" id="nCComp"></div>' +
       '<div class="fld"><label>نام انگلیسی شرکت (اختیاری)</label><input type="text" id="nCEn" dir="ltr" class="ptf-s37" placeholder="Company name in English"></div>' + /* v34.9.2: نام دوگانه */
-      '<div class="fr"><div class="fld"><label>صنعت</label><select id="nCInd"><option>نفت و گاز</option><option>پتروشیمی</option><option>فولاد</option></select></div>' +
+      /* v34.39.70 (CUST-IND-OTHER): این مودال قدیمی فقط ۳ صنعت داشت و «سایر» نداشت —
+         همان قاعدهٔ مودال اصلی اعمال می‌شود تا هر دو مسیر یک رفتار داشته باشند. */
+      '<div class="fr"><div class="fld"><label>صنعت</label><select id="nCInd" onchange="if(window.ptfIndOtherToggle)ptfIndOtherToggle(\'nCInd\',\'nCIndOtherFld\')"><option>نفت و گاز</option><option>پتروشیمی</option><option>نیروگاه</option><option>فولاد</option><option>سیمان</option><option>آب</option><option>سایر</option></select>' +
+      '<div id="nCIndOtherFld" style="display:none;margin-top:6px"><input type="text" id="nCIndOther" maxlength="60" autocomplete="off" placeholder="صنعت / حوزه فعالیت را بنویسید"></div></div>' +
       '<div class="fld"><label>مسئول</label><input type="text" id="nCCon"></div></div>' +
       '<div class="fr"><div class="fld"><label>تلفن</label><input type="text" id="nCPh"></div></div>' +
       '<div class="ptf-style-11"><button class="bt bt-o" onclick="hideModal()">انصراف</button><button class="bt" onclick="saveCust()">ثبت</button></div></div></div>';
@@ -4473,7 +4496,21 @@ function saveCust() {
   var comp = document.getElementById('nCComp').value.trim();
   if (!comp) { (window.ptfDlgAlert || alert)('نام شرکت را وارد کنید', { icon: '⚠️', title: 'اعتبارسنجی فرم' }); return; } /* v16.4 US-372 */
   var items = getData('ptf_crm_customers');
-  var recC = {cd:(typeof window.ptfAllocCustCode === 'function' ? window.ptfAllocCustCode(items) : genCode('CUST')), co:comp, coEn:(document.getElementById('nCEn')||{}).value || '', ind:document.getElementById('nCInd').value,
+  /* v34.39.70 (CUST-IND-OTHER): همان قاعدهٔ مودال اصلی — «سایر» بدون متن پذیرفته نیست و
+     متن فقط برای «سایر» ذخیره می‌شود. */
+  var _indEl = document.getElementById('nCInd');
+  var _norm = (typeof window.ptfIndNorm === 'function') ? window.ptfIndNorm : function (v) { return String(v == null ? '' : v).trim(); };
+  var _isOther = (typeof window.ptfIndIsOther === 'function') ? window.ptfIndIsOther : function (v) { return _norm(v) === 'سایر'; };
+  var _indV = _norm(_indEl ? _indEl.value : '');
+  var _indOtherEl = document.getElementById('nCIndOther');
+  var _indOtherV = _norm(_indOtherEl ? _indOtherEl.value : '');
+  if (_isOther(_indV) && !_indOtherV) {
+    (window.ptfDlgAlert || alert)('وقتی صنعت «سایر» است، نوشتن نام صنعت / حوزه فعالیت الزامی است', { icon: '🏭', title: 'اعتبارسنجی فرم' });
+    if (_indOtherEl) { try { _indOtherEl.focus(); } catch (eIO) {} }
+    return;
+  }
+  if (!_isOther(_indV)) _indOtherV = '';
+  var recC = {cd:(typeof window.ptfAllocCustCode === 'function' ? window.ptfAllocCustCode(items) : genCode('CUST')), co:comp, coEn:(document.getElementById('nCEn')||{}).value || '', ind:_indV, indOther:_indOtherV,
     con:document.getElementById('nCCon').value, ph:document.getElementById('nCPh').value};
   /* v34.9.2 (RCA برخورد کد CUST): اگر کدِ تولیدشده محلاً تکراری بود، رکورد کاربر دیگر
      آپدیت نمی‌شود؛ کد یکتای پسونددار گرفته می‌شود و سرور با expectCreate برخورد را رد می‌کند.
@@ -4623,130 +4660,130 @@ setInterval(function(){
   document.getElementById('clockD').textContent = n.toLocaleDateString('fa-IR') + ' — ' + n.toLocaleTimeString('fa-IR');
 }, 1000);
 </script>
-<script defer src="ui-kit.js?v=34.39.69"></script>
+<script defer src="ui-kit.js?v=34.39.70"></script>
 <!-- v34.38.17 (BOOT-SPLASH-001): پرده آماده‌سازی + سکوت پیام‌های گذرای بوت — بلافاصله پس از ui-kit تا گیت توست زود نصب شود. -->
-<script defer src="boot-splash.js?v=34.39.69"></script>
+<script defer src="boot-splash.js?v=34.39.70"></script>
 <!-- MOB-008: nav shell باید پیش از ده‌ها bundle عملیاتی اجرا شود. -->
-<script defer src="mobilenav.js?v=34.39.69"></script>
-<script defer src="storage-quota.js?v=34.39.69"></script>
-<script defer src="moneyx.js?v=34.39.69"></script>
-<script defer src="finance-helpers.js?v=34.39.69"></script>
-<script defer src="metrics-shared.js?v=34.39.69"></script>
-<script defer src="ar-reconcile.js?v=34.39.69"></script>
-<script defer src="finance-core.js?v=34.39.69"></script>
-<script defer src="finance-write-guard.js?v=34.39.69"></script>
-<script defer src="date-kit.js?v=34.39.69"></script>
-<script defer src="dialogx.js?v=34.39.69"></script>
-<script defer src="dedup.js?v=34.39.69"></script>
-<script defer src="codegen.js?v=34.39.69"></script>
-<script async src="xlsx.min.js?v=34.39.69"></script>
-<script defer src="sortable.js?v=34.39.69"></script>
-<script defer src="offers.js?v=34.39.69"></script>
-<script defer src="surplus.js?v=34.39.69"></script>
-<script defer src="launcher.js?v=34.39.69"></script>
-<script defer src="leads.js?v=34.39.69"></script>
-<script defer src="storage.js?v=34.39.69"></script>
-<script defer src="rbac.js?v=34.39.69"></script>
-<script defer src="official-ledger.js?v=34.39.69"></script>
-<script defer src="projects.js?v=34.39.69"></script>
-<script defer src="letters.js?v=34.39.69"></script>
-<script defer src="draftx.js?v=34.39.69"></script>
-<script defer src="analyzer.js?v=34.39.69"></script>
-<script defer src="management-intelligence.js?v=34.39.69"></script>
-<script defer src="contracts.js?v=34.39.69"></script>
-<script defer src="shell.js?v=34.39.69"></script>
-<script defer src="bridge.js?v=34.39.69"></script>
-<script defer src="kanban.js?v=34.39.69"></script>
-<script defer src="reports.js?v=34.39.69"></script>
-<script defer src="backup.js?v=34.39.69"></script>
-<script defer src="restore-contacts.js?v=34.39.69"></script>
-<script defer src="contact-sync-diag.js?v=34.39.69"></script>
-<script defer src="restore-collection.js?v=34.39.69"></script>
-<script defer src="tool-licenses.js?v=34.39.69"></script>
-<script defer src="tool-report-drafts.js?v=34.39.69"></script>
-<script defer src="tool-feedback.js?v=34.39.69"></script>
-<script defer src="sms.js?v=34.39.69"></script>
-<script defer src="rfqsmart.js?v=34.39.69"></script>
-<script defer src="cms.js?v=34.39.69"></script>
-<script defer src="gsc.js?v=34.39.69"></script>
-<script defer src="careers.js?v=34.39.69"></script>
-<script defer src="perms.js?v=34.39.69"></script>
-<script defer src="petty.js?v=34.39.69"></script>
-<script defer src="opex.js?v=34.39.69"></script>
-<script defer src="shareholders.js?v=34.39.69"></script>
-<script defer src="theme.js?v=34.39.69"></script>
-<script defer src="archive.js?v=34.39.69"></script>
-<script defer src="offers-pro.js?v=34.39.69"></script>
-<script defer src="buycompare.js?v=34.39.69"></script>
-<script defer src="procurement-link.js?v=34.39.69"></script>
-<script defer src="listtools.js?v=34.39.69"></script>
-<script defer src="icons.js?v=34.39.69"></script>
-<script defer src="guards.js?v=34.39.69"></script>
-<script defer src="tables.js?v=34.39.69"></script>
-<script defer src="inqreader.js?v=34.39.69"></script>
-<script defer src="offerlock.js?v=34.39.69"></script>
-<script defer src="workflow.js?v=34.39.69"></script>
-<script defer src="fx.js?v=34.39.69"></script>
-<script defer src="modalx.js?v=34.39.69"></script>
-<script defer src="iconx.js?v=34.39.69"></script>
-<script defer src="salesfiles.js?v=34.39.69"></script>
-<script defer src="offer-rial-convert.js?v=34.39.69"></script>
-<script defer src="offer-fx-convert.js?v=34.39.69"></script>
-<script defer src="docsx.js?v=34.39.69"></script>
-<script defer src="oppo.js?v=34.39.69"></script>
-<script defer src="cheque-module.js?v=34.39.69"></script>
-<script defer src="cheque-panel.js?v=34.39.69"></script>
-<script defer src="cheque-print.js?v=34.39.69"></script>
-<script defer src="cheques.js?v=34.39.69"></script>
-<script defer src="messengers.js?v=34.39.69"></script>
-<script defer src="phonefmt.js?v=34.39.69"></script>
-<script defer src="tour.js?v=34.39.69"></script>
-<script defer src="ai-workbench.js?v=34.39.69"></script>
-<script defer src="golive.js?v=34.39.69"></script>
-<script defer src="custmerge.js?v=34.39.69"></script>
-<script defer src="listclean.js?v=34.39.69"></script>
-<script defer src="supspec.js?v=34.39.69"></script>
-<script defer src="scoring.js?v=34.39.69"></script>
-<script defer src="vat-shared.js?v=34.39.69"></script>
-<script defer src="vat-quarterly.js?v=34.39.69"></script>
-<script defer src="supplier-finance.js?v=34.39.69"></script>
-<script defer src="customer-finance.js?v=34.39.69"></script>
-<script defer src="working-capital.js?v=34.39.69"></script>
-<script defer src="treasury.js?v=34.39.69"></script>
-<script defer src="treasury-call.js?v=34.39.69"></script>
-<script defer src="ledger-report.js?v=34.39.69"></script>
-<script defer src="data-quality.js?v=34.39.69"></script>
-<script defer src="commission.js?v=34.39.69"></script>
+<script defer src="mobilenav.js?v=34.39.70"></script>
+<script defer src="storage-quota.js?v=34.39.70"></script>
+<script defer src="moneyx.js?v=34.39.70"></script>
+<script defer src="finance-helpers.js?v=34.39.70"></script>
+<script defer src="metrics-shared.js?v=34.39.70"></script>
+<script defer src="ar-reconcile.js?v=34.39.70"></script>
+<script defer src="finance-core.js?v=34.39.70"></script>
+<script defer src="finance-write-guard.js?v=34.39.70"></script>
+<script defer src="date-kit.js?v=34.39.70"></script>
+<script defer src="dialogx.js?v=34.39.70"></script>
+<script defer src="dedup.js?v=34.39.70"></script>
+<script defer src="codegen.js?v=34.39.70"></script>
+<script async src="xlsx.min.js?v=34.39.70"></script>
+<script defer src="sortable.js?v=34.39.70"></script>
+<script defer src="offers.js?v=34.39.70"></script>
+<script defer src="surplus.js?v=34.39.70"></script>
+<script defer src="launcher.js?v=34.39.70"></script>
+<script defer src="leads.js?v=34.39.70"></script>
+<script defer src="storage.js?v=34.39.70"></script>
+<script defer src="rbac.js?v=34.39.70"></script>
+<script defer src="official-ledger.js?v=34.39.70"></script>
+<script defer src="projects.js?v=34.39.70"></script>
+<script defer src="letters.js?v=34.39.70"></script>
+<script defer src="draftx.js?v=34.39.70"></script>
+<script defer src="analyzer.js?v=34.39.70"></script>
+<script defer src="management-intelligence.js?v=34.39.70"></script>
+<script defer src="contracts.js?v=34.39.70"></script>
+<script defer src="shell.js?v=34.39.70"></script>
+<script defer src="bridge.js?v=34.39.70"></script>
+<script defer src="kanban.js?v=34.39.70"></script>
+<script defer src="reports.js?v=34.39.70"></script>
+<script defer src="backup.js?v=34.39.70"></script>
+<script defer src="restore-contacts.js?v=34.39.70"></script>
+<script defer src="contact-sync-diag.js?v=34.39.70"></script>
+<script defer src="restore-collection.js?v=34.39.70"></script>
+<script defer src="tool-licenses.js?v=34.39.70"></script>
+<script defer src="tool-report-drafts.js?v=34.39.70"></script>
+<script defer src="tool-feedback.js?v=34.39.70"></script>
+<script defer src="sms.js?v=34.39.70"></script>
+<script defer src="rfqsmart.js?v=34.39.70"></script>
+<script defer src="cms.js?v=34.39.70"></script>
+<script defer src="gsc.js?v=34.39.70"></script>
+<script defer src="careers.js?v=34.39.70"></script>
+<script defer src="perms.js?v=34.39.70"></script>
+<script defer src="petty.js?v=34.39.70"></script>
+<script defer src="opex.js?v=34.39.70"></script>
+<script defer src="shareholders.js?v=34.39.70"></script>
+<script defer src="theme.js?v=34.39.70"></script>
+<script defer src="archive.js?v=34.39.70"></script>
+<script defer src="offers-pro.js?v=34.39.70"></script>
+<script defer src="buycompare.js?v=34.39.70"></script>
+<script defer src="procurement-link.js?v=34.39.70"></script>
+<script defer src="listtools.js?v=34.39.70"></script>
+<script defer src="icons.js?v=34.39.70"></script>
+<script defer src="guards.js?v=34.39.70"></script>
+<script defer src="tables.js?v=34.39.70"></script>
+<script defer src="inqreader.js?v=34.39.70"></script>
+<script defer src="offerlock.js?v=34.39.70"></script>
+<script defer src="workflow.js?v=34.39.70"></script>
+<script defer src="fx.js?v=34.39.70"></script>
+<script defer src="modalx.js?v=34.39.70"></script>
+<script defer src="iconx.js?v=34.39.70"></script>
+<script defer src="salesfiles.js?v=34.39.70"></script>
+<script defer src="offer-rial-convert.js?v=34.39.70"></script>
+<script defer src="offer-fx-convert.js?v=34.39.70"></script>
+<script defer src="docsx.js?v=34.39.70"></script>
+<script defer src="oppo.js?v=34.39.70"></script>
+<script defer src="cheque-module.js?v=34.39.70"></script>
+<script defer src="cheque-panel.js?v=34.39.70"></script>
+<script defer src="cheque-print.js?v=34.39.70"></script>
+<script defer src="cheques.js?v=34.39.70"></script>
+<script defer src="messengers.js?v=34.39.70"></script>
+<script defer src="phonefmt.js?v=34.39.70"></script>
+<script defer src="tour.js?v=34.39.70"></script>
+<script defer src="ai-workbench.js?v=34.39.70"></script>
+<script defer src="golive.js?v=34.39.70"></script>
+<script defer src="custmerge.js?v=34.39.70"></script>
+<script defer src="listclean.js?v=34.39.70"></script>
+<script defer src="supspec.js?v=34.39.70"></script>
+<script defer src="scoring.js?v=34.39.70"></script>
+<script defer src="vat-shared.js?v=34.39.70"></script>
+<script defer src="vat-quarterly.js?v=34.39.70"></script>
+<script defer src="supplier-finance.js?v=34.39.70"></script>
+<script defer src="customer-finance.js?v=34.39.70"></script>
+<script defer src="working-capital.js?v=34.39.70"></script>
+<script defer src="treasury.js?v=34.39.70"></script>
+<script defer src="treasury-call.js?v=34.39.70"></script>
+<script defer src="ledger-report.js?v=34.39.70"></script>
+<script defer src="data-quality.js?v=34.39.70"></script>
+<script defer src="commission.js?v=34.39.70"></script>
 
-<script defer src="my-customers-filter.js?v=34.39.69"></script>
-<script defer src="customer-summary.js?v=34.39.69"></script>
-<script defer src="insights.js?v=34.39.69"></script>
-<script defer src="myday.js?v=34.39.69"></script>
-<script defer src="lossguard.js?v=34.39.69"></script>
-<script defer src="fiscal.js?v=34.39.69"></script>
-<script defer src="financehub.js?v=34.39.69"></script>
-<script defer src="theme-contrast.js?v=34.39.69"></script>
-<script defer src="key-registry.js?v=34.39.69"></script>
-<script defer src="sync.js?v=34.39.69"></script>
-<script defer src="client-server.js?v=34.39.69"></script>
-<script defer src="unofficial-invoice.js?v=34.39.69"></script>
-<script defer src="user-guide.js?v=34.39.69"></script>
-<script defer src="settings-accordion.js?v=34.39.69"></script>
-<script defer src="mobile-actions.js?v=34.39.69"></script>
-<script defer src="mobile-table-labels.js?v=34.39.69"></script>
-<script defer src="mobile-nav-state.js?v=34.39.69"></script>
-<script defer src="nav-focus.js?v=34.39.69"></script>
+<script defer src="my-customers-filter.js?v=34.39.70"></script>
+<script defer src="customer-summary.js?v=34.39.70"></script>
+<script defer src="insights.js?v=34.39.70"></script>
+<script defer src="myday.js?v=34.39.70"></script>
+<script defer src="lossguard.js?v=34.39.70"></script>
+<script defer src="fiscal.js?v=34.39.70"></script>
+<script defer src="financehub.js?v=34.39.70"></script>
+<script defer src="theme-contrast.js?v=34.39.70"></script>
+<script defer src="key-registry.js?v=34.39.70"></script>
+<script defer src="sync.js?v=34.39.70"></script>
+<script defer src="client-server.js?v=34.39.70"></script>
+<script defer src="unofficial-invoice.js?v=34.39.70"></script>
+<script defer src="user-guide.js?v=34.39.70"></script>
+<script defer src="settings-accordion.js?v=34.39.70"></script>
+<script defer src="mobile-actions.js?v=34.39.70"></script>
+<script defer src="mobile-table-labels.js?v=34.39.70"></script>
+<script defer src="mobile-nav-state.js?v=34.39.70"></script>
+<script defer src="nav-focus.js?v=34.39.70"></script>
 <!-- v35: command-driven Sales-to-Cash loads last and replaces the legacy financial/write surfaces atomically. -->
-<script defer src="sales-domain-v2.js?v=34.39.69"></script>
-<script defer src="official-invoice-v2.js?v=34.39.69"></script>
-<script defer src="tax-returns.js?v=34.39.69"></script>
-<script defer src="case-revision.js?v=34.39.69"></script>
+<script defer src="sales-domain-v2.js?v=34.39.70"></script>
+<script defer src="official-invoice-v2.js?v=34.39.70"></script>
+<script defer src="tax-returns.js?v=34.39.70"></script>
+<script defer src="case-revision.js?v=34.39.70"></script>
 
-<script src="ux-pro-max-interactions.js?v=34.39.69" defer></script>
-<script src="crm-components.js?v=34.39.69" defer></script>
-<script src="ux-phase9-interactions.js?v=34.39.69" defer></script>
-<script src="ux-auto-upgrade.js?v=34.39.69" defer></script>
-<script src="ux-enhancements-mobile.js?v=34.39.69" defer></script>
+<script src="ux-pro-max-interactions.js?v=34.39.70" defer></script>
+<script src="crm-components.js?v=34.39.70" defer></script>
+<script src="ux-phase9-interactions.js?v=34.39.70" defer></script>
+<script src="ux-auto-upgrade.js?v=34.39.70" defer></script>
+<script src="ux-enhancements-mobile.js?v=34.39.70" defer></script>
 <script>
 /* ═══ MD-B-VISIBLE-GUARD (v34.39.69) ═══════════════════════════════════════════
    قرارداد CSS این سامانه: `.md-b{...;display:none;...}` و هر پنجرهٔ مودال هنگام

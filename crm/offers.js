@@ -363,7 +363,7 @@ function entityMatches(entity, q) {
   /* v34.39.22 (CONTACT-ROOTS R5): جستجوی شماره — تلفنخانه/تلفن‌های شخص/اسکالرهای ph/tel/mob
      هم در haystack و fold ارقام فارسی↔انگلیسی. قبلاً شمارهٔ مشتری با جستجوی شماره نمی‌آمد
      («شماره قابل مشاهده/یافتن نیست»). */
-  var hay = (entity.cd||'')+' '+(entity.co||'')+' '+(entity.ind||'')+' '+(entity.ca||'')+' '+(entity.ph||'')+' '+(entity.tel||'')+' '+(entity.mob||'')+' '+(entity.con||'');
+  var hay = (entity.cd||'')+' '+(entity.co||'')+' '+(entity.ind||'')+' '+(entity.indOther||'')+' '+(entity.ca||'')+' '+(entity.ph||'')+' '+(entity.tel||'')+' '+(entity.mob||'')+' '+(entity.con||'');
   (entity.coTels||[]).forEach(function(t){ hay += ' ' + ((t && t.n) || ''); });
   (entity.phones||[]).forEach(function(t){ hay += ' ' + ((t && t.n) || ''); });
   (entity.people||[]).forEach(function(p) {
@@ -3960,6 +3960,75 @@ function offerPrintObj(o) {
 
 /* ---------- بازنویسی مودال‌ها و رندر کارفرما/تامین‌کننده با دفترچه تماس ---------- */
 
+/* ═══ v34.39.70 (CUST-IND-OTHER) ═══
+   «صنعت = سایر» تا امروز یک برچسب بی‌جزئیات بود: کاربر نمی‌توانست بگوید کدام صنعت،
+   و در گزارش/سورت/جستجو همهٔ «سایر»ها یک توده بودند. از طرف دیگر ورود اکسل و دستیار
+   AI متن آزاد را مستقیم در `ind` می‌نوشتند، ولی مودال ۷ گزینهٔ ثابت داشت و در ویرایش
+   گزینهٔ اول را نشان می‌داد — یک ذخیرهٔ ساده صنعت را بی‌صدا به «نفت و گاز» تبدیل می‌کرد.
+   مدل تثبیت‌شده: `ind` همان مقدار استاندارد می‌ماند («سایر» = گروه پایدار و قابل گزارش)
+   و متن آزادِ کاربر در `indOther` نگه داشته می‌شود. رکوردهای میراثی که متن آزاد در
+   `ind` دارند دست‌نخورده می‌مانند و فقط در مودال به‌صورت گزینهٔ پویا نمایش داده
+   می‌شوند (بدون بازنویسی داده). */
+var PTF_CUST_INDS = ['نفت و گاز', 'پتروشیمی', 'نیروگاه', 'فولاد', 'سیمان', 'آب', 'سایر'];
+window.PTF_CUST_INDS = PTF_CUST_INDS;
+window.ptfIndNorm = function (v) {
+  return String(v == null ? '' : v)
+    .replace(/[\u064A\u0649]/g, 'ی')       /* ي/ى عربی → ی */
+    .replace(/\u0643/g, 'ک')               /* ك عربی → ک */
+    .replace(/[\u200C\u200E\u200F]/g, ' ') /* نیم‌فاصله و کنترل‌های جهت → فاصله */
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+window.ptfIndIsListed = function (v) {
+  var n = window.ptfIndNorm(v);
+  if (!n) return false;
+  for (var i = 0; i < PTF_CUST_INDS.length; i++) if (PTF_CUST_INDS[i] === n) return true;
+  return false;
+};
+window.ptfIndIsOther = function (v) { return window.ptfIndNorm(v) === 'سایر'; };
+/* برچسب نمایشی صنعت — تنها جایی که «سایر + متن» با هم دیده می‌شوند */
+window.ptfIndLabel = function (c) {
+  var ind = window.ptfIndNorm(c && c.ind);
+  var other = window.ptfIndNorm(c && c.indOther);
+  if (!ind) return other || '';
+  if (window.ptfIndIsOther(ind)) return other ? (ind + ' — ' + other) : ind;
+  return ind;
+};
+/* گزینه‌های سلکت صنعت. مقدار غیراستانداردِ رکورد (میراث اکسل/AI) یک گزینهٔ پویا
+   می‌گیرد تا در ویرایش بی‌صدا به گزینهٔ اول تبدیل نشود. */
+window.ptfIndOptsHtml = function (current) {
+  var cur = window.ptfIndNorm(current);
+  var h = '';
+  if (cur && !window.ptfIndIsListed(cur)) {
+    h += '<option value="' + escP(cur) + '" selected>' + escP(cur) + ' (ثبت‌شده)</option>';
+  }
+  h += PTF_CUST_INDS.map(function (x) {
+    return '<option value="' + x + '"' + (cur === x ? ' selected' : '') + '>' + x + '</option>';
+  }).join('');
+  return h;
+};
+/* نمایش/پنهان‌کردن فیلد متنی «سایر» — همان الگوی custKindToggle.
+   شناسه‌ها قابل‌پارامترند تا مودال قدیمی (nCInd) هم از همین یک قاعده استفاده کند. */
+/* نگاشت «متن آزاد صنعت» به جفت (ind, indOther) — مشترک بین مودال، اکسل، کارت ویزیت AI
+   و مشتری خودکارِ فرم سایت. خروجی همیشه با مدل تثبیت‌شده سازگار است. */
+window.ptfBizIndPair = function (activity, fallback) {
+  var v = window.ptfIndNorm(activity);
+  if (!v) return { ind: window.ptfIndNorm(fallback) || 'سایر', indOther: '' };
+  if (window.ptfIndIsListed(v)) return { ind: v, indOther: '' };
+  return { ind: 'سایر', indOther: v };
+};
+window.ptfIndOtherToggle = function (selId, boxId) {
+  var sel = document.getElementById(selId || 'nC2Ind');
+  var box = document.getElementById(boxId || 'nC2IndOtherFld');
+  if (!sel || !box) return;
+  var on = window.ptfIndIsOther(sel.value);
+  box.style.display = on ? '' : 'none';
+  if (on) {
+    var inp = document.getElementById(selId ? 'nCIndOther' : 'nC2IndOther');
+    if (inp) { try { inp.focus(); } catch (eF) {} }
+  }
+};
+
 function showCustModal(cd) {
   var c = null;
   if (cd) c = getData('ptf_crm_customers').filter(function(x){ return x.cd === cd; })[0];
@@ -3973,8 +4042,8 @@ function showCustModal(cd) {
   window._ptfContactFormRec = c ? JSON.parse(JSON.stringify(c)) : null;
   cbInit(c ? c.people : []);
   indivPhonesInit(c ? c.phones : []);
-  var INDS = ['نفت و گاز','پتروشیمی','نیروگاه','فولاد','سیمان','آب','سایر'];
-  var indOpts = INDS.map(function(x){ return '<option' + (c && c.ind === x ? ' selected' : '') + '>' + x + '</option>'; }).join('');
+  var INDS = PTF_CUST_INDS;
+  var indOpts = window.ptfIndOptsHtml(c ? c.ind : '');
   var html = '<div class="md-b" style="display:grid" onclick="if(event.target===this)hideModal()"><div class="md" style="max-width:640px;max-height:92vh;overflow:auto">' +
     '<h3>' + (c ? '✏️ ویرایش مشتری' : '🤝 مشتری جدید') + '</h3>' +
     '<div class="fr"><div class="fld"><label>نام شرکت / شخص (فارسی) *</label><input type="text" id="nC2Comp" value="' + (c ? escP(c.co) : '') + '"></div>' +
@@ -3985,7 +4054,10 @@ function showCustModal(cd) {
     '<div class="fr"><div class="fld"><label>نوع مشتری *</label><select id="nC2Kind" onchange="custKindToggle()">' +
       '<option value="حقوقی"' + (!c || c.kind !== 'حقیقی' ? ' selected' : '') + '>🏢 حقوقی (شرکت / سازمان)</option>' +
       '<option value="حقیقی"' + (c && c.kind === 'حقیقی' ? ' selected' : '') + '>👤 حقیقی (شخص)</option></select></div>' +
-    '<div class="fld"><label>صنعت</label><select id="nC2Ind">' + indOpts + '</select></div></div>' +
+    '<div class="fld"><label>صنعت</label><select id="nC2Ind" onchange="ptfIndOtherToggle()">' + indOpts + '</select>' +
+      '<div id="nC2IndOtherFld" style="display:none;margin-top:6px">' +
+      '<input type="text" id="nC2IndOther" maxlength="60" autocomplete="off" placeholder="صنعت / حوزه فعالیت را بنویسید — مثلاً: داروسازی" value="' + (c ? escP(c.indOther || '') : '') + '">' +
+      '<small style="color:#94a3b8;font-size:11px;display:block;margin-top:3px">برای «سایر» این متن الزامی است تا در گزارش‌ها و جستجو قابل تفکیک باشد.</small></div></div></div>' +
     /* v21.5 US-411ف1: کارشناس فروش مسئول (owner) — تغییر فقط ارشد */
     (function () {
       var isSen = false;
@@ -4039,6 +4111,7 @@ function showCustModal(cd) {
   document.getElementById('panels').insertAdjacentHTML('beforeend', html);
   cbRender();
   custKindToggle();
+  window.ptfIndOtherToggle(); /* v34.39.70: بازیابی وضعیت «سایر» در حالت ویرایش */
 }
 
 // US-168: نمایش داینامیک فیلدها بر اساس حقیقی/حقوقی
@@ -4116,6 +4189,19 @@ function saveCust2(cd) {
   var comp = document.getElementById('nC2Comp').value.trim();
   if (!comp) { (window.ptfDlgAlert || alert)('نام شرکت را وارد کنید', { icon: '⚠️', title: 'اعتبارسنجی فرم' }); return; } /* v16.4 US-372 */
   var people = cbCollect();
+  /* v34.39.70 (CUST-IND-OTHER): صنعت «سایر» بدون متن، برچسب بی‌جزئیات می‌سازد —
+     همان‌جا الزام می‌شود. متن فقط وقتی ذخیره می‌شود که صنعت واقعاً «سایر» باشد؛
+     تغییر صنعت به یک گزینهٔ استاندارد، متن کهنه را زنده نگه نمی‌دارد. */
+  var indEl = document.getElementById('nC2Ind');
+  var indVal = window.ptfIndNorm(indEl ? indEl.value : '');
+  var indOtherEl = document.getElementById('nC2IndOther');
+  var indOtherVal = window.ptfIndNorm(indOtherEl ? indOtherEl.value : '');
+  if (window.ptfIndIsOther(indVal) && !indOtherVal) {
+    (window.ptfDlgAlert || alert)('وقتی صنعت «سایر» است، نوشتن نام صنعت / حوزه فعالیت الزامی است', { icon: '🏭', title: 'اعتبارسنجی فرم' });
+    if (indOtherEl) { try { indOtherEl.focus(); } catch (eIndF) {} }
+    return;
+  }
+  if (!window.ptfIndIsOther(indVal)) indOtherVal = '';
   var items = getData('ptf_crm_customers');
   var tel = document.getElementById('nC2Tel').value.trim();
   var oldRecPre = null;
@@ -4131,7 +4217,9 @@ function saveCust2(cd) {
     venNo: ((document.getElementById('nC2VenNo')||{value:''}).value || '').trim(),
     natId: (document.getElementById('nC2NatId')||{value:''}).value.trim(),
     melli: (document.getElementById('nC2Melli')||{value:''}).value.trim(),
-    ind: document.getElementById('nC2Ind').value,
+    ind: indVal,
+    indOther: indOtherVal, /* v34.39.70 (CUST-IND-OTHER): متن آزاد «سایر» — همیشه در rec
+      هست تا تغییر صنعت، متن کهنهٔ رکورد قبلی را از حلقهٔ حفظ فیلدهای ناشناخته زنده نکند */
     people: people,
     coTels: ptfMergeExtraCoTels(oldRecPre, tel),
     coWeb: document.getElementById('nC2Web').value.trim(),
@@ -4594,7 +4682,7 @@ function renderCustomers2() {
     h += '<tr data-cust-cd="' + escP(c.cd) + '"><td><strong>' + escP(c.cd) + '</strong>' + venBadge +
       (own ? '<div style="font-size:10.5px;color:#64748b;margin-top:2px">👤 ' + escP(ownLb) + '</div>' : '') +
       '</td><td>' + (typeof window.ptfCustomerSummaryNameHtml === 'function' ? window.ptfCustomerSummaryNameHtml(c) : escP(c.co)) +
-      ' <span style="background:' + (c.kind === 'حقیقی' ? '#fef3c7;color:#b45309' : '#e0e7ff;color:#4338ca') + ';border-radius:8px;padding:1px 7px;font-size:10.5px">' + escP(c.kind || 'حقوقی') + '</span></td><td>' + escP(c.ind||'-') + '</td>' +
+      ' <span style="background:' + (c.kind === 'حقیقی' ? '#fef3c7;color:#b45309' : '#e0e7ff;color:#4338ca') + ';border-radius:8px;padding:1px 7px;font-size:10.5px">' + escP(c.kind || 'حقوقی') + '</span></td><td>' + escP(window.ptfIndLabel(c) || '-') + '</td>' +
       '<td>' + (pp ? escP(pp.nm) + ' <small style="color:#94a3b8">(' + escP(pp.role||'') + ')</small>' : '-') +
       ((c.people||[]).length > 1 ? ' <span style="background:#f1f5f9;border-radius:8px;padding:1px 7px;font-size:11px">+' + (c.people.length - 1) + '</span>' : '') + '</td>' +
       '<td>' + ptfCustContactCell(c) + '</td>' +
@@ -4727,6 +4815,8 @@ function showEntityCard(key, cd) {
     : '';
   var html = '<div class="md-b" style="display:grid" onclick="if(event.target===this)hideModal()"><div class="md" style="max-width:560px;max-height:90vh;overflow:auto">' +
     '<h3>' + escP(c.co) + ' <small style="color:#94a3b8;font-size:12px">' + escP(c.cd) + '</small></h3>' + venBox +
+    /* v34.39.70 (CUST-IND-OTHER): کارت مشاهده صنعت را نشان نمی‌داد؛ با «سایر + متن» هم دیده می‌شود */
+    ((key === 'ptf_crm_customers' && window.ptfIndLabel(c)) ? '<div style="font-size:13px;margin-bottom:4px">🏭 صنعت: ' + escP(window.ptfIndLabel(c)) + '</div>' : '') +
     ((c.coTels||[]).length ? '<div style="font-size:13px;margin-bottom:4px">☎️ تلفنخانه: ' + c.coTels.map(function(t){ return '<a href="' + telHref(t) + '" style="direction:ltr">' + escP(fmtTel(t)) + '</a>'; }).join(' | ') + '</div>' : '') +
     (c.coWeb ? '<div style="font-size:13px;margin-bottom:4px;direction:ltr;text-align:right">🌐 ' + escP(c.coWeb) + '</div>' : '') +
     (c.coAddr ? '<div style="font-size:13px;margin-bottom:10px">📍 ' + escP(c.coAddr) + '</div>' : '') +

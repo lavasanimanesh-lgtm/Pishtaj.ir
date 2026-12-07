@@ -134,6 +134,11 @@
           '<div class="kb-t">' + esc(r.cd) + '</div>' +
           '<div>' + esc(r.co || '-') + (r.con ? ' <small>(' + esc(r.con) + ')</small>' : '') + '</div>' +
           '<div><small>' + esc(r.dt || '') + '</small></div>' +
+          /* v34.39.70 (RFQ-SCOPE-OUT): دلیل بستن روی کارت — تا در ستون «خارج از حوزه»
+             معلوم باشد چرا آنجاست و کدام تیم‌ها بررسی کرده‌اند. */
+          ((r.st === 'stO' && (r.closeReason || (r.closeTeams || []).length))
+            ? '<div style="font-size:10.5px;color:#b91c1c;margin-top:3px">🚫 ' + esc(r.closeReason || '') + ((r.closeTeams || []).length ? ' <small style="color:#64748b">(' + esc(r.closeTeams.join('، ')) + ')</small>' : '') + '</div>'
+            : '') +
           '<div>' + srcB + asgB + dueB + attB + waitB + '</div></div>';
       }).join('');
       return '<div class="kb-col" data-st="' + s.v + '" data-lb="' + esc(s.t) + '">' +

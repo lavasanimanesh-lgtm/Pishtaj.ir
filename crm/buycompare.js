@@ -629,7 +629,7 @@
       var rfqs = getData('ptf_crm_rfqs');
       var r = rfqs.filter(function (x) { return x.cd === inqNo || x.inqNo === inqNo; })[0];
       if (!r) return;
-      var done = ['st8','st9','st6','st7','stInv','stPay','stX'];
+      var done = ['st8','st9','st6','st7','stInv','stPay','stX','stO']; /* v34.39.70: + stO */
       if (done.indexOf(r.st) > -1) return;
       var txt = '🏭 در حال تامین توسط تامین‌کننده';
       if (typeof ptfRfqSetStatus === 'function') ptfRfqSetStatus(r.cd, 'st8', txt);

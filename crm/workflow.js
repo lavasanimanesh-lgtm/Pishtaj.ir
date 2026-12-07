@@ -44,7 +44,10 @@
     WF80: { lb: '📦 تحویل شده', cl: '#dbeafe;color:#2563eb' },
     WF85: { lb: '✅ مختومه (تسویه)', cl: '#d1fae5;color:#065f46' },
     WF90: { lb: '🗂 بایگانی — عدم تایید فنی', cl: '#f1f5f9;color:#64748b' },
-    WF91: { lb: '🗂 بایگانی — بازنده مالی', cl: '#f1f5f9;color:#64748b' }
+    WF91: { lb: '🗂 بایگانی — بازنده مالی', cl: '#f1f5f9;color:#64748b' },
+    /* v34.39.70 (RFQ-SCOPE-OUT): بایگانی «خارج از حوزه» باید از بایگانی «باخت» جدا باشد؛
+       در غیر این صورت گزارش «چند درصد درخواست‌ها از ابتدا حوزهٔ ما نبود» وجود ندارد. */
+    WF92: { lb: '🚫 بایگانی — خارج از حوزه کاری', cl: '#fee2e2;color:#b91c1c' }
   };
   window.PTF_WF = WF;
 
@@ -96,7 +99,7 @@
   }
 
   /* ============ موتور: محاسبه وضعیت از رویدادها ============ */
-  window.wfCompute = function (r) {
+  function wfComputeDerived(r) {
     var os = offersOf(r);
     var lastTo = null, lastCo = null, toRank = null, coRank = null;
     os.forEach(function (o) {
@@ -135,7 +138,17 @@
       return 'WF20'; // draft
     }
     return 'WF10';
-  };
+  }
+  window.wfComputeDerived = wfComputeDerived;
+  /* v34.39.70 (RFQ-SCOPE-OUT): «خارج از حوزه کاری» یک وضعیت پایانیِ دستی است و بر
+     وضعیت مشتق‌از‌پیشنهادها مقدم است. بدون این گارد، درخواستی که تیم‌ها آن را خارج از
+     حوزه تشخیص داده‌اند با هر بازمحاسبه به WF10 («دریافت اولیه») برمی‌گشت و دوباره در
+     صف انتظار و یادآورها ظاهر می‌شد. stX (لغو/مختومه) مثل قبل مشتق می‌ماند. */
+  function wfCompute(r) {
+    if (r && r.st === 'stO') return 'WF92';
+    return wfComputeDerived(r);
+  }
+  window.wfCompute = wfCompute;
 
   /* بازمحاسبه و ذخیره وضعیت درخواست + تایم‌لاین */
   window.wfRefresh = function (inqNoOrCd, evtText) {
@@ -291,6 +304,14 @@
           '<div class="fld"><label>حوزه کاری</label><input type="text" id="er_ca" value="' + escP(r.ca||'') + '"></div></div>' +
           '<div class="fld"><label>موضوع / شرح</label><input type="text" id="er_subj" value="' + escP(r.subj||'') + '"></div>' +
           '<div class="fld"><label>وضعیت دستی</label><select id="er_st">' + stOpts + '</select></div>' +
+          /* v34.39.70 (RFQ-SCOPE-OUT): بستن درخواست با دلیل اجباری — نه حذف، نه درگ بی‌صدا */
+          (function () {
+            var isClosed = (typeof window.ptfRfqIsTerminalSt === 'function') && window.ptfRfqIsTerminalSt(r.st);
+            if (isClosed) {
+              return '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:8px 12px;font-size:12px;color:#166534;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>این درخواست بسته شده است: ' + escP((typeof window.ptfRfqCloseInfo === 'function' ? window.ptfRfqCloseInfo(r) : '') || '—') + '</span><button type="button" class="bt bt-o" style="padding:5px 12px;font-size:12px;color:#059669" onclick="this.closest(\'.md-b\').remove();ptfRfqReopen(\'' + ptfOnClickArg(cd) + '\')">↩️ بازگشایی</button></div>';
+            }
+            return '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 12px;font-size:12px;color:#991b1b;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>خارج از حوزهٔ کار است یا تصمیم به عدم پیگیری گرفته شد؟</span><button type="button" class="bt bt-o" style="padding:5px 12px;font-size:12px;color:#b91c1c" onclick="this.closest(\'.md-b\').remove();ptfRfqScopeDialog(\'' + ptfOnClickArg(cd) + '\',\'stO\')">🚫 خارج از حوزه / عدم پیگیری</button></div>';
+          })() +
           '<h4 style="margin:10px 0 6px;font-size:13px">🕓 تاریخچه گردش کار</h4>' + log +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;border-top:1px solid var(--brd);padding-top:10px">' +
           '<button class="bt bt-o" style="color:#dc2626;border-color:#fecaca" onclick="delRfq(\'' + ptfOnClickArg(cd) + '\')">🗑 حذف درخواست</button>' +
@@ -301,6 +322,7 @@
 
       window.saveRfqEdit = function (cd) {
         var rfqs = getData('ptf_crm_rfqs');
+        var _pendingTerminal = ''; /* v34.39.70 (RFQ-SCOPE-OUT) */
         for (var i = 0; i < rfqs.length; i++) {
           if (rfqs[i].cd === cd) {
             rfqs[i].co = document.getElementById('er_co').value.trim();
@@ -308,7 +330,12 @@
             rfqs[i].ca = document.getElementById('er_ca').value.trim();
             rfqs[i].subj = document.getElementById('er_subj').value.trim();
             var sel = document.getElementById('er_st');
-            if (sel) {
+            if (sel && (window.PTF_RFQ_TERMINAL || ['stO', 'stX']).indexOf(sel.value) > -1) {
+              /* v34.39.70: وضعیت پایانی فقط با دلیل — بقیهٔ فیلدها ذخیره می‌شوند،
+                 بستن از دیالوگ دلیل‌دار انجام می‌گیرد. */
+              _pendingTerminal = sel.value;
+            }
+            if (sel && !_pendingTerminal) {
               rfqs[i].st = sel.value;
               /* v34.39.56 (OFFER-STATUS-WF): stxt یعنی «برچسب گردش‌کار» و مال سرور است؛
                  وضعیت دستی (st) فقط وقتی روی stxt می‌نشیند که رکورد اصلاً wf نداشته
@@ -325,6 +352,7 @@
         var md = document.querySelector('#panels .md-b:last-child');
         if (md) md.remove();
         if (typeof renderRfq === 'function') renderRfq();
+        if (_pendingTerminal) { window.ptfRfqScopeDialog(cd, _pendingTerminal); return; }
         if (typeof ptfToast === 'function') ptfToast('تغییرات درخواست ذخیره شد ✅', 'ok');
       };
 

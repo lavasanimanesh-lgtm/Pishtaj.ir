@@ -197,6 +197,9 @@ function ptf_rfq_notify_labels(): array {
         'st1'=>'دریافت اولیه', 'st2'=>'بررسی فنی', 'stTO'=>'صدور پیشنهاد فنی', 'stCO'=>'صدور پیشنهاد مالی',
         'st3'=>'تایید', 'st4'=>'پیش‌فاکتور', 'st5'=>'ابلاغ سفارش', 'st6'=>'آماده‌سازی', 'st7'=>'تحویل شده',
         'st8'=>'در حال تامین توسط تامین‌کننده', 'st9'=>'تحویل تامین‌کننده', 'stX'=>'لغو / مختومه',
+        /* v34.39.70 (RFQ-SCOPE-OUT): وضعیت پایانیِ جدا برای «خارج از حوزه کاری» — لغو
+           کارفرما، باخت قیمت و خارج‌ازحوزه نباید یک برچسب داشته باشند. */
+        'stO'=>'خارج از حوزه کاری',
         'pending'=>'در انتظار تایید مدیران', 'approved'=>'تاییدشده', 'rejected'=>'ردشده',
         'void'=>'باطل شده', 'cancelled'=>'لغو شده', 'closed'=>'مختومه',
         'redirected'=>'هدایت به فرم درست', 'stInv'=>'صدور فاکتور', 'stPay'=>'تسویه شده',
@@ -205,7 +208,8 @@ function ptf_rfq_notify_labels(): array {
         'WF50'=>'پیشنهاد مالی صادر شد', 'WF55'=>'در حال اصلاح پیشنهاد مالی',
         'WF60'=>'منتظر پاسخ کارفرما (مالی)', 'WF70'=>'در حال تامین',
         'WF80'=>'تحویل شده', 'WF85'=>'مختومه (تسویه)',
-        'WF90'=>'بایگانی — عدم تایید فنی', 'WF91'=>'بایگانی — بازنده مالی'
+        'WF90'=>'بایگانی — عدم تایید فنی', 'WF91'=>'بایگانی — بازنده مالی',
+        'WF92'=>'بایگانی — خارج از حوزه کاری'
     ];
 }
 /* برچسب از روی «کد» وضعیت — نه از stxt که ممکن است از بُعد دیگر (دستی/گردش‌کار)
@@ -797,7 +801,7 @@ function ptf_rfq_notify_counts(?string $dir = null): array {
    این توابع تنها مرجع سروری‌اند؛ sd_* در sales-domain.php روی همین‌ها delegate
    می‌شوند و crm/workflow.js آینهٔ مستند همین قرارداد است (tester697). */
 function ptf_rfq_workflow_label_map(): array {
-    return ['WF10'=>'📥 دریافت اولیه','WF20'=>'🔧 پیشنهاد فنی صادر شد','WF30'=>'⏳ منتظر پاسخ کارفرما (فنی)','WF35'=>'✏️ در حال صدور پیشنهاد اصلاحی (فنی)','WF40'=>'💰 منتظر صدور پیشنهاد مالی','WF50'=>'💵 پیشنهاد مالی صادر شد','WF55'=>'✏️ در حال اصلاح پیشنهاد مالی','WF60'=>'⏳ منتظر پاسخ کارفرما (مالی)','WF70'=>'🏗 در حال تامین','WF80'=>'📦 تحویل شده','WF85'=>'✅ مختومه (تسویه)','WF90'=>'🗂 بایگانی — عدم تایید فنی','WF91'=>'🗂 بایگانی — بازنده مالی'];
+    return ['WF10'=>'📥 دریافت اولیه','WF20'=>'🔧 پیشنهاد فنی صادر شد','WF30'=>'⏳ منتظر پاسخ کارفرما (فنی)','WF35'=>'✏️ در حال صدور پیشنهاد اصلاحی (فنی)','WF40'=>'💰 منتظر صدور پیشنهاد مالی','WF50'=>'💵 پیشنهاد مالی صادر شد','WF55'=>'✏️ در حال اصلاح پیشنهاد مالی','WF60'=>'⏳ منتظر پاسخ کارفرما (مالی)','WF70'=>'🏗 در حال تامین','WF80'=>'📦 تحویل شده','WF85'=>'✅ مختومه (تسویه)','WF90'=>'🗂 بایگانی — عدم تایید فنی','WF91'=>'🗂 بایگانی — بازنده مالی','WF92'=>'🚫 بایگانی — خارج از حوزه کاری'];
 }
 function ptf_rfq_workflow_label(string $wf): string {
     $labels = ptf_rfq_workflow_label_map();
@@ -862,7 +866,12 @@ function ptf_invoice_paid_sum(array $inv): float {
 /* محاسبهٔ خالص وضعیت از رویدادها. $aliases: شناسه‌های درخواست؛ پیشنهادِ نسخهٔ
    همراه (rialOf/fxOf) سند تجاری مستقل نیست و در تعیین وضعیت شمرده نمی‌شود —
    وضعیت از پیشنهاد اصلی می‌آید (همان قاعدهٔ کانبان و هوک‌های تبدیل ارز). */
-function ptf_rfq_workflow_compute(array $aliases, array $offers, array $projects = [], array $invoices = []): string {
+function ptf_rfq_workflow_compute(array $aliases, array $offers, array $projects = [], array $invoices = [], string $manualSt = ''): string {
+    /* v34.39.70 (RFQ-SCOPE-OUT): «خارج از حوزه کاری» تصمیم تیم‌ها است، نه نتیجهٔ
+       پیشنهادها؛ سرور باید آن را محترم بشمارد. بدون این گارد، هر push/pull بعدی wf را
+       بازمحاسبه می‌کرد و درخواستِ بسته‌شده به WF10 («دریافت اولیه») برمی‌گشت.
+       stX (لغو/مختومه) مثل قبل مشتق می‌ماند تا رفتار موجود تغییر نکند. */
+    if ($manualSt === 'stO') return 'WF92';
     $aliasSet = [];
     foreach ($aliases as $a) { $a = trim((string)$a); if ($a !== '') $aliasSet[$a] = true; }
     if (!$aliasSet) return 'WF10';
@@ -910,7 +919,7 @@ function ptf_rfq_workflow_compute(array $aliases, array $offers, array $projects
 }
 /* اعمال روی یک ردیف RFQ — true یعنی وضعیت عوض شد (مهر + wfLog فقط در گذار واقعی). */
 function ptf_rfq_workflow_apply_row(array &$rfq, array $offers, array $projects, array $invoices, string $actor, string $event, string $nowIso): bool {
-    $wf = ptf_rfq_workflow_compute(ptf_rfq_workflow_aliases($rfq), $offers, $projects, $invoices);
+    $wf = ptf_rfq_workflow_compute(ptf_rfq_workflow_aliases($rfq), $offers, $projects, $invoices, (string)($rfq['st'] ?? ''));
     $changed = (string)($rfq['wf'] ?? '') !== $wf;
     $rfq['wf'] = $wf;
     $rfq['stxt'] = ptf_rfq_workflow_label($wf);

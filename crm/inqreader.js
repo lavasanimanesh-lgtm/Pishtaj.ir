@@ -524,7 +524,12 @@
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="bt bt-o" style="font-size:11.5px" onclick="ptfManageInqAttachments(\'' + ptfOnClickArg(cd) + '\')">مدیریت ضمایم</button>' +
         (rfqHasReadable(r) ? '<button class="bt bt-o" style="font-size:11.5px;color:#7c3aed" onclick="inqReadOpen(\'' + ptfOnClickArg(cd) + '\')">خواندن فایل</button>' : '') + '</div></div>' +
       '</div>' +
-      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="bt bt-o" onclick="this.closest(\'.md-b\').remove()">بستن</button><button class="bt" onclick="this.closest(\'.md-b\').remove();ptfOpenFullInqEditor(\'' + ptfOnClickArg(cd) + '\')">✏️ ویرایش</button></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap">' +
+      /* v34.39.70 (RFQ-SCOPE-OUT): بستن با دلیل / بازگشایی — از کارت مشاهده، نه حذف */
+      ((typeof window.ptfRfqIsTerminalSt === 'function' && window.ptfRfqIsTerminalSt(r.st))
+        ? '<button class="bt bt-o" style="color:#059669;border-color:#bbf7d0" onclick="this.closest(\'.md-b\').remove();ptfRfqReopen(\'' + ptfOnClickArg(cd) + '\')">↩️ بازگشایی درخواست</button>'
+        : '<button class="bt bt-o" style="color:#b91c1c;border-color:#fecaca" onclick="this.closest(\'.md-b\').remove();ptfRfqScopeDialog(\'' + ptfOnClickArg(cd) + '\',\'stO\')">🚫 خارج از حوزه / عدم پیگیری</button>') +
+      '<span style="display:flex;gap:8px"><button class="bt bt-o" onclick="this.closest(\'.md-b\').remove()">بستن</button><button class="bt" onclick="this.closest(\'.md-b\').remove();ptfOpenFullInqEditor(\'' + ptfOnClickArg(cd) + '\')">✏️ ویرایش</button></span></div>' +
     '</div></div>';
     document.getElementById('panels').insertAdjacentHTML('beforeend', html);
   };

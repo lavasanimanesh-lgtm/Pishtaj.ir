@@ -341,7 +341,7 @@
         var allDlv = pays.length > 0 && pays.every(function (x2) { return x2.dlv === 'ok'; });
         if (allBought && allDlv) {
           var rfqRec = getData('ptf_crm_rfqs').filter(function (r) { return r.cd === p.inqNo || r.inqNo === p.inqNo; })[0];
-          if (rfqRec && ['st9', 'st6', 'st7', 'stX'].indexOf(rfqRec.st) < 0) {
+          if (rfqRec && ['st9', 'st6', 'st7', 'stX', 'stO'].indexOf(rfqRec.st) < 0) { /* v34.39.70: + stO */
             if (confirm('📦 همه اقلام خرید این درخواست (' + p.inqNo + ') توسط تامین‌کننده تحویل شده‌اند.\n\nوضعیت درخواست به «تحویل تامین‌کننده» تغییر کند؟')) {
               ptfRfqSetStatus(rfqRec.cd, 'st9', '📦 تحویل تامین‌کننده');
               if (typeof ptfToast === 'function') ptfToast('📦 وضعیت درخواست: تحویل تامین‌کننده', 'ok');

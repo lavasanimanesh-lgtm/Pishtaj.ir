@@ -75,8 +75,29 @@
     { v: 'st9', t: '📦 تحویل تامین‌کننده' },             /* v17.3 US-413 */
     { v: 'st6', t: '🟠 آماده‌سازی' },
     { v: 'st7', t: '✅ تحویل شده' },
+    /* v34.39.70 (RFQ-SCOPE-OUT): «لغو/مختومه» یک برچسب برای چهار موقعیت متفاوت بود:
+       لغو کارفرما، رد داخلی، باخت مالی و «این درخواست اصلاً حوزهٔ کار ما نیست».
+       بدون تفکیک، گزارش مدیریتی نمی‌توانست بگوید چه سهمی از درخواست‌ها از ابتدا
+       خارج از حوزه بوده؛ و بدون دلیل، تیم بعدی نمی‌فهمید چرا بسته شده. */
+    { v: 'stO', t: '🚫 خارج از حوزه کاری' },
     { v: 'stX', t: '⛔ لغو / مختومه' }
   ];
+  /* دلایل بستن درخواست — فقط برای وضعیت‌های پایانی. «خارج از حوزه» یک دلیل نیست،
+     یک نتیجه است؛ دلیل واقعی از این فهرست انتخاب می‌شود. */
+  var RFQ_CLOSE_KINDS = [
+    { v: 'out_of_scope', t: '🚫 خارج از حوزهٔ تخصصی / محصولات ما' },
+    { v: 'no_supply', t: '📦 خارج از توان تامین (نه تولید می‌کنیم نه می‌توانیم تهیه کنیم)' },
+    { v: 'not_standard', t: '📐 نیازمند استاندارد/گواهی خارج از توان ما' },
+    { v: 'policy', t: '⚖️ مغایر با سیاست شرکت (تحریم/ریسک/حجم)' },
+    { v: 'duplicate', t: '♻️ تکراری — درخواست دیگری از همین کارفرما در جریان است' },
+    { v: 'client_cancel', t: '🙅 لغو توسط کارفرما' },
+    { v: 'price_lost', t: '📉 بازندهٔ قیمت (پیشنهاد ارسال و رد شد)' },
+    { v: 'other', t: '✏️ سایر (در متن توضیح دهید)' }
+  ];
+  var RFQ_REVIEW_TEAMS = ['فنی', 'بازرگانی', 'خرید/تامین', 'مالی', 'مدیریت'];
+  window.PTF_RFQ_CLOSE_KINDS = RFQ_CLOSE_KINDS;
+  window.PTF_RFQ_REVIEW_TEAMS = RFQ_REVIEW_TEAMS;
+  window.PTF_RFQ_TERMINAL = ['stO', 'stX'];
   var REF_ACTS = ['صدور پیشنهاد فنی (TO)', 'صدور پیشنهاد مالی (CO)', 'استعلام قیمت از تامین‌کننده', 'بررسی و اظهارنظر']; /* v12.6 US-312 */
   window.PTF_RFQ_STATUSES = RFQ_STATUSES; /* v16.4 (US-369): منبع واحد ستون‌های کانبان درخواست‌ها */
 
@@ -1040,7 +1061,9 @@
       return '<div style="border-right:2px solid var(--brd);padding:3px 10px 3px 0;margin-bottom:4px;font-size:12px"><span style="color:#94a3b8">' + escP(e.t || '') + ' — ' + escP(e.by || '') + '</span> ' + escP(eInfo.lb || e.wf || '') + (e.ev ? ' <small style="color:#64748b">(' + escP(e.ev) + ')</small>' : '') + '</div>';
     }).join('') || '<div style="color:#94a3b8;font-size:12px">رویدادی ثبت نشده</div>';
     /* v17.3 (US-413): منبع واحد وضعیت‌ها — st8/st9 خودکار در ویرایش هم می‌آیند */
-    var sts = (window.PTF_RFQ_STATUSES || []).filter(function (x) { return x.v !== 'stX'; }).map(function (x) { return { id: x.v, lb: x.t }; });
+    /* v34.39.70 (RFQ-SCOPE-OUT): وضعیت‌های پایانی از این لیست بیرون می‌مانند — نوشتن
+       وضعیت پایانی از فرم ویرایش، دلیل را دور می‌زد. بستن فقط از دکمهٔ اختصاصی و با دلیل. */
+    var sts = (window.PTF_RFQ_STATUSES || []).filter(function (x) { return x.v !== 'stX' && x.v !== 'stO'; }).map(function (x) { return { id: x.v, lb: x.t }; });
     var stOpts = sts.map(function(s){ return '<option value="' + s.id + '"' + ((r.st||'st1')===s.id ? ' selected':'') + '>' + s.lb + '</option>'; }).join('');
     var html = '<div class="md-b" style="display:grid;z-index:1500" onclick="if(event.target===this)this.remove()"><div class="md" style="max-width:600px;max-height:92vh;overflow:auto">' +
       '<h3>✏️ ویرایش و گردش کار درخواست — ' + escP(cd) + '</h3>' +
@@ -1100,6 +1123,16 @@
           '<button type="button" class="bt bt-o" style="padding:4px 11px;font-size:12px;color:#6d28d9;border-color:#ddd6fe" onclick="ptfManageInqAttachments(\'' + ptfOnClickArg(cd) + '\')">＋ افزودن / مدیریت</button></div>' +
           (fh || '<div style="color:#94a3b8;font-size:12px">ضمیمه‌ای ثبت نشده — با دکمه بالا اضافه کنید</div>') + '</div>';
       })() +
+      /* v34.39.70: بستن درخواست (خارج از حوزه/عدم پیگیری) — با دلیل و ردپای تیم‌ها */
+      (function () {
+        var isClosed = (typeof window.ptfRfqIsTerminalSt === 'function') && window.ptfRfqIsTerminalSt(r.st);
+        return '<div style="background:' + (isClosed ? '#f0fdf4;border:1px solid #bbf7d0' : '#fef2f2;border:1px solid #fecaca') + ';border-radius:10px;padding:8px 12px;font-size:12px;margin:6px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<span style="color:' + (isClosed ? '#166534' : '#991b1b') + '">' + (isClosed ? 'این درخواست بسته شده است.' : 'اگر این درخواست حوزهٔ کار ما نیست یا تصمیم به عدم پیگیری گرفته شد، آن را با دلیل ببندید (حذف نکنید).') + '</span>' +
+          (isClosed
+            ? '<button type="button" class="bt bt-o" style="padding:5px 12px;font-size:12px;color:#059669;border-color:#bbf7d0" onclick="this.closest(\'.md-b\').remove();ptfRfqReopen(\'' + ptfOnClickArg(cd) + '\')">↩️ بازگشایی</button>'
+            : '<button type="button" class="bt bt-o" style="padding:5px 12px;font-size:12px;color:#b91c1c;border-color:#fecaca" onclick="this.closest(\'.md-b\').remove();ptfRfqScopeDialog(\'' + ptfOnClickArg(cd) + '\',\'stO\')">🚫 خارج از حوزه / عدم پیگیری</button>') +
+          '</div>';
+      })() +
       '<h4 style="margin:10px 0 6px;font-size:13px">🕓 تاریخچه گردش کار</h4>' + log +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;border-top:1px solid var(--brd);padding-top:10px">' +
       '<button class="bt bt-o" style="color:#dc2626;border-color:#fecaca" onclick="delRfq(\'' + ptfOnClickArg(cd) + '\')">🗑 حذف درخواست</button>' +
@@ -1110,6 +1143,7 @@
 
   window.saveRfqEdit = function (cd) {
     var rfqs = getData('ptf_crm_rfqs');
+    var _pendingTerminal = ''; /* v34.39.70: وضعیت پایانی انتخاب‌شده — بعد از ذخیرهٔ بقیهٔ فیلدها */
     for (var i = 0; i < rfqs.length; i++) {
       if (rfqs[i].cd === cd) {
         rfqs[i].co = document.getElementById('er_co').value.trim();
@@ -1120,8 +1154,13 @@
         if (_erDue || document.getElementById('er_due_j')) { var _newDue = (typeof ptfJToISO === 'function') ? ptfJToISO((document.getElementById('er_due_j')||{}).value||'') : (_erDue ? _erDue.value : ''); if (rfqs[i].dueISO !== _newDue) rfqs[i].dueNotified = ''; rfqs[i].dueISO = _newDue; }
         var sel = document.getElementById('er_st');
         if (sel) {
-          rfqs[i].st = sel.value;
-          rfqs[i].stxt = sel.options[sel.selectedIndex].text;
+          /* v34.39.70 (RFQ-SCOPE-OUT): وضعیت پایانی هرگز از این فرم بی‌دلیل نوشته نمی‌شود —
+             بقیهٔ فیلدها ذخیره می‌شوند و بستن از دیالوگ دلیل‌دار انجام می‌گیرد. */
+          if ((window.PTF_RFQ_TERMINAL || ['stO', 'stX']).indexOf(sel.value) > -1) _pendingTerminal = sel.value;
+          else {
+            rfqs[i].st = sel.value;
+            rfqs[i].stxt = sel.options[sel.selectedIndex].text;
+          }
         }
         break;
       }
@@ -1131,6 +1170,7 @@
     var md = document.querySelector('#panels .md-b:last-child');
     if (md) md.remove();
     if (typeof renderRfq === 'function') renderRfq();
+    if (_pendingTerminal) { window.ptfRfqScopeDialog(cd, _pendingTerminal); return; }
     if (typeof ptfToast === 'function') ptfToast('تغییرات درخواست ذخیره شد ✅', 'ok');
   };
 
@@ -1343,7 +1383,11 @@
     return '<div id="rfqPendWrap"></div>' +
       '<div class="ph"><h3>📋 درخواست‌ها</h3>' +
       '<div class="sb2"><input type="text" id="rSrch" placeholder="جستجو..." oninput="filterRfq()">' +
-      '<select id="rOfferFlt" onchange="filterRfq()" title="فیلتر پیشنهاد" style="padding:8px 10px;border:2px solid var(--brd);border-radius:10px;font-family:inherit;font-size:12.5px;background:#f8fafc;max-width:220px">' +
+      /* v34.39.70 (RFQ-FILTER-SELECT): این سلکت `filterRfq()` را صدا می‌زد، ولی آن تابع
+         مقدار را از window._rOfferFlt می‌خواند و انتخاب کاربر را بلافاصله به مقدار قبلی
+         برمی‌گرداند؛ یعنی انتخاب با ماوس/کیبورد هیچ اثری نداشت. حالا از همان مسیر
+         چیپ‌ها (ptfRfqOfferFlt) می‌رود که state و UI را هم‌زمان به‌روز می‌کند. */
+      '<select id="rOfferFlt" onchange="ptfRfqOfferFlt(this.value)" title="فیلتر پیشنهاد" style="padding:8px 10px;border:2px solid var(--brd);border-radius:10px;font-family:inherit;font-size:12.5px;background:#f8fafc;max-width:220px">' +
       '<option value="">همه درخواست‌ها</option>' +
       '<option value="none">بدون پیشنهاد</option>' +
       '<option value="has">دارای پیشنهاد</option>' +
@@ -1351,6 +1395,11 @@
          نادیده گرفته می‌شد (value → '') و تب‌های «ارجاع به من»/«با مسئول» همه را نشان می‌دادند. */
       '<option value="mine">👤 ارجاع به من</option>' +
       '<option value="assigned">📌 با مسئول</option>' +
+      /* v34.39.70 (RFQ-SCOPE-OUT): بدون این گزینه‌ها، درخواست‌های بسته در فهرست با
+         درخواست‌های زنده قاطی می‌شدند و «چند درخواست خارج از حوزه داشتیم» قابل شمارش نبود. */
+      '<option value="open">🟢 فقط فعال</option>' +
+      '<option value="closed">⛔ بسته‌شده (لغو/مختومه)</option>' +
+      '<option value="scopeout">🚫 خارج از حوزه کاری</option>' +
       '</select>' +
       /* v34.23.0: فیلتر منبع درخواست — شکایت مالک: درخواست‌های ثبت‌شده از سایت باید جدا فیلتر شوند */
       '<select id="rSrcFlt" onchange="ptfRfqSrcFlt(this.value)" title="فیلتر منبع" style="padding:8px 10px;border:2px solid var(--brd);border-radius:10px;font-family:inherit;font-size:12.5px;background:#f8fafc;max-width:180px">' +
@@ -1366,6 +1415,9 @@
       '<button type="button" class="rfq-offer-chip" data-v="has" onclick="ptfRfqOfferFlt(\'has\')">دارای پیشنهاد</button>' +
       '<button type="button" class="rfq-offer-chip" data-v="mine" onclick="ptfRfqOfferFlt(\'mine\')" title="درخواست‌هایی که به شما ارجاع شده">👤 ارجاع به من</button>' +
       '<button type="button" class="rfq-offer-chip" data-v="assigned" onclick="ptfRfqOfferFlt(\'assigned\')" title="دارای مسئول رسیدگی">📌 با مسئول</button>' +
+      '<button type="button" class="rfq-offer-chip" data-v="open" onclick="ptfRfqOfferFlt(\'open\')" title="فقط درخواست‌هایی که هنوز بسته نشده‌اند">🟢 فعال</button>' +
+      '<button type="button" class="rfq-offer-chip" data-v="closed" onclick="ptfRfqOfferFlt(\'closed\')" title="درخواست‌های لغو/مختومه">⛔ بسته‌شده</button>' +
+      '<button type="button" class="rfq-offer-chip" data-v="scopeout" onclick="ptfRfqOfferFlt(\'scopeout\')" title="درخواست‌هایی که تیم‌ها خارج از حوزهٔ کار تشخیص داده‌اند">🚫 خارج از حوزه</button>' +
       '</div>' +
       '<div class="tb2"><table><thead><tr>' +
       (typeof window.ptfSortHeader === 'function' ? window.ptfSortHeader('rfq', 'cd', 'کد') : '<th>کد</th>') +
@@ -1436,6 +1488,14 @@
   function rfqPaintOfferChips(ofFlt, noneN, hasN) {
     var bar = document.getElementById('rOfferBar');
     if (!bar) return;
+    /* v34.39.70 (RFQ-SCOPE-OUT): شمارندهٔ فعال/بسته/خارج‌ازحوزه از خودِ ردیف‌ها —
+       مدیریت بدون باز کردن فیلتر می‌بیند چه حجمی از درخواست‌ها خارج از حوزه بوده. */
+    var _closedN = 0, _openN = 0, _scopeN = 0;
+    var tbEl = document.getElementById('rTb');
+    if (tbEl) Array.prototype.forEach.call(tbEl.querySelectorAll('tr[data-has-offer]'), function (tr) {
+      if (tr.getAttribute('data-closed') === '1') _closedN++; else _openN++;
+      if (tr.getAttribute('data-scopeout') === '1') _scopeN++;
+    });
     bar.querySelectorAll('.rfq-offer-chip').forEach(function (ch) {
       var v = ch.getAttribute('data-v') || '';
       ch.classList.toggle('is-on', v === ofFlt);
@@ -1443,6 +1503,9 @@
       if (v === 'has') ch.textContent = 'دارای پیشنهاد' + (hasN != null ? ' (' + hasN + ')' : '');
       if (v === 'mine') ch.textContent = '👤 ارجاع به من';
       if (v === 'assigned') ch.textContent = '📌 با مسئول';
+      if (v === 'open') ch.textContent = '🟢 فعال (' + _openN + ')';
+      if (v === 'closed') ch.textContent = '⛔ بسته‌شده (' + _closedN + ')';
+      if (v === 'scopeout') ch.textContent = '🚫 خارج از حوزه (' + _scopeN + ')';
       if (v === '') ch.textContent = 'همه';
     });
   }
@@ -1469,6 +1532,11 @@
       if (ofFlt === 'has' && !has) ok = false;
       if (ofFlt === 'mine' && tr.getAttribute('data-assignee-mine') !== '1') ok = false;
       if (ofFlt === 'assigned' && tr.getAttribute('data-assignee') !== '1') ok = false;
+      /* v34.39.70 (RFQ-SCOPE-OUT) */
+      var _closedRow = tr.getAttribute('data-closed') === '1';
+      if (ofFlt === 'open' && _closedRow) ok = false;
+      if (ofFlt === 'closed' && !_closedRow) ok = false;
+      if (ofFlt === 'scopeout' && tr.getAttribute('data-scopeout') !== '1') ok = false;
       if (q && (tr.getAttribute('data-search') || '').indexOf(q) < 0) ok = false;
       if (typeof window.ptfSetRowVisible === 'function') window.ptfSetRowVisible(tr, ok);
       else { tr.classList.toggle('ptf-filter-hidden', !ok); tr.hidden = !ok; tr.style.display = ok ? '' : 'none'; }
@@ -1483,7 +1551,7 @@
         tb.appendChild(empty);
       }
       if (typeof window.ptfSetRowVisible === 'function') window.ptfSetRowVisible(empty, true); else { empty.classList.remove('ptf-filter-hidden'); empty.hidden = false; }
-      empty.querySelector('td').textContent = ofFlt === 'none' ? 'درخواستی بدون پیشنهاد نیست' : (ofFlt === 'mine' ? 'درخواستی به شما ارجاع نشده' : (ofFlt === 'assigned' ? 'درخواست ارجاع‌شده‌ای نیست' : (q || ofFlt ? 'موردی با این فیلتر نیست' : 'استعلامی ثبت نشده')));
+      empty.querySelector('td').textContent = ofFlt === 'none' ? 'درخواستی بدون پیشنهاد نیست' : (ofFlt === 'mine' ? 'درخواستی به شما ارجاع نشده' : (ofFlt === 'assigned' ? 'درخواست ارجاع‌شده‌ای نیست' : (ofFlt === 'open' ? 'همهٔ درخواست‌ها بسته شده‌اند' : (ofFlt === 'closed' ? 'درخواست بسته‌شده‌ای نیست' : (ofFlt === 'scopeout' ? 'درخواستی خارج از حوزه ثبت نشده' : (q || ofFlt ? 'موردی با این فیلتر نیست' : 'استعلامی ثبت نشده'))))));
     } else if (empty) { if (typeof window.ptfSetRowVisible === 'function') window.ptfSetRowVisible(empty, false); else { empty.classList.add('ptf-filter-hidden'); empty.hidden = true; } }
     return true;
   };
@@ -1510,7 +1578,7 @@
   /* v14.6 (US-348): وضعیت مهلت پاسخ — قرمز=گذشته/امروز، نارنجی=۲ روز مانده */
   window.ptfRfqDueState = function (r) {
     if (!r || !r.dueISO) return null;
-    var isDone = ['st4', 'st5', 'st8', 'st9', 'st6', 'st7', 'stX'].indexOf(r.st || '') > -1; /* پاسخ داده/بسته شده — v17.3: + st8/st9 */
+    var isDone = ['st4', 'st5', 'st8', 'st9', 'st6', 'st7', 'stX', 'stO'].indexOf(r.st || '') > -1; /* پاسخ داده/بسته شده — v17.3: + st8/st9 — v34.39.70: + stO */
     if (isDone) return null;
     var today = todayISO();
     var warn = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
@@ -1668,14 +1736,23 @@
       var asgBadge = asgNm ? (' ' + (typeof window.ptfRfqAssigneeHtml === 'function' ? window.ptfRfqAssigneeHtml(r, { compact: true }) : ('<span class="bd" style="background:#eff6ff;color:#1d4ed8">👤 ' + escP(asgNm) + '</span>'))) : '';
       var mineAsg = (typeof window.ptfRfqIsAssignedToMe === 'function' && window.ptfRfqIsAssignedToMe(r)) ? '1' : '0';
       var searchBlob = ((r.cd || '') + ' ' + (r.inqNo || '') + ' ' + (r.co || '') + ' ' + (r.con || '') + ' ' + (r.ca || '') + ' ' + (r.subj || '') + ' ' + (r.stxt || '') + ' ' + asgNm + ' ' + ((r.assignee && r.assignee.act) || '')).toLowerCase().replace(/"/g, '');
-      h += '<tr data-has-offer="' + (hasOff ? '1' : '0') + '" data-assignee="' + (asgNm ? '1' : '0') + '" data-assignee-mine="' + mineAsg + '" data-search="' + escP(searchBlob) + '"' + (rowBg ? ' style="background:' + rowBg + '"' : '') + '><td><strong>' + escP(r.cd) + '</strong>' + wlBadge + srcBadge + dueBadge + attBadge + asgBadge + customerInqLine + crLine + '</td><td>' + escP(r.co) +
+      /* v34.39.70 (RFQ-SCOPE-OUT): دو پرچم داده‌ای روی ردیف — فیلتر بدون رندر دوباره */
+      var _rClosed = (r.st === 'stO' || r.st === 'stX') ? '1' : '0';
+      var _rScope = (r.st === 'stO') ? '1' : '0';
+      var _closeInfo = (typeof window.ptfRfqCloseInfo === 'function') ? window.ptfRfqCloseInfo(r) : '';
+      h += '<tr data-has-offer="' + (hasOff ? '1' : '0') + '" data-assignee="' + (asgNm ? '1' : '0') + '" data-assignee-mine="' + mineAsg + '" data-closed="' + _rClosed + '" data-scopeout="' + _rScope + '"' + (_closeInfo ? ' data-close-info="' + escP(_closeInfo) + '"' : '') + ' data-search="' + escP(searchBlob) + '"' + (rowBg ? ' style="background:' + rowBg + '"' : '') + '><td><strong>' + escP(r.cd) + '</strong>' + wlBadge + srcBadge + dueBadge + attBadge + asgBadge + customerInqLine + crLine + '</td><td>' + escP(r.co) +
         (r.con ? ' <small style="color:#94a3b8">(' + escP(r.con) + ')</small>' : '') + '</td>' +
         '<td>' + escP(r.ca || '-') + '</td><td>' + escP(r.dt || '—') + '</td>' +
-        '<td><span class="bd b-' + (r.st || 'st1') + '">' + escP(r.stxt || 'دریافت اولیه') + '</span>' + rfqWaitBadge(r, offers) + '</td>' +
+        '<td><span class="bd b-' + (r.st || 'st1') + '"' + (_closeInfo ? ' title="' + escP(_closeInfo) + '"' : '') + '>' + escP(r.stxt || 'دریافت اولیه') + '</span>' + rfqWaitBadge(r, offers) +
+        (_rClosed === '1' ? ' <a href="javascript:void(0)" data-rfq-action="close-info" onclick="event.stopPropagation();ptfRfqCloseInfoOpen(\'' + ptfOnClickArg(r.cd) + '\')" title="دلیل بستن و سابقهٔ بررسی" style="font-size:11px;color:#6d28d9;text-decoration:none">ℹ️ دلیل</a>' : '') + '</td>' +
         '<td class="rfq-assignee-td" style="font-size:12px;min-width:120px">' + (typeof window.ptfRfqAssigneeHtml === 'function' ? window.ptfRfqAssigneeHtml(r) : (r.assignee ? '👤 ' + escP(r.assignee.name || r.assignee.user || '') : '—')) + '</td>' +
         '<td><button class="bt bt-o" data-rfq-action="ptfViewRfq" style="width:32px;height:32px;padding:0;font-size:13px" onclick="ptfViewRfq(\'' + ptfOnClickArg(r.cd) + '\')" title="مشاهده درخواست" aria-label="مشاهده درخواست">👁️</button> ' +
         '<button class="bt bt-o" data-rfq-action="editRfq" style="width:32px;height:32px;padding:0;font-size:13px" onclick="editRfq(\'' + ptfOnClickArg(r.cd) + '\')" title="ویرایش / حذف" aria-label="ویرایش یا حذف درخواست">✏️</button> ' +
         '<button class="bt bt-o" data-rfq-action="showRefModal" style="width:32px;height:32px;padding:0;font-size:13px;color:#0e7490;border-color:#bae6fd" onclick="showRefModal(\'' + ptfOnClickArg(r.cd) + '\')" title="ارجاع" aria-label="ارجاع درخواست">📨</button>' +
+        /* v34.39.70 (RFQ-SCOPE-OUT): اقدام صریح «خارج از حوزه / عدم پیگیری» — بدون حذف رکورد */
+        (_rScope === '1'
+          ? '<button class="bt bt-o" data-rfq-action="reopen" style="width:32px;height:32px;padding:0;font-size:13px;color:#059669;border-color:#bbf7d0" onclick="ptfRfqReopen(\'' + ptfOnClickArg(r.cd) + '\')" title="بازگشایی درخواست" aria-label="بازگشایی درخواست">↩️</button>'
+          : '<button class="bt bt-o" data-rfq-action="scope-out" style="width:32px;height:32px;padding:0;font-size:13px;color:#b91c1c;border-color:#fecaca" onclick="ptfRfqScopeDialog(\'' + ptfOnClickArg(r.cd) + '\',\'stO\')" title="خارج از حوزه کاری / عدم پیگیری" aria-label="خارج از حوزه کاری">🚫</button>') +
         '</td></tr>';
     });
     tb.innerHTML = h || '<tr data-rfq-empty="1"><td colspan="7" style="text-align:center;color:#94a3b8;padding:22px">استعلامی ثبت نشده</td></tr>';
@@ -1823,6 +1900,9 @@
     var newC = {
       cd: (typeof window.ptfAllocCustCode === 'function' ? window.ptfAllocCustCode(custs) : genCode('CUST')), co: r.company, kind: 'حقوقی',
       ind: indMap[r.category] || 'سایر', venSt: 'unreg',
+      /* v34.39.70 (CUST-IND-OTHER): دستهٔ سایت وقتی به صنعت استاندارد نگاشت نمی‌شود،
+         به‌جای گم‌شدن در برچسب کلی «سایر»، در indOther می‌نشیند. */
+      indOther: indMap[r.category] ? '' : String(r.category || '').trim(),
       coWeb: r.email || '', coTels: [], coAddr: '',
       people: r.contact ? (function () { var chN = chOf(r.phone); return [{ nm: r.contact, nmEn: '', role: 'رابط (فرم سایت)', dept: '', tels: chN.tels, mobs: chN.mobs, mails: r.email ? [{ n: r.email, lb: '' }] : [], primary: true, src: 'site' }]; })() : [],
       phones: [], con: r.contact || '', ph: r.phone || '',
@@ -2282,12 +2362,167 @@
 
   /* v16.4 (US-369): هسته تغییر وضعیت درخواست — مشترک بین مودال (saveRfqStatus) و کانبان (درگ).
      همان منطق قبلی saveRfqStatus بدون وابستگی DOM؛ همه اثرات جانبی (waiting/notify/audit/سینک سایت) حفظ شده. */
-  window.ptfRfqSetStatus = function (cd, stVal, stText) {
+  /* آیا این وضعیت، درخواست را از چرخه بیرون می‌برد؟ */
+  function rfqIsTerminalSt(st) { return window.PTF_RFQ_TERMINAL.indexOf(String(st || '')) > -1; }
+  window.ptfRfqIsTerminalSt = rfqIsTerminalSt;
+  /* خلاصهٔ خوانا از دلیل بستن — برای بج ردیف، کارت و خروجی‌ها */
+  window.ptfRfqCloseInfo = function (r) {
+    if (!r || !rfqIsTerminalSt(r.st)) return '';
+    var k = String(r.closeKind || '');
+    var lb = '';
+    for (var i = 0; i < RFQ_CLOSE_KINDS.length; i++) if (RFQ_CLOSE_KINDS[i].v === k) lb = RFQ_CLOSE_KINDS[i].t;
+    var parts = [];
+    if (lb) parts.push(lb);
+    if (String(r.closeReason || '').trim()) parts.push(String(r.closeReason).trim());
+    if ((r.closeTeams || []).length) parts.push('بررسی: ' + r.closeTeams.join('، '));
+    if (r.closedBy) parts.push('ثبت: ' + r.closedBy + (r.closedAtISO ? ' — ' + String(r.closedAtISO).slice(0, 10) : ''));
+    return parts.join(' · ');
+  };
+
+  /* دیالوگ بستن درخواست: دلیل اجباری + تیم‌های بررسی‌کننده.
+     هیچ مسیری (درگ کانبان، مودال وضعیت، مودال ویرایش) نباید بدون این دیالوگ
+     وضعیت پایانی بنویسد — گیت داخل ptfRfqSetStatus تضمینش می‌کند. */
+  window.ptfRfqScopeDialog = function (cd, stVal, onDone) {
+    var r = getData('ptf_crm_rfqs').filter(function (x) { return x.cd === cd; })[0];
+    if (!r) return;
+    var st = String(stVal || 'stO');
+    var isScope = st === 'stO';
+    var kindOpts = RFQ_CLOSE_KINDS.map(function (k) {
+      var sel = (!isScope && k.v === 'client_cancel') ? ' selected' : (isScope && k.v === 'out_of_scope' ? ' selected' : '');
+      return '<option value="' + k.v + '"' + sel + '>' + k.t + '</option>';
+    }).join('');
+    var teamBoxes = RFQ_REVIEW_TEAMS.map(function (t) {
+      return '<label style="display:inline-flex;align-items:center;gap:5px;margin:0 10px 6px 0;font-size:12.5px;cursor:pointer"><input type="checkbox" class="rfqCloseTeam" value="' + escP(t) + '"> ' + t + '</label>';
+    }).join('');
+    var html = '<div class="md-b" id="rfqCloseBox" style="display:grid;z-index:' + (typeof window.ptfTopZIndex === 'function' ? window.ptfTopZIndex() : 2600) + '" onclick="if(event.target===this)this.remove()"><div class="md" style="max-width:600px;max-height:92vh;overflow:auto">' +
+      '<h3>' + (isScope ? '🚫 خارج از حوزه کاری' : '⛔ لغو / مختومه') + ' — <span style="color:var(--pri)">' + escP(cd) + '</span></h3>' +
+      '<div style="font-size:12.5px;color:#475569;margin:-4px 0 10px">' + escP(r.co || '') + (r.subj ? ' — ' + escP(r.subj) : '') + '</div>' +
+      '<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:9px 12px;font-size:12px;color:#92400e;margin-bottom:10px">' +
+        'درخواست حذف نمی‌شود؛ با دلیل بسته می‌شود تا از یادآورها، فرصت‌های فروش و صف پیشنهاد بیرون برود و سابقهٔ بررسی تیم‌ها برای همیشه بماند. بازگشایی بعداً با ثبت دلیل ممکن است.' +
+      '</div>' +
+      '<div class="fld"><label>دلیل (الزامی) *</label><select id="rfqCloseKind">' + kindOpts + '</select></div>' +
+      '<div class="fld"><label>تیم‌هایی که بررسی کردند</label><div>' + teamBoxes + '</div></div>' +
+      '<div class="fld"><label>توضیح / نتیجهٔ بررسی *</label><textarea id="rfqCloseReason" rows="3" maxlength="400" placeholder="مثلاً: پس از بررسی فنی و خرید مشخص شد این اقلام در حوزهٔ محصولات ما نیست و تامین‌کننده‌ای هم نداریم."></textarea>' +
+      '<small id="rfqCloseErr" style="color:#dc2626;font-size:11.5px;display:none"></small></div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt bt-o" onclick="document.getElementById(\'rfqCloseBox\').remove()">انصراف</button>' +
+      '<button class="bt" style="background:#b91c1c" onclick="ptfRfqScopeCommit(\'' + ptfOnClickArg(cd) + '\',\'' + st + '\')">ثبت و بستن درخواست</button></div>' +
+      '</div></div>';
+    document.getElementById('panels').insertAdjacentHTML('beforeend', html);
+    window._ptfRfqScopeDone = typeof onDone === 'function' ? onDone : null;
+    var t = document.getElementById('rfqCloseReason');
+    if (t) { try { t.focus(); } catch (eF) {} }
+  };
+
+  window.ptfRfqScopeCommit = function (cd, stVal) {
+    var kindEl = document.getElementById('rfqCloseKind');
+    var reasonEl = document.getElementById('rfqCloseReason');
+    var errEl = document.getElementById('rfqCloseErr');
+    var reason = String((reasonEl || {}).value || '').trim();
+    var kind = String((kindEl || {}).value || 'out_of_scope');
+    var teams = [];
+    Array.prototype.forEach.call(document.querySelectorAll('.rfqCloseTeam'), function (cb) { if (cb.checked) teams.push(cb.value); });
+    if (reason.length < 3) {
+      if (errEl) { errEl.textContent = 'توضیح دلیل الزامی است (حداقل ۳ نویسه).'; errEl.style.display = ''; }
+      if (reasonEl) { try { reasonEl.focus(); } catch (eF2) {} }
+      return false;
+    }
+    var box = document.getElementById('rfqCloseBox');
+    if (box) box.remove();
+    var cb = window._ptfRfqScopeDone;
+    window._ptfRfqScopeDone = null;
+    var stText = stVal === 'stO' ? '🚫 خارج از حوزه کاری' : '⛔ لغو / مختومه';
+    var okDone = window.ptfRfqSetStatus(cd, stVal, stText, { kind: kind, reason: reason, teams: teams });
+    if (okDone && typeof cb === 'function') { try { cb({ kind: kind, reason: reason, teams: teams }); } catch (eCb) {} }
+    if (okDone && typeof renderRfq === 'function') renderRfq();
+    return okDone;
+  };
+
+  /* بازگشایی درخواست بسته‌شده — با دلیل، نه با درگ بی‌صدا */
+  window.ptfRfqReopen = function (cd) {
+    var r = getData('ptf_crm_rfqs').filter(function (x) { return x.cd === cd; })[0];
+    if (!r || !rfqIsTerminalSt(r.st)) return;
+    var back = String(r.closedFromSt || 'st1');
+    if (rfqIsTerminalSt(back)) back = 'st1';
+    var lb = '🔴 دریافت اولیه';
+    for (var i = 0; i < RFQ_STATUSES.length; i++) if (RFQ_STATUSES[i].v === back) lb = RFQ_STATUSES[i].t;
+    var html = '<div class="md-b" id="rfqReopenBox" style="display:grid;z-index:' + (typeof window.ptfTopZIndex === 'function' ? window.ptfTopZIndex() : 2600) + '" onclick="if(event.target===this)this.remove()"><div class="md" style="max-width:520px">' +
+      '<h3>↩️ بازگشایی درخواست — <span style="color:var(--pri)">' + escP(cd) + '</span></h3>' +
+      '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:9px 12px;font-size:12px;color:#166534;margin-bottom:10px">وضعیت به «' + escP(lb) + '» برمی‌گردد و دلیل بستهٔ قبلی در سابقه می‌ماند.</div>' +
+      '<div class="fld"><label>دلیل بازگشایی *</label><textarea id="rfqReopenWhy" rows="2" maxlength="300" placeholder="مثلاً: کارفرما مشخصات را اصلاح کرد و اقلام در حوزهٔ ما شد."></textarea><small id="rfqReopenErr" style="color:#dc2626;font-size:11.5px;display:none"></small></div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt bt-o" onclick="document.getElementById(\'rfqReopenBox\').remove()">انصراف</button>' +
+      '<button class="bt" onclick="ptfRfqReopenCommit(\'' + ptfOnClickArg(cd) + '\',\'' + back + '\',\'' + ptfOnClickArg(lb) + '\')">بازگشایی</button></div></div></div>';
+    document.getElementById('panels').insertAdjacentHTML('beforeend', html);
+    var t = document.getElementById('rfqReopenWhy');
+    if (t) { try { t.focus(); } catch (eF3) {} }
+  };
+
+  window.ptfRfqReopenCommit = function (cd, backSt, backLb) {
+    var whyEl = document.getElementById('rfqReopenWhy');
+    var why = String((whyEl || {}).value || '').trim();
+    var errEl = document.getElementById('rfqReopenErr');
+    if (why.length < 3) { if (errEl) { errEl.textContent = 'دلیل بازگشایی الزامی است.'; errEl.style.display = ''; } if (whyEl) whyEl.focus(); return false; }
+    var box = document.getElementById('rfqReopenBox');
+    if (box) box.remove();
+    var ok = window.ptfRfqSetStatus(cd, backSt, backLb, { reopen: true, reason: why });
+    if (ok && typeof renderRfq === 'function') renderRfq();
+    return ok;
+  };
+
+  /* کارت دلیل بستن: چه کسی، چه زمانی، با چه دلیلی و با بررسی کدام تیم‌ها + بازگشایی.
+     بدون این کارت، دلیلِ ثبت‌شده فقط در داده می‌ماند و در عمل دیده نمی‌شود. */
+  window.ptfRfqCloseInfoOpen = function (cd) {
+    var r = getData('ptf_crm_rfqs').filter(function (x) { return x.cd === cd; })[0];
+    if (!r) return;
+    var kids = RFQ_CLOSE_KINDS.map(function (k) { return '<option value="' + k.v + '">' + k.t + '</option>'; }).join('');
+    var hist = (r.closeHistory || []).slice().reverse().map(function (h) {
+      var act = h.act === 'reopen' ? '↩️ بازگشایی' : '🚫 بستن';
+      return '<div style="border-right:2px solid var(--brd);padding:3px 10px 3px 0;margin-bottom:4px;font-size:12px"><span style="color:#94a3b8">' + escP(h.t || '') + ' — ' + escP(h.by || '') + '</span> ' + act + (h.why ? ' <small style="color:#64748b">(' + escP(h.why) + ')</small>' : '') + '</div>';
+    }).join('') || '<div style="color:#94a3b8;font-size:12px">سابقه‌ای ثبت نشده</div>';
+    var isClosed = rfqIsTerminalSt(r.st);
+    var html = '<div class="md-b" id="rfqCloseInfoBox" style="display:grid;z-index:' + (typeof window.ptfTopZIndex === 'function' ? window.ptfTopZIndex() : 2600) + '" onclick="if(event.target===this)this.remove()"><div class="md" style="max-width:560px;max-height:90vh;overflow:auto">' +
+      '<h3>🚫 وضعیت بستهٔ درخواست — <span style="color:var(--pri)">' + escP(cd) + '</span></h3>' +
+      '<div style="background:#f8fafc;border:1px solid var(--brd);border-radius:12px;padding:10px 14px;font-size:12.5px;line-height:2;margin-bottom:10px">' +
+      '<b>وضعیت:</b> ' + escP(r.stxt || r.st || '—') + '<br>';
+    if (isClosed) {
+      var kindLb = '';
+      for (var i = 0; i < RFQ_CLOSE_KINDS.length; i++) if (RFQ_CLOSE_KINDS[i].v === r.closeKind) kindLb = RFQ_CLOSE_KINDS[i].t;
+      html += '<b>دلیل:</b> ' + escP(kindLb || '—') + '<br>' +
+        '<b>توضیح:</b> ' + escP(r.closeReason || '—') + '<br>' +
+        '<b>تیم‌های بررسی‌کننده:</b> ' + escP((r.closeTeams || []).join('، ') || '—') + '<br>' +
+        '<b>ثبت‌کننده:</b> ' + escP(r.closedBy || '—') + (r.closedAtISO ? ' — ' + escP(String(r.closedAtISO).slice(0, 16).replace('T', ' ')) : '') + '<br>' +
+        '<b>وضعیت پیش از بستن:</b> ' + escP(r.closedFromSt || '—') + '<br>';
+      if (r.reopenWhy) html += '<b>آخرین بازگشایی:</b> ' + escP(r.reopenWhy) + '<br>';
+    } else {
+      html += '<b>این درخواست فعال است.</b><br>';
+    }
+    html += '</div>' +
+      '<h4 style="margin:10px 0 6px;font-size:13px">🕓 سابقهٔ بستن/بازگشایی</h4>' + hist +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px">' +
+      '<button class="bt bt-o" onclick="document.getElementById(\'rfqCloseInfoBox\').remove()">بستن</button>' +
+      (isClosed
+        ? '<button class="bt" style="background:#059669" onclick="document.getElementById(\'rfqCloseInfoBox\').remove();ptfRfqReopen(\'' + ptfOnClickArg(cd) + '\')">↩️ بازگشایی با دلیل</button>'
+        : '<button class="bt" style="background:#b91c1c" onclick="document.getElementById(\'rfqCloseInfoBox\').remove();ptfRfqScopeDialog(\'' + ptfOnClickArg(cd) + '\',\'stO\')">🚫 خارج از حوزه / عدم پیگیری</button>') +
+      '</div></div></div>';
+    document.getElementById('panels').insertAdjacentHTML('beforeend', html);
+  };
+
+  window.ptfRfqSetStatus = function (cd, stVal, stText, meta) {
+    /* v34.39.70 (RFQ-SCOPE-OUT): گیت واحد وضعیت پایانی. بدون این گیت، سه مسیر
+       (مودال وضعیت، ویرایش دستی، درگ کانبان) می‌توانستند درخواست را بی‌دلیل و
+       بی‌ردپا ببندند — همان چیزی که گزارش «بسته شد ولی هیچ‌کس نمی‌داند چرا» را ساخت. */
+    meta = meta || {};
+    var stTarget = String(stVal || '');
+    if (rfqIsTerminalSt(stTarget) && !String(meta.reason || '').trim()) {
+      window.ptfRfqScopeDialog(cd, stTarget, function (m) { window.ptfRfqSetStatus(cd, stTarget, stText, m); });
+      return false;
+    }
     var rfqs = getData('ptf_crm_rfqs');
     var target = null;
+    var prevSt = '';
     rfqs.forEach(function (r) {
       if (r.cd === cd) {
         target = r;
+        prevSt = String(r.st || '');
         r.st = stVal;
         /* v34.39.56 (OFFER-STATUS-WF): stxt یعنی «برچسب گردش‌کار» و مال سرور/
            wfRefresh است. وضعیت دستی فقط روی ردیف میراثیِ بدون wf روی stxt می‌نشیند؛
@@ -2298,6 +2533,38 @@
         if (stVal === 'stTO') r.waiting = 'TO';
         else if (stVal === 'stCO') r.waiting = 'CO';
         else r.waiting = null;
+        /* v34.39.70: متادیتای بستن — چه کسی، چه زمانی، با چه دلیلی و با بررسی کدام تیم‌ها */
+        if (rfqIsTerminalSt(stTarget)) {
+          var _nowIso = new Date().toISOString();
+          var _sess = (typeof curSession === 'function' && curSession()) ? curSession() : {};
+          r.closeKind = String(meta.kind || (stTarget === 'stO' ? 'out_of_scope' : 'client_cancel'));
+          r.closeReason = String(meta.reason || '').trim();
+          r.closeTeams = Array.isArray(meta.teams) ? meta.teams.slice() : [];
+          r.closedBy = _sess.name || _sess.user || '';
+          r.closedByUser = _sess.user || '';
+          r.closedAtISO = _nowIso;
+          r.closedFromSt = prevSt || '';
+          if (!Array.isArray(r.closeHistory)) r.closeHistory = [];
+          r.closeHistory.push({ t: _nowIso, by: r.closedBy, act: 'close', st: stTarget, kind: r.closeKind, why: r.closeReason, teams: r.closeTeams.slice(), from: r.closedFromSt });
+          if (stTarget === 'stO') r.scopeOut = 1; else delete r.scopeOut;
+        } else {
+          /* بازگشایی: سابقهٔ بستن پاک نمی‌شود، فقط برچسب وضعیت عوض می‌شود */
+          if (rfqIsTerminalSt(prevSt) || meta.reopen) {
+            var _nowIso2 = new Date().toISOString();
+            var _sess2 = (typeof curSession === 'function' && curSession()) ? curSession() : {};
+            if (!Array.isArray(r.closeHistory)) r.closeHistory = [];
+            r.closeHistory.push({ t: _nowIso2, by: _sess2.name || _sess2.user || '', act: 'reopen', st: stTarget, why: String(meta.reason || '').trim() });
+            r.reopenedAtISO = _nowIso2;
+            r.reopenWhy = String(meta.reason || '').trim();
+            r.closeKind = '';
+            r.closeReason = '';
+            r.closeTeams = [];
+            r.closedBy = '';
+            r.closedAtISO = '';
+            r.closedFromSt = '';
+            delete r.scopeOut;
+          }
+        }
       }
     });
     if (!target) return false;
