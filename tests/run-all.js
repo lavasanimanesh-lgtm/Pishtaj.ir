@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+/* اجرای همهٔ تست‌های CRM — node tests/run-all.js */
+'use strict';
+const { summary } = require('./lib/assert');
+const ALL = [
+  'test-index-health',      // گیت: نحو JS درون‌خطی + نسخهٔ اسکریپت‌ها + شناسه‌های صنعت
+  'test-php-syntax',        // گیت: نحو PHP + قرارداد موتور سروری «خارج از حوزه»
+  'test-cust-industry',     // گام ۱: مودال مشتری (سایر + متن)
+  'test-index-industry',    // گام ۲: مسیر قدیمی index.html + اکسل + سورت
+  'test-leads-industry',    // گام ۳: سرنخ‌ها
+  'test-ind-consumers',     // گام ۴: خلاصه/ادغام/خروجی/کارت ویزیت
+  'test-rfq-scope',         // گام ۵: هستهٔ وضعیت خارج از حوزه
+  'test-rfq-ui'             // گام ۶: مسیرهای کاربری (ویرایش/مشاهده/کانبان/خروجی)
+];
+const suites = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
+
+console.log('PTF CRM — تست‌های گام‌به‌گام\n');
+suites.forEach((s) => {
+  console.log('• ' + s);
+  try { require('./' + s); } catch (e) { console.log('  ❌ بارگذاری سوئیت شکست خورد: ' + (e && e.stack || e)); }
+});
+const bad = summary();
+process.exit(bad ? 1 : 0);

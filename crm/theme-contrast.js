@@ -43,7 +43,7 @@
     /* badgeهای تعریف‌شده در CSS پایه */
     'body.ptf-dark .b-st1{background:#451a1a!important;color:#fecaca!important}body.ptf-dark .b-st2,body.ptf-dark .b-st5,body.ptf-dark .b-op{background:#172554!important;color:#bfdbfe!important}' +
     'body.ptf-dark .b-st3,body.ptf-dark .b-st6,body.ptf-dark .b-st8{background:#451a03!important;color:#fde68a!important}body.ptf-dark .b-st4,body.ptf-dark .b-st7,body.ptf-dark .b-st9{background:#064e3b!important;color:#bbf7d0!important}' +
-    'body.ptf-dark .b-stTO,body.ptf-dark .b-ad{background:#2e1065!important;color:#ddd6fe!important}body.ptf-dark .b-stCO{background:#083344!important;color:#a5f3fc!important}body.ptf-dark .b-stX{background:var(--ptf-surface-soft)!important;color:var(--ptf-text-muted)!important}' +
+    'body.ptf-dark .b-stTO,body.ptf-dark .b-ad{background:#2e1065!important;color:#ddd6fe!important}body.ptf-dark .b-stCO{background:#083344!important;color:#a5f3fc!important}body.ptf-dark .b-stX{background:var(--ptf-surface-soft)!important;color:var(--ptf-text-muted)!important}body.ptf-dark .b-stO{background:#450a0a!important;color:#fecaca!important}' +
 
     /* کلاس‌های سازگاری که بر اساس inline styleهای ماژول‌های قدیمی اعمال می‌شوند */
     'body.ptf-dark .ptf-theme-surface{background:var(--ptf-surface)!important;color:var(--ptf-text)!important}body.ptf-dark .ptf-theme-surface-soft{background:var(--ptf-surface-soft)!important;color:var(--ptf-text)!important}' +

@@ -489,7 +489,7 @@
       var rfq = getData('ptf_crm_rfqs').filter(function (x) { return x.cd === inqNo || x.inqNo === inqNo; })[0];
       if (!rfq) return false;
       var ci = order.indexOf(rfq.st), ti = order.indexOf(targetSt);
-      if (rfq.st === 'stX' || ti < 0 || ci >= ti) return false; /* عقب‌گرد/لغوشده = هرگز */
+      if (rfq.st === 'stX' || rfq.st === 'stO' || ti < 0 || ci >= ti) return false; /* عقب‌گرد/لغو/خارج از حوزه = هرگز — v34.39.70 */
       if (typeof ptfRfqSetStatus === 'function') return ptfRfqSetStatus(rfq.cd, targetSt, txt);
       return false;
     } catch (e) { return false; }
@@ -518,7 +518,7 @@
       target = r.rfqBeforeShipping || '';
       /* st6/st7 در snapshot قدیمی خود محصول شاهد حمل بوده‌اند و پس از حذف آخرین
          شاهد معتبر نیستند؛ در پرونده‌های قدیمی از خرید واقعی/ابلاغ fallback می‌گیریم. */
-      if (!target || ['st6', 'st7', 'stX'].indexOf(target) > -1) {
+      if (!target || ['st6', 'st7', 'stX', 'stO'].indexOf(target) > -1) { /* v34.39.70: + stO */
         var rb = (typeof ptfRealBuyStatus === 'function') ? ptfRealBuyStatus(r.inqNo) : { has: false, done: 0 };
         target = rb && rb.has && rb.done > 0 ? 'st8' : 'st5';
       }

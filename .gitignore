@@ -40,3 +40,7 @@ crm/data/gsc-cache.json
 # توکن نشست CRM برای ابزارهای آفلاین (--live در seo_weekly_watchlist.py)
 _tools/.ptf-crm-token
 node_modules/
+
+# وابستگی‌های تست CRM (فقط محلی — روی میزبان نصب نمی‌شوند)
+tests/node_modules/
+tests/package-lock.json

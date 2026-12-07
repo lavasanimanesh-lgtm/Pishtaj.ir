@@ -90,7 +90,7 @@
       if (wonInq[inq]) return;
       var rfq = rfqs.filter(function (r) { return aliasesOf(r).indexOf(inq) > -1; })[0];
       if (rfq && wonInq[rfq.cd]) return;
-      if (rfq && (rfq.st === 'stX' || rfq.st === 'st7')) return; /* لغو/تحویل‌شده = بسته */
+      if (rfq && (rfq.st === 'stX' || rfq.st === 'st7' || rfq.st === 'stO')) return; /* لغو/تحویل‌شده/خارج از حوزه = بسته — v34.39.70 */
       /* v21.1 BUG-035: بایگانی lost/settled در projects → دیگر فرصت نیست */
       if (typeof ptfOppoIsArchivedInq === 'function' && ptfOppoIsArchivedInq(inq, rfq, archSet)) return;
       var finOffers = g.offers.filter(function (o) { return o.kind === 'CO' || o.kind === 'TC'; });
@@ -106,7 +106,7 @@
       if (byInq[d.inqNo]) return; /* قبلا از مسیر پیشنهادها آمده */
       if (wonInq[d.inqNo]) return;
       var rfq2 = rfqs.filter(function (r) { return aliasesOf(r).indexOf(d.inqNo) > -1; })[0];
-      if (rfq2 && (rfq2.st === 'stX' || rfq2.st === 'st7')) return;
+      if (rfq2 && (rfq2.st === 'stX' || rfq2.st === 'st7' || rfq2.st === 'stO')) return; /* v34.39.70 */
       if (typeof ptfOppoIsArchivedInq === 'function' && ptfOppoIsArchivedInq(d.inqNo, rfq2, archSet)) return; /* v21.1 BUG-035 */
       out.push({ inqNo: d.inqNo, offers: [], buyerCo: d.buyerCo || (rfq2 ? rfq2.co : ''), rfq: rfq2 || null, deal: d, legacy: true });
     });

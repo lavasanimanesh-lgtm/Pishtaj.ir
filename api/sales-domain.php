@@ -71,7 +71,7 @@ const SD_ADMIN_ROLES = ['admin'];
 /* OPS-01 (v34.7.22): نسخهٔ پاسخ‌های سرویس از یک ثابت واحد خوانده می‌شود و با
    window.PTF_CRM_RELEASE در crm/index.html هم‌راستا نگه داشته می‌شود. پیش از این عدد
    ثابت '34.6.0' در سه نقطه hardcode بود و با نسخهٔ واقعی UI نمی‌خواند. */
-const SD_SERVICE_VERSION = '34.39.69';
+const SD_SERVICE_VERSION = '34.39.70';
 
 const SD_KEYS = [
     'ptf_crm_offers', 'ptf_crm_deals', 'ptf_crm_rfqs', 'ptf_crm_invoices',
@@ -894,6 +894,13 @@ function sd_rfq_workflow_server_owned(array $row, array $prev, string $user, ?ar
     $aliases = ptf_rfq_workflow_aliases($row);
     if (!$aliases) $aliases = ptf_rfq_workflow_aliases($prev);
     $wf = sd_workflow_for_inquiry($aliases[0] ?? '', sd_read('ptf_crm_offers'), $aliases);
+    /* v34.39.70 (RFQ-SCOPE-OUT): این مسیر هم (مثل apply_row) باید وضعیت پایانیِ دستیِ
+       «خارج از حوزه» را محترم بشمارد؛ وگرنه هر upsert روی RFQ بسته، wf/stxt را به
+       WF10 («دریافت اولیه») برمی‌گرداند و درخواست دوباره در صف و یادآورها ظاهر می‌شود.
+       st از payload یا نسخهٔ سرور خوانده می‌شود (هر کدام موجود بود) — بدون تغییر رفتار stX. */
+    $manualSt = (string)($row['st'] ?? '');
+    if ($manualSt === '' && is_array($prev)) $manualSt = (string)($prev['st'] ?? '');
+    if ($manualSt === 'stO') $wf = 'WF92';
     $changed = (string)($prev['wf'] ?? '') !== $wf;
     $row['wf'] = $wf;
     $row['stxt'] = sd_workflow_label($wf);

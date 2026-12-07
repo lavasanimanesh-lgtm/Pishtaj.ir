@@ -1,0 +1,13 @@
+{
+  "name": "ptf-crm-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "تست‌های گام‌به‌گام CRM — اجرای واقعی کد در jsdom، بدون تأثیر روی فایل‌های محصول",
+  "scripts": {
+    "test": "node run-all.js"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1",
+    "php-parser": "^3.2.5"
+  }
+}

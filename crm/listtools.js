@@ -27,7 +27,7 @@
         C('cd', 'کد', function (r) { return r.cd; }),
         C('co', 'نام', function (r) { return r.co; }),
         C('kind', 'نوع', function (r) { return r.kind || 'حقوقی'; }, 'enum'),
-        C('ind', 'صنعت', function (r) { return r.ind || ''; }, 'enum'),
+        C('ind', 'صنعت', function (r) { return (typeof window.ptfIndLabel === 'function' ? window.ptfIndLabel(r) : r.ind) || ''; }, 'enum'), /* v34.39.70 (CUST-IND-OTHER) */
         /* v14.7 (US-370 — دستور کارفرما): رابط اصلی (با سمت) در خروجی PDF/CSV — پیش‌فرض تیک‌خورده */
         C('con', 'رابط اصلی', function (r) {
           var pp = (r.people || []).filter(function (p) { return p.primary; })[0] || (r.people || [])[0];
@@ -69,7 +69,7 @@
         C('cd', 'کد', function (r) { return r.cd; }),
         C('co', 'شرکت', function (r) { return r.co; }),
         C('stage', 'مرحله', function (r) { return r.stage || ''; }, 'enum'),
-        C('ind', 'صنعت', function (r) { return r.ind || ''; }, 'enum'),
+        C('ind', 'صنعت', function (r) { return (typeof window.ptfIndLabel === 'function' ? window.ptfIndLabel(r) : r.ind) || ''; }, 'enum'), /* v34.39.70 (CUST-IND-OTHER) */
         C('src', 'منبع', function (r) { return r.src || ''; }, 'enum'),
         C('val', 'ارزش تخمینی', function (r) { return +r.val || 0; }, 'number'),
         C('firstISO', 'اولین تماس', function (r) { return r.firstISO || ''; }, 'date')
@@ -83,6 +83,11 @@
         C('inqNo', 'شماره درخواست', function (r) { return r.inqNo || ''; }),
         C('ca', 'حوزه', function (r) { return r.ca || ''; }, 'enum'),
         C('stxt', 'وضعیت', function (r) { return r.stxt || ''; }, 'enum'),
+        /* v34.39.70 (RFQ-SCOPE-OUT): گزارش «چرا بسته شد» باید قابل خروجی گرفتن باشد */
+        C('closeKind', 'دلیل بستن', function (r) { return r.closeKind || ''; }, 'enum'),
+        C('closeReason', 'توضیح دلیل بستن', function (r) { return r.closeReason || ''; }),
+        C('closeTeams', 'تیم‌های بررسی‌کننده', function (r) { return (r.closeTeams || []).join('، '); }),
+        C('closedBy', 'بسته‌شده توسط', function (r) { return r.closedBy || ''; }, 'enum'),
         C('dt', 'تاریخ', function (r) { return r.dt || ''; })
       ]
     },

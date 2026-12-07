@@ -27,7 +27,9 @@ var LEAD_STAGES = [
   { id: 'lost',  lb: 'از دست رفته ❌', cl: '#ef4444' }
 ];
 var LEAD_SOURCES = ['وب‌سایت','اینستاگرام','معرفی','نمایشگاه','تماس سرد','سایر'];
-var LEAD_INDS = ['نفت و گاز','پتروشیمی','نیروگاه','فولاد','سیمان','آب','سایر'];
+/* v34.39.70 (CUST-IND-OTHER): فهرست صنعت لید از منبع واحد مشتری خوانده می‌شود تا دو
+   لیست از هم جدا نشوند؛ اگر offers.js دیرتر بار شود، همین مقادیر fallback است. */
+var LEAD_INDS = (window.PTF_CUST_INDS && window.PTF_CUST_INDS.slice()) || ['نفت و گاز','پتروشیمی','نیروگاه','فولاد','سیمان','آب','سایر'];
 
 function stageOf(id) { for (var i=0;i<LEAD_STAGES.length;i++) if (LEAD_STAGES[i].id===id) return LEAD_STAGES[i]; return LEAD_STAGES[0]; }
 
@@ -211,13 +213,19 @@ function updateLeadBadge() {
 function showLeadModal(cd) {
   var l = cd ? getData('ptf_crm_leads').filter(function(x){ return x.cd === cd; })[0] : null;
   var srcOpts = LEAD_SOURCES.map(function(s){ return '<option' + (l && l.src === s ? ' selected' : '') + '>' + s + '</option>'; }).join('');
-  var indOpts = LEAD_INDS.map(function(s){ return '<option' + (l && l.ind === s ? ' selected' : '') + '>' + s + '</option>'; }).join('');
+  /* v34.39.70: «سایر» + متن آزاد (همان قاعدهٔ مشتری). گزینهٔ پویا جلوی بازنویسی
+     بی‌صدای صنعت آزادِ لیدهای قدیمی را می‌گیرد. */
+  var _lIndCur = (typeof window.ptfIndNorm === 'function') ? window.ptfIndNorm(l && l.ind) : String((l && l.ind) || '').trim();
+  var indOpts = '';
+  if (_lIndCur && LEAD_INDS.indexOf(_lIndCur) < 0) indOpts += '<option value="' + escP(_lIndCur) + '" selected>' + escP(_lIndCur) + ' (ثبت‌شده)</option>';
+  indOpts += LEAD_INDS.map(function(s){ return '<option value="' + s + '"' + (_lIndCur === s ? ' selected' : '') + '>' + s + '</option>'; }).join('');
   var html = '<div class="md-b" style="display:grid" onclick="if(event.target===this)hideModal()"><div class="md" style="max-width:620px;max-height:92vh;overflow:auto">' +
     '<h3>' + (l ? '✏️ ویرایش لید' : '🎯 سرنخ جدید') + '</h3>' +
     '<div class="fr"><div class="fld"><label>نام شرکت *</label><input type="text" id="nLCo" value="' + (l?escP(l.co):'') + '"></div>' +
     '<div class="fld"><label>شخص رابط</label><input type="text" id="nLPer" value="' + (l?escP(l.person||''):'') + '"></div></div>' +
     '<div class="fr"><div class="fld"><label>سمت</label><input type="text" id="nLRole" value="' + (l?escP(l.role||''):'') + '"></div>' +
-    '<div class="fld"><label>صنعت</label><select id="nLInd">' + indOpts + '</select></div></div>' +
+    '<div class="fld"><label>صنعت</label><select id="nLInd" onchange="if(window.ptfIndOtherToggle)ptfIndOtherToggle(\'nLInd\',\'nLIndOtherFld\')">' + indOpts + '</select>' +
+    '<div id="nLIndOtherFld" style="display:none;margin-top:6px"><input type="text" id="nLIndOther" maxlength="60" autocomplete="off" placeholder="صنعت / حوزه فعالیت (برای سایر)" value="' + (l ? escP(l.indOther || '') : '') + '"></div></div></div>' +
     '<div class="fr"><div class="fld"><label>تلفن ثابت</label><input type="text" id="nLTel" value="' + (l?escP(l.tel||''):'') + '" style="direction:ltr"></div>' +
     '<div class="fld"><label>موبایل</label><input type="text" id="nLMob" value="' + (l?escP(l.mob||''):'') + '" style="direction:ltr"></div></div>' +
     '<div class="fr"><div class="fld"><label>ایمیل</label><input type="email" id="nLMail" value="' + (l?escP(l.email||''):'') + '" style="direction:ltr"></div>' +
@@ -228,6 +236,7 @@ function showLeadModal(cd) {
     '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="bt bt-o" onclick="hideModal()">انصراف</button>' +
     '<button type="button" class="bt" onclick="saveLead(' + (l ? "'" + l.cd + "'" : 'null') + ')">' + (l?'ذخیره':'ثبت لید') + '</button></div></div></div>';
   document.getElementById('panels').insertAdjacentHTML('beforeend', html);
+  try { if (window.ptfIndOtherToggle) window.ptfIndOtherToggle('nLInd', 'nLIndOtherFld'); } catch (eIO) {}
   var di = document.getElementById('nLFirst');
   di.addEventListener('input', function(){ document.getElementById('nLFirstFa').textContent = (typeof ptfJToISO==='function' && ptfJToISO(di.value)) ? '✓ ' + ptfJToISO(di.value) : 'فرمت: 1405/04/19'; });
 }
@@ -237,6 +246,20 @@ function saveLead(cd) {
   if (!co) { alert('نام شرکت الزامی است'); return; }
   var firstISO = (typeof ptfJToISO==='function') ? ptfJToISO(document.getElementById('nLFirst').value) : document.getElementById('nLFirst').value;
   if (!firstISO) { alert('تاریخ اولین تماس الزامی است'); return; }
+  /* v34.39.70 (CUST-IND-OTHER): «سایر» بدون متن پذیرفته نیست — اعتبارسنجی پیش از ساخت
+     رکورد انجام می‌شود تا رکورد نیمه‌ساخته‌ای در فهرست لیدها نماند. متن فقط برای
+     «سایر» ذخیره می‌شود (تغییر صنعت، متن کهنه را زنده نگه نمی‌دارد). */
+  var _lNorm = (typeof window.ptfIndNorm === 'function') ? window.ptfIndNorm : function (v) { return String(v == null ? '' : v).trim(); };
+  var _lIsOther = (typeof window.ptfIndIsOther === 'function') ? window.ptfIndIsOther : function (v) { return _lNorm(v) === 'سایر'; };
+  var _lIndV = _lNorm((document.getElementById('nLInd') || {}).value);
+  var _lOtherEl = document.getElementById('nLIndOther');
+  var _lOtherV = _lNorm(_lOtherEl ? _lOtherEl.value : '');
+  if (_lIsOther(_lIndV) && !_lOtherV) {
+    alert('وقتی صنعت «سایر» است، نوشتن نام صنعت / حوزه فعالیت الزامی است');
+    if (_lOtherEl) { try { _lOtherEl.focus(); } catch (eIO2) {} }
+    return;
+  }
+  if (!_lIsOther(_lIndV)) _lOtherV = '';
   var leads = getData('ptf_crm_leads');
   var rec;
   if (cd) {
@@ -248,7 +271,8 @@ function saveLead(cd) {
   rec.co = co;
   rec.person = document.getElementById('nLPer').value.trim();
   rec.role = document.getElementById('nLRole').value.trim();
-  rec.ind = document.getElementById('nLInd').value;
+  rec.ind = _lIndV;
+  rec.indOther = _lIsOther(_lIndV) ? _lOtherV : '';
   rec.tel = document.getElementById('nLTel').value.trim();
   rec.mob = document.getElementById('nLMob').value.trim();
   rec.email = document.getElementById('nLMail').value.trim();
@@ -467,7 +491,7 @@ function leadConvert(cd, opt) {
   else {
     newCd = genCode('CUST');
     custs.unshift({
-      cd: newCd, co: l.co, ind: l.ind || 'سایر',
+      cd: newCd, co: l.co, ind: l.ind || 'سایر', indOther: l.indOther || '', /* v34.39.70 */
       people: l.person ? [{ nm: l.person, nmEn: '', role: l.role || 'رابط اصلی', dept: '',
         tels: l.tel ? [{ n: l.tel, ext: '', lb: '' }] : [],
         mobs: l.mob ? [{ n: l.mob, lb: '' }] : [],

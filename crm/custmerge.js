@@ -22,6 +22,7 @@
     { k: 'coEn', lb: 'نام انگلیسی' },
     { k: 'kind', lb: 'نوع (حقیقی/حقوقی)' },
     { k: 'ind', lb: 'صنعت' },
+    { k: 'indOther', lb: 'متن صنعت «سایر»' }, /* v34.39.70 (CUST-IND-OTHER) */
     { k: 'natId', lb: 'شناسه ملی' },
     { k: 'melli', lb: 'کد ملی' },
     { k: 'venSt', lb: 'وضعیت وندور' },
@@ -144,6 +145,15 @@
         keep[f.k] = drop[f.k];
       }
     });
+
+    /* v34.39.70 (CUST-IND-OTHER): اگر صنعت نهایی «سایر» است ولی متن از انتخاب کاربر
+       خالی ماند، متنِ رکورد حذف‌شونده (یا هر دو) به ارث می‌رسد تا برچسب «سایر» بی‌متن نماند. */
+    try {
+      var _isO = (typeof window.ptfIndIsOther === 'function') ? window.ptfIndIsOther : function (v) { return String(v || '').trim() === 'سایر'; };
+      if (_isO(keep.ind) && !String(keep.indOther || '').trim()) {
+        keep.indOther = String(drop.indOther || (drop.ind && !_isO(drop.ind) ? drop.ind : '') || '').trim();
+      }
+    } catch (eIO) {}
 
     /* AC3: جمع رابط‌ها و شماره‌های غیرتکراری */
     keep.people = keep.people || [];

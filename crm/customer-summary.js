@@ -354,7 +354,7 @@
       } catch (eFinance) { warnings.push('خواندن حساب مشتری انجام نشد؛ برای جلوگیری از نمایش ماندهٔ اشتباه، خلاصهٔ مالی نمایش داده نمی‌شود.'); invoiceRows = []; }
     }
     var activity = sorted(requestRows.concat(offerRows, caseRows, invoiceRows).filter(function (r) { return !!r.iso; }))[0] || null;
-    return { ok: true, customer: { id: cid, cd: text(c.cd), name: text(c.co || c.name || c.coEn) || cid, en: text(c.coEn), industry: text(c.ind), owner: text(c.owner || c.crBy), vendor: text(c.venSt) },
+    return { ok: true, customer: { id: cid, cd: text(c.cd), name: text(c.co || c.name || c.coEn) || cid, en: text(c.coEn), industry: (W.ptfIndLabel && W.ptfIndLabel(c)) || text(c.ind), /* v34.39.70: سایر + متن */ owner: text(c.owner || c.crBy), vendor: text(c.venSt) },
       access: access, requests: sorted(requestRows), technical: sorted(technical), commercial: sorted(commercial),
       technicalAll: sorted(offerRows.filter(function (r) { return r.offerKind === 'TO'; })), commercialAll: sorted(offerRows.filter(function (r) { return ['CO', 'TC'].indexOf(r.offerKind) > -1; })),
       cases: sorted(caseRows), invoices: sorted(invoiceRows), counts: { requests: stats(requestRows), technical: stats(technical), commercial: stats(commercial), cases: stats(caseRows) },
@@ -366,7 +366,7 @@
   function money(n, cur) { return num(n).toLocaleString(cur && cur !== 'IRR' ? 'en-US' : 'fa-IR', { maximumFractionDigits: cur && cur !== 'IRR' ? 2 : 0 }) + ' ' + (cur && cur !== 'IRR' ? esc(cur) : 'ریال'); }
   function dataButton(label, action, id, cls) { return '<button type="button" class="bt bt-o ' + (cls || '') + '" data-cs-action="' + action + '" data-cs-id="' + esc(id) + '" onclick="ptfCustomerSummaryNavigate(this.getAttribute(\'data-cs-action\'),this.getAttribute(\'data-cs-id\'))">' + label + '</button>'; }
   function badge(status, label) {
-    var tone = ['won', 'approved', 'settled', 'st7'].indexOf(status) > -1 ? 'good' : ['lost', 'rejected', 'cancelled', 'stX'].indexOf(status) > -1 ? 'bad' : ['draft', 'archived', 'closed'].indexOf(status) > -1 ? 'muted' : 'info';
+    var tone = ['won', 'approved', 'settled', 'st7'].indexOf(status) > -1 ? 'good' : ['lost', 'rejected', 'cancelled', 'stX', 'stO'].indexOf(status) > -1 ? 'bad' : ['draft', 'archived', 'closed'].indexOf(status) > -1 ? 'muted' : 'info';
     return '<span class="cs-badge cs-' + tone + '">' + esc(label) + '</span>';
   }
   function moneyHtml(total) {

@@ -1,5 +1,5 @@
 /* =====================================================================
-   tester692 — v34.39.69 — BUG-OFF-XCOL-PARITY-001 + BUG-OFF-PRINT-STALE-DOC
+   tester692 — v34.39.70 — BUG-OFF-XCOL-PARITY-001 + BUG-OFF-PRINT-STALE-DOC
    گزارش کارفرما (۱۴۰۵/۰۷/۱۴) در پنجرهٔ مودال پیشنهادها:
      ۱) «ستون جدید می‌سازیم و مقدار می‌دهیم؛ موقع چاپ، مقادیر ستون جدید نمی‌آید.»
      ۲) «ستون‌های تازه‌ساخته را نمی‌توانیم جابه‌جا کنیم — نسبت به ستون‌های
@@ -20,15 +20,24 @@ var BASE_KEYS = ['name', 'desc', 'model', 'qty', 'unit', 'brand'];
 var FA = { name: 'شرح کالا', desc: 'مشخصات', model: 'مدل', qty: 'تعداد', unit: 'واحد', brand: 'برند' };
 var LB = { name: 'Item Name', desc: 'Description', model: 'Model', qty: 'Qty', unit: 'Unit', brand: 'Brand' };
 
+/* v34.39.70: نسخهٔ هاردکد (v34.39.70) این تست را در هر انتشار بعدی قرمز می‌کرد —
+   همان علت قرمز شدن Quality Gate روی PR v34.39.70. مرجع، VERSION.json است و
+   تست فقط «هم‌خوانی» را می‌سنجد، نه عدد ثابت. */
+var VER_JSON = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../VERSION.json'), 'utf-8'));
+var VER = String(VER_JSON.crm_version || '').trim();
+var BARE = VER.replace(/^v/, '');
 SECTION('۰. نسخه و مستندات');
-T('نسخهٔ index.html = v34.39.69', /window\.PTF_CRM_RELEASE = 'v34\.39\.69'/.test(idx));
-T('کش sw.js = v34.39.69', /var RELEASE = 'v34\.39\.69';/.test(sw));
-T('cache-bust offers.js/offers-pro.js/offerlock.js = 34.39.69',
+var _vm = VER.match(/^v(\d+)\.(\d+)\.(\d+)$/);
+T('VERSION.json نسخهٔ معتبر v34.39.52+ دارد',
+  !!_vm && (Number(_vm[1]) > 34 || (Number(_vm[1]) === 34 && (Number(_vm[2]) > 39 || (Number(_vm[2]) === 39 && Number(_vm[3]) >= 52)))));
+T('نسخهٔ index.html = ' + VER, idx.indexOf("window.PTF_CRM_RELEASE = '" + VER + "'") > -1);
+T('کش sw.js = ' + VER, sw.indexOf("var RELEASE = '" + VER + "'") > -1);
+T('cache-bust offers.js/offers-pro.js/offerlock.js = ' + BARE,
   ['offers.js', 'offers-pro.js', 'offerlock.js'].every(function (f) {
     var m = idx.match(new RegExp(f.replace('.', '\\.') + '\\?v=([0-9.]+)'));
-    return m && m[1] === '34.39.69';
+    return m && m[1] === BARE;
   }));
-T('RELEASE-NOTES-v34.39.69.md موجود است', fs.existsSync(path.resolve(__dirname, '../../RELEASE-NOTES-v34.39.69.md')));
+T('رکورد انتشار در VERSION.json هم‌خوان است', String(VER_JSON.release || '') === VER && String(VER_JSON.updated_by || '').trim().length > 0);
 
 SECTION('۱. کد: یک موتور ترتیب برای ستون‌های پیش‌فرض و تکمیلی');
 T('offColOrderAll — ترتیب کامل (پایه + تکمیلی) با کلید x:', op.indexOf('window.offColOrderAll = function (st, isCO)') > -1);
