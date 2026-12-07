@@ -23,6 +23,20 @@ var php = fs.readFileSync(path.join(ROOT, 'api/sales-domain.php'), 'utf8');
 var bridge = fs.readFileSync(path.join(ROOT, 'crm/bridge.js'), 'utf8');
 var offers = fs.readFileSync(path.join(ROOT, 'crm/offers.js'), 'utf8');
 
+/* v34.39.70: پنجرهٔ ثابتِ کاراکتری (i + 4200) با هر افزودن چند خط به تابع، بخشی از
+   بدنهٔ تابع را بیرون می‌انداخت و تست را قرمز می‌کرد (همین اتفاق در v34.39.70 با
+   اعتبارسنجی «صنعت سایر» افتاد). بدنه بر اساس آکولاد بستهٔ خود تابع بریده می‌شود. */
+function fnBody(src, header) {
+  var i = src.indexOf(header);
+  if (i < 0) return '';
+  var j = src.indexOf('{', i), depth = 0;
+  for (var k = j; k < src.length; k++) {
+    if (src[k] === '{') depth++;
+    else if (src[k] === '}') { depth--; if (depth === 0) return src.slice(i, k + 1); }
+  }
+  return src.slice(i);
+}
+
 /* ── ① سرور: کانال‌های تماس داخل people زنده می‌مانند ── */
 /* v34.39.66: دو پارامتر اختیاری سقف (itemLimit/maxKeys) برای فیلدهای سنگین نامه
    اضافه شد؛ عمق همچنان محدود است و بازگشت همان است — فقط با انتقال سقف‌ها. */
@@ -50,14 +64,12 @@ T('SUP: رکورد سایت kind=حقوقی می‌گیرد (فرم استاند
 
 /* ── ④ ویرایش فرم دیگر داده نمی‌پاکد ── */
 T('EDIT: saveCust2 فیلدهای خارج از فرم را از رکورد قبلی حفظ می‌کند (merge مثل سرور)', (function () {
-  var i = offers.indexOf('function saveCust2');
-  var seg = offers.slice(i, i + 4200);
+  var seg = fnBody(offers, 'function saveCust2');
   return seg.indexOf('var oldC2 = items[i];') > -1 && /for \(var ok2 in oldC2\)[\s\S]{0,140}hasOwnProperty[\s\S]{0,80}!\(ok2 in rec\)/.test(seg);
 })());
 T('EDIT: saveCust2 نگهبان ph/con برای رکورد قدیمی بدون people', /if \(!rec\.ph && !\(rec\.coTels \|\| \[\]\)\.length && !primaryPerson\(rec\) && oldC2\.ph\) rec\.ph = oldC2\.ph;/.test(offers) && /if \(!rec\.con && !primaryPerson\(rec\) && oldC2\.con\) rec\.con = oldC2\.con;/.test(offers));
 T('EDIT: saveSup2 هم فیلدهای خارج از فرم (files/payTerms/src…) را حفظ می‌کند + نگهبان nm/ph', (function () {
-  var i = offers.indexOf('function saveSup2');
-  var seg = offers.slice(i, i + 4200);
+  var seg = fnBody(offers, 'function saveSup2');
   return seg.indexOf('var oldS2 = items[i];') > -1 && /!\(okS2 in rec\)/.test(seg) && /if \(!rec\.nm && oldS2\.nm\) rec\.nm = oldS2\.nm;/.test(seg) && /if \(!rec\.ph && !\(rec\.coTels \|\| \[\]\)\.length && !primaryPerson\(rec\) && oldS2\.ph\) rec\.ph = oldS2\.ph;/.test(seg);
 })());
 

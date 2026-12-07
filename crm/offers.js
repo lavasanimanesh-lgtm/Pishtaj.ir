@@ -4685,7 +4685,7 @@ function renderCustomers2() {
     h += '<tr data-cust-cd="' + escP(c.cd) + '"><td><strong>' + escP(c.cd) + '</strong>' + venBadge +
       (own ? '<div style="font-size:10.5px;color:#64748b;margin-top:2px">👤 ' + escP(ownLb) + '</div>' : '') +
       '</td><td>' + (typeof window.ptfCustomerSummaryNameHtml === 'function' ? window.ptfCustomerSummaryNameHtml(c) : escP(c.co)) +
-      ' <span style="background:' + (c.kind === 'حقیقی' ? '#fef3c7;color:#b45309' : '#e0e7ff;color:#4338ca') + ';border-radius:8px;padding:1px 7px;font-size:10.5px">' + escP(c.kind || 'حقوقی') + '</span></td><td>' + escP(window.ptfIndLabel(c) || '-') + '</td>' +
+      ' <span style="background:' + (c.kind === 'حقیقی' ? '#fef3c7;color:#b45309' : '#e0e7ff;color:#4338ca') + ';border-radius:8px;padding:1px 7px;font-size:10.5px">' + escP(c.kind || 'حقوقی') + '</span></td><td>' + escP((typeof window.ptfIndLabel === 'function' ? window.ptfIndLabel(c) : (c && c.ind)) || '-') + '</td>' +
       '<td>' + (pp ? escP(pp.nm) + ' <small style="color:#94a3b8">(' + escP(pp.role||'') + ')</small>' : '-') +
       ((c.people||[]).length > 1 ? ' <span style="background:#f1f5f9;border-radius:8px;padding:1px 7px;font-size:11px">+' + (c.people.length - 1) + '</span>' : '') + '</td>' +
       '<td>' + ptfCustContactCell(c) + '</td>' +
@@ -4819,7 +4819,7 @@ function showEntityCard(key, cd) {
   var html = '<div class="md-b" style="display:grid" onclick="if(event.target===this)hideModal()"><div class="md" style="max-width:560px;max-height:90vh;overflow:auto">' +
     '<h3>' + escP(c.co) + ' <small style="color:#94a3b8;font-size:12px">' + escP(c.cd) + '</small></h3>' + venBox +
     /* v34.39.70 (CUST-IND-OTHER): کارت مشاهده صنعت را نشان نمی‌داد؛ با «سایر + متن» هم دیده می‌شود */
-    ((key === 'ptf_crm_customers' && window.ptfIndLabel(c)) ? '<div style="font-size:13px;margin-bottom:4px">🏭 صنعت: ' + escP(window.ptfIndLabel(c)) + '</div>' : '') +
+    ((key === 'ptf_crm_customers' && typeof window.ptfIndLabel === 'function' && window.ptfIndLabel(c)) ? '<div style="font-size:13px;margin-bottom:4px">🏭 صنعت: ' + escP(window.ptfIndLabel(c)) + '</div>' : '') +
     ((c.coTels||[]).length ? '<div style="font-size:13px;margin-bottom:4px">☎️ تلفنخانه: ' + c.coTels.map(function(t){ return '<a href="' + telHref(t) + '" style="direction:ltr">' + escP(fmtTel(t)) + '</a>'; }).join(' | ') + '</div>' : '') +
     (c.coWeb ? '<div style="font-size:13px;margin-bottom:4px;direction:ltr;text-align:right">🌐 ' + escP(c.coWeb) + '</div>' : '') +
     (c.coAddr ? '<div style="font-size:13px;margin-bottom:10px">📍 ' + escP(c.coAddr) + '</div>' : '') +

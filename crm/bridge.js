@@ -2475,7 +2475,8 @@
      بدون این کارت، دلیلِ ثبت‌شده فقط در داده می‌ماند و در عمل دیده نمی‌شود. */
   window.ptfRfqCloseInfoOpen = function (cd) {
     var r = getData('ptf_crm_rfqs').filter(function (x) { return x.cd === cd; })[0];
-    if (!r) return;
+    /* A7 (شکست خاموش): رکوردِ حذف‌شده/تازه‌سینک‌نشده نباید کلیک را بی‌صدا بخورد */
+    if (!r) { if (typeof ptfToast === 'function') ptfToast('این درخواست پیدا نشد — فهرست را تازه کنید'); return; }
     var kids = RFQ_CLOSE_KINDS.map(function (k) { return '<option value="' + k.v + '">' + k.t + '</option>'; }).join('');
     var hist = (r.closeHistory || []).slice().reverse().map(function (h) {
       var act = h.act === 'reopen' ? '↩️ بازگشایی' : '🚫 بستن';

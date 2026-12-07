@@ -107,3 +107,24 @@ node tests/run-all.js          # 48 تست
 4. درخواست → 🚫 → بدون دلیل ثبت نمی‌شود؛ با دلیل + تیم → ستون کانبان «خارج از حوزه»، نبود بج مهلت، خروج از صف پیشنهاد.
 5. دو دستگاه: پس از سینک، وضعیت `stO` و `wf=WF92` روی هر دو یکی بماند (گارد سروری).
 6. ↩️ بازگشایی با دلیل → بازگشت به وضعیت قبلی + ماندن سابقه.
+
+## بامپ نسخه و گیت CI (ریشهٔ قرمز شدن Quality Gate)
+قرارداد پروژه این است که بامپ نسخه با ابزار رسمی انجام شود، نه دستی:
+```bash
+# ۱) هشت نقطهٔ رسمی نسخه
+#    VERSION.json · index.html(PTF_CRM_RELEASE + همهٔ ?v=) · sw.js(RELEASE/ASSET_VERSION/CACHE)
+#    · manifest.json · clear-cache.html · shell.js · cms.js(PTF_CMS_JS_VER)
+#    · device-reconnect.html · api/sales-domain.php(SD_SERVICE_VERSION)
+# ۲) pinهای نسخه در تسترهای گیت (عمدی‌اند؛ «نسخهٔ مخلوط» را می‌گیرند)
+node _tools/uat/bump-version-pins.js <نسخهٔ-قدیمی>
+# ۳) یادداشت انتشار همین نسخه
+#    RELEASE-NOTES-v<نسخه>.md  (tester578/tester681 وجودش را می‌سنجند)
+# ۴) تأیید محلی، همان دستورهای CI
+node _tools/arch/arch-guard.js && node _tools/uat/run-ci-gate.js
+```
+علت قرمز شدن PR این نسخه: بامپ فقط روی `VERSION.json` و `index.html` انجام شده بود ⇒ ۷ تخلف A6 در نگهبان معماری و ۶۱۱ pin کهنه در ۱۲۰ تستر. با اجرای ابزار رسمی، `run-ci-gate.js` → **۳۲۲ PASS / ۰ FAIL**.
+
+دو نقص فرایندی هم ریشه‌ای رفع شد (نه با دست‌کاری تست):
+- `tester692`: نسخه را لفظی pin می‌کرد (`= v34.39.69`) ⇒ از `VERSION.json` خوانده می‌شود و فقط هم‌خوانی سنجیده می‌شود.
+- `tester582`: بدنهٔ `saveCust2`/`saveSup2` را با پنجرهٔ ثابت ۴۲۰۰ کاراکتری می‌برید ⇒ با آکولاد بستهٔ تابع جدا می‌شود.
+- فراخوانی `window.ptfIndLabel` در رندر جدول مشتری با گارد `typeof` ایمن شد.
