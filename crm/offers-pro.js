@@ -322,7 +322,7 @@
     if (isCO) {
       var total = _offState.items.reduce(function (s, it) { return s + (+it.qty || 0) * (+it.price || 0); }, 0);
       totalRow = '<tr style="font-weight:bold;background:#fff8f5"><td colspan="' + (2 + allCols.length) + '" style="text-align:left">GRAND TOTAL (' + cur.id + ')</td><td id="offGT" style="white-space:nowrap">' + offerFmtMoney(total, cur) + '</td><td></td></tr>' +
-        ((typeof ptfVatTotalsRows === 'function') ? ptfVatTotalsRows(_offState, 2 + allCols.length, 1, cur) : '');
+        ((typeof ptfOfferVatTotalsRows === 'function') ? ptfOfferVatTotalsRows(_offState, 2 + allCols.length, 1, cur) : '');
     }
     var hidden = _offState.hiddenCols || [];
     var restoreBar = hidden.length
@@ -614,15 +614,15 @@
       };
       /* v34.39.72 (VAT-TOTALS): در حالت «محاسبه در جمع‌ها» سه ردیف می‌آید —
          جمع کالا، ارزش افزوده ۱۰٪ و جمع کل با ارزش افزوده (به‌حروف روی ردیف آخر). */
-      var vatOn = (typeof ptfVatOn === 'function') && ptfVatOn(o);
+      var vatOn = (typeof ptfOfferVatOn === 'function') && ptfOfferVatOn(o);
       if (vatOn) {
-        var vst = ptfVatCalc(o, cur);
+        var vst = ptfOfferVatCalc(o, cur);
         var span = 1 + seq.length;
         tbody += '<tr class="total"><td colspan="' + span + '" class="lft"><b>Grand Total</b></td>' +
             '<td colspan="2" class="num">' + offerFmtMoney(vst.goods, cur) + ' ' + cur.id + '</td></tr>' +
-          '<tr class="total vat"><td colspan="' + span + '" class="lft"><b>VAT (' + PTF_VAT_PCT + '%)</b></td>' +
+          '<tr class="total vat"><td colspan="' + span + '" class="lft"><b>VAT (' + PTF_OFFER_VAT_PCT + '%)</b></td>' +
             '<td colspan="2" class="num">' + offerFmtMoney(vst.amt, cur) + ' ' + cur.id + '</td></tr>' +
-          '<tr class="total grand"><td colspan="' + span + '" class="lft"><b>TOTAL INCL. VAT (' + PTF_VAT_PCT + '%)</b> <span class="words">' + wordsOf(vst.total) + '</span></td>' +
+          '<tr class="total grand"><td colspan="' + span + '" class="lft"><b>TOTAL INCL. VAT (' + PTF_OFFER_VAT_PCT + '%)</b> <span class="words">' + wordsOf(vst.total) + '</span></td>' +
             '<td colspan="2" class="num big">' + offerFmtMoney(vst.total, cur) + ' ' + cur.id + '</td></tr>';
       } else {
         var words = wordsOf(total);

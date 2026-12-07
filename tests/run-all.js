@@ -11,7 +11,8 @@ const ALL = [
   'test-ind-consumers',     // گام ۴: خلاصه/ادغام/خروجی/کارت ویزیت
   'test-rfq-scope',         // گام ۵: هستهٔ وضعیت خارج از حوزه
   'test-rfq-ui',            // گام ۶: مسیرهای کاربری (ویرایش/مشاهده/کانبان/خروجی)
-  'test-offer-vat'          // گام ۷: بند ارزش افزوده ۱۰٪ — بند متنی یا ردیف جداگانه
+  'test-offer-vat',         // گام ۷: بند ارزش افزوده ۱۰٪ — بند متنی یا ردیف جداگانه
+  'test-offer-vat-boot'     // گام ۷ (بوت کامل): ترتیب واقعی اسکریپت‌ها — تداخل نام سراسری
 ];
 const suites = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 
