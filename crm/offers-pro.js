@@ -565,6 +565,8 @@
   };
 
   function docTableHtml(o, opts) {
+    /* v34.39.74: اندازهٔ فونت جدول برای هم‌مقیاس‌کردن ردیف‌های جمع لازم است */
+    var dfs = (opts && typeof opts.fs === 'number' && opts.fs > 0) ? opts.fs : 8.3;
     var isCO = o.kind === 'CO' || o.kind === 'TC';
     var cur = offerCurrency(o);
     var cols = docCols(o);
@@ -612,22 +614,33 @@
       var wordsOf = function (v) {
         return cur.id === 'IRR' ? numToWords(Math.round(v)) + ' ' + cur.words : numToWords(Math.floor(v)) + ' ' + cur.words;
       };
-      /* v34.39.72 (VAT-TOTALS): در حالت «محاسبه در جمع‌ها» سه ردیف می‌آید —
-         جمع کالا، ارزش افزوده ۱۰٪ و جمع کل با ارزش افزوده (به‌حروف روی ردیف آخر). */
+      /* v34.39.74 (VAT-PRINT-TYPO): بلوک جمع‌ها بر اساس عرف استانداردِ پیش‌فاکتور:
+         ۱) خالص (Subtotal excl. VAT) و ۲) مالیات با نرخ — هر دو در اندازهٔ پایه، بدون نوار؛
+         ۳) جمع کل با مالیات: تنها ردیفِ برجسته با یک پله بزرگ‌تر، Bold، راست‌چین و
+            «به‌حروف» در خط دومِ همان ردیف (نه چسبیده به برچسب). */
+      var fsT = Math.max(9, +(dfs + 1).toFixed(1));  /* جمع نهایی = یک پله بزرگ‌تر (استاندارد)، کف ۹pt */
+      var fsL = +dfs;                                /* ردیف‌های خالص/مالیات */
+      var fsW = +(dfs - 0.2).toFixed(2);             /* به‌حروف: فقط کمی کوچک‌تر، خوانا */
+      var span = 1 + seq.length;
+      var moneyCell = ' class="num" style="background:transparent;text-align:right;padding-right:3mm;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:' + fsL + 'pt"';
+      var subRow = function (label, val, weight, muted) {
+        return '<tr class="sub"><td colspan="' + span + '" class="lft" style="background:transparent;font-size:' + fsL + 'pt;font-weight:' + weight +
+            (muted ? ';color:#6b7280' : '') + '">' + label + '</td>' +
+          '<td colspan="2"' + moneyCell + '>' + val + '</td></tr>';
+      };
+      var wordsBlock = function (v) {
+        return '<span class="words" style="display:block;font-size:' + fsW + 'pt;font-style:italic;font-weight:400;line-height:1.35;margin-top:.8mm">' + wordsOf(v) + '</span>';
+      };
       var vatOn = (typeof ptfOfferVatOn === 'function') && ptfOfferVatOn(o);
       if (vatOn) {
         var vst = ptfOfferVatCalc(o, cur);
-        var span = 1 + seq.length;
-        tbody += '<tr class="total"><td colspan="' + span + '" class="lft"><b>Grand Total</b></td>' +
-            '<td colspan="2" class="num">' + offerFmtMoney(vst.goods, cur) + ' ' + cur.id + '</td></tr>' +
-          '<tr class="total vat"><td colspan="' + span + '" class="lft"><b>VAT (' + PTF_OFFER_VAT_PCT + '%)</b></td>' +
-            '<td colspan="2" class="num">' + offerFmtMoney(vst.amt, cur) + ' ' + cur.id + '</td></tr>' +
-          '<tr class="total grand"><td colspan="' + span + '" class="lft"><b>TOTAL INCL. VAT (' + PTF_OFFER_VAT_PCT + '%)</b> <span class="words">' + wordsOf(vst.total) + '</span></td>' +
-            '<td colspan="2" class="num big">' + offerFmtMoney(vst.total, cur) + ' ' + cur.id + '</td></tr>';
+        tbody += subRow('Subtotal (excl. VAT)', offerFmtMoney(vst.goods, cur) + ' ' + cur.id, 500, false) +
+          subRow('VAT (' + PTF_OFFER_VAT_PCT + '%)', offerFmtMoney(vst.amt, cur) + ' ' + cur.id, 400, true) +
+          '<tr class="total"><td colspan="' + span + '" class="lft"><b>TOTAL INCL. VAT (' + PTF_OFFER_VAT_PCT + '%)</b>' + wordsBlock(vst.total) + '</td>' +
+            '<td colspan="2" class="num big" style="text-align:right;padding-right:3mm;font-size:' + fsT + 'pt">' + offerFmtMoney(vst.total, cur) + ' ' + cur.id + '</td></tr>';
       } else {
-        var words = wordsOf(total);
-        tbody += '<tr class="total"><td colspan="' + (1 + seq.length) + '" class="lft"><b>Grand Total</b> <span class="words">' + words + '</span></td>' +
-          '<td colspan="2" class="num big">' + offerFmtMoney(total, cur) + ' ' + cur.id + '</td></tr>';
+        tbody += '<tr class="total"><td colspan="' + span + '" class="lft"><b>Grand Total</b>' + wordsBlock(total) + '</td>' +
+          '<td colspan="2" class="num big" style="text-align:right;padding-right:3mm;font-size:' + fsT + 'pt">' + offerFmtMoney(total, cur) + ' ' + cur.id + '</td></tr>';
       }
     }
     return '<table' + (opts && opts.cls ? ' class="' + opts.cls + '"' : '') + ' style="table-layout:fixed">' + docColgroup(o, cols, ec, isCO) + '<thead>' + thead + '</thead><tbody>' + tbody + '</tbody></table>'; /* v14.2 US-356 */
@@ -988,7 +1001,7 @@
         'tr.total td{background:#fdf3e3;border-top:1.2pt solid #e87200}.total .big{font-weight:700;font-size:' + (fs + 1) + 'pt}.total .words{font-style:italic;font-size:' + (fs - 0.6) + 'pt;color:#666}' +
         '.ftr{position:fixed;bottom:8.5mm;left:12mm;right:12mm;text-align:center;font-size:7.8pt;color:#4b5057;line-height:1.8}' +
         '.parties{margin:4mm 0}';
-      var lhTableHtml = docTableHtml(o);
+      var lhTableHtml = docTableHtml(o, { fs: fs });
       body = lhBarsHtml() +
         offerContactFooter() +
         '<div class="hd"><img src="' + SELLER_INFO.logo + '"><div class="ttl"><div class="co">Pishro Tajhiz Fartak Co.</div><div class="t">' + title + '</div></div><div class="meta">' + meta + '</div></div>' +
@@ -1021,7 +1034,7 @@
       body = '<div class="sidebar"></div>' +
         offerContactFooter() +
         '<div class="hd"><div><img src="' + SELLER_INFO.logo + '"><div class="ttl"><div class="t">' + title.split(' ')[0] + ' <b>' + title.split(' ').slice(1).join(' ') + '</b></div><div class="co">PISHRO TAJHIZ FARTAK CO.</div></div></div><div class="meta">' + meta + '</div></div>' +
-        parties + docTableHtml(o) + docTailHtml(o);
+        parties + docTableHtml(o, { fs: fs }) + docTailHtml(o);
     } else if (tpl === 'mono') {
       /* ⚫ مونوکروم الگانت — تک‌رنگ، سریف، خطوط دوتایی؛ برای چاپ سیاه‌وسفید */
       css = '@page{size:A4 landscape;margin:0}' + common +
@@ -1042,7 +1055,7 @@
         wm;
       body = offerContactFooter() +
         '<div class="hd"><img src="' + SELLER_INFO.logo + '"><div class="meta">' + meta + '</div><div class="ttl"><div class="co">Pishro Tajhiz Fartak Co.</div><div class="t">' + title + '</div></div></div>' +
-        parties + docTableHtml(o) + docTailHtml(o);
+        parties + docTableHtml(o, { fs: fs }) + docTailHtml(o);
     } else if (tpl === 'minimal') {
       css = '@page{size:A4 landscape;margin:16mm 14mm 20mm 14mm}' + common +
         'body{font-family:Helvetica,Arial,sans-serif;color:#1a1c1f;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
@@ -1058,7 +1071,7 @@
         '.ftr{position:fixed;bottom:8mm;left:14mm;right:14mm;text-align:center;font-size:7.5pt;color:#8a8f96;letter-spacing:.5px}';
       body = offerContactFooter() +
         '<div class="hd"><img src="' + SELLER_INFO.logo + '"><div class="ttl"><div class="t">' + title + '</div><div class="co">PISHRO TAJHIZ FARTAK CO.</div></div><div class="meta">' + meta + '</div></div>' +
-        parties + docTableHtml(o) + docTailHtml(o);
+        parties + docTableHtml(o, { fs: fs }) + docTailHtml(o);
     } else { // classic — افقی (نسخه بهبود یافته فرمت قبلی)
       css = '@page{size:A4 landscape;margin:10mm 12mm 18mm 12mm}' + common + /* v14.2 US-358 */
         'body{font-family:"Segoe UI",Arial,sans-serif;color:#1f2328;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
@@ -1075,7 +1088,7 @@
         '.ftr{position:fixed;bottom:8mm;left:12mm;right:12mm;text-align:center;font-size:7.5pt;color:#f79400;border-top:.4pt solid #f0d9b8;padding-top:1mm;background:#fff}';
       body = offerContactFooter() +
         '<div class="hd"><img src="' + SELLER_INFO.logo + '"><div class="ttl"><div class="co">Pishro Tajhiz Fartak Co.</div><div class="t">' + title + '</div></div><div class="meta">' + meta + '</div></div>' +
-        parties + docTableHtml(o) + docTailHtml(o);
+        parties + docTableHtml(o, { fs: fs }) + docTailHtml(o);
     }
 
     var pdfFileName = typeof ptfOfferPdfFileName === 'function' ? ptfOfferPdfFileName(o) : o.no;

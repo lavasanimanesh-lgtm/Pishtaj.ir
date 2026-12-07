@@ -18,10 +18,10 @@ var sw = read('crm/sw.js');
 var gate = read('_tools/uat/run-ci-gate.js');
 
 /* ---------- نسخه ---------- */
-T('VERSION.json = v34.39.73', ver.crm_version === 'v34.39.73', ver.crm_version);
-T('index PTF_CRM_RELEASE = v34.39.73', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.73'") > -1);
-T('sw RELEASE = v34.39.73', sw.indexOf("RELEASE = 'v34.39.73'") > -1);
-T('letters.js cache-bust 34.39.73', /letters\.js\?v=34\.39\.73/.test(idx));
+T('VERSION.json = v34.39.74', ver.crm_version === 'v34.39.74', ver.crm_version);
+T('index PTF_CRM_RELEASE = v34.39.74', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.74'") > -1);
+T('sw RELEASE = v34.39.74', sw.indexOf("RELEASE = 'v34.39.74'") > -1);
+T('letters.js cache-bust 34.39.74', /letters\.js\?v=34\.39\.74/.test(idx));
 
 /* ---------- sanitizer امن ---------- */
 T('letSafeStyle تعریف شده', lt.indexOf('function letSafeStyle') > -1);
