@@ -1735,7 +1735,10 @@
       var asgNm = (typeof window.ptfRfqAssigneeLabel === 'function') ? window.ptfRfqAssigneeLabel(r) : ((r.assignee && (r.assignee.name || r.assignee.user)) || '');
       var asgBadge = asgNm ? (' ' + (typeof window.ptfRfqAssigneeHtml === 'function' ? window.ptfRfqAssigneeHtml(r, { compact: true }) : ('<span class="bd" style="background:#eff6ff;color:#1d4ed8">👤 ' + escP(asgNm) + '</span>'))) : '';
       var mineAsg = (typeof window.ptfRfqIsAssignedToMe === 'function' && window.ptfRfqIsAssignedToMe(r)) ? '1' : '0';
-      var searchBlob = ((r.cd || '') + ' ' + (r.inqNo || '') + ' ' + (r.co || '') + ' ' + (r.con || '') + ' ' + (r.ca || '') + ' ' + (r.subj || '') + ' ' + (r.stxt || '') + ' ' + asgNm + ' ' + ((r.assignee && r.assignee.act) || '')).toLowerCase().replace(/"/g, '');
+      /* v34.39.70 (RFQ-SCOPE-OUT): متن دلیل بستن/تیم‌ها هم قابل جستجو است — وگرنه
+         «چرا این درخواست بسته شد» فقط با باز کردن کارت پیدا می‌شد. */
+      var _closeSearch = (typeof window.ptfRfqCloseInfo === 'function') ? window.ptfRfqCloseInfo(r) : '';
+      var searchBlob = ((r.cd || '') + ' ' + (r.inqNo || '') + ' ' + (r.co || '') + ' ' + (r.con || '') + ' ' + (r.ca || '') + ' ' + (r.subj || '') + ' ' + (r.stxt || '') + ' ' + (r.st || '') + ' ' + _closeSearch + ' ' + asgNm + ' ' + ((r.assignee && r.assignee.act) || '')).toLowerCase().replace(/"/g, '');
       /* v34.39.70 (RFQ-SCOPE-OUT): دو پرچم داده‌ای روی ردیف — فیلتر بدون رندر دوباره */
       var _rClosed = (r.st === 'stO' || r.st === 'stX') ? '1' : '0';
       var _rScope = (r.st === 'stO') ? '1' : '0';
@@ -2553,9 +2556,11 @@
             var _nowIso2 = new Date().toISOString();
             var _sess2 = (typeof curSession === 'function' && curSession()) ? curSession() : {};
             if (!Array.isArray(r.closeHistory)) r.closeHistory = [];
-            r.closeHistory.push({ t: _nowIso2, by: _sess2.name || _sess2.user || '', act: 'reopen', st: stTarget, why: String(meta.reason || '').trim() });
+            /* v34.39.70: بازگشاییِ بی‌دلیل هم ردپای دیدنی می‌گذارد — سابقه هیچ‌وقت «خالی» نمی‌ماند */
+            var _whyReopen = String(meta.reason || '').trim() || '(بازگشایی بدون دلیل ثبت‌شده)';
+            r.closeHistory.push({ t: _nowIso2, by: _sess2.name || _sess2.user || '', act: 'reopen', st: stTarget, why: _whyReopen });
             r.reopenedAtISO = _nowIso2;
-            r.reopenWhy = String(meta.reason || '').trim();
+            r.reopenWhy = _whyReopen;
             r.closeKind = '';
             r.closeReason = '';
             r.closeTeams = [];

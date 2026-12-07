@@ -313,6 +313,18 @@
   /* ---------- رها کردن = همان توابع وضعیت موجود (هیچ منطق موازی) ---------- */
   function kbDrop(mod, id, st, lb) {
     if (mod === 'rfq') {
+      /* v34.39.70 (RFQ-SCOPE-OUT): کارتِ بسته‌شده با درگ به ستون فعال «بازگشایی» می‌شود؛
+         بازگشایی باید دلیل داشته باشد (همان قاعدهٔ بستن) — پس درگ، مسیر دلیل‌دار را
+         باز می‌کند نه تغییر بی‌صدای وضعیت. */
+      try {
+        var _cur = getData('ptf_crm_rfqs').filter(function (x) { return x && x.cd === id; })[0];
+        var _term = window.PTF_RFQ_TERMINAL || ['stO', 'stX'];
+        if (_cur && _term.indexOf(String(_cur.st || '')) > -1 && _term.indexOf(String(st || '')) < 0 && typeof window.ptfRfqReopen === 'function') {
+          window.ptfRfqReopen(id);
+          if (typeof renderRfq === 'function') renderRfq();
+          return;
+        }
+      } catch (eKb) {}
       if (typeof ptfRfqSetStatus === 'function') {
         ptfRfqSetStatus(id, st, lb); /* همان هسته saveRfqStatus — waiting/notify/سینک سایت */
         if (typeof renderRfq === 'function') renderRfq();

@@ -99,6 +99,8 @@ test('۵-و) ردیف فهرست: پرچم‌های فیلتر، دکمهٔ دل
   contains(html, 'ptfRfqCloseInfoOpen', 'دکمهٔ دلیل');
   contains(html, 'ptfRfqReopen', 'دکمهٔ بازگشایی برای بسته');
   contains(html, 'ptfRfqScopeDialog', 'دکمهٔ بستن برای فعال');
+  /* جستجو با متن دلیل بستن هم ردیف را پیدا می‌کند */
+  contains(env.$('#rTb').innerHTML, 'حوزهٔ ما نیست', 'متن دلیل در data-search ردیف هست');
   const sel = env.$('#rOfferFlt');
   ok(sel, 'سلکت فیلتر');
   const vals = Array.from(sel.options).map((o) => o.value);

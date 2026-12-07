@@ -894,6 +894,13 @@ function sd_rfq_workflow_server_owned(array $row, array $prev, string $user, ?ar
     $aliases = ptf_rfq_workflow_aliases($row);
     if (!$aliases) $aliases = ptf_rfq_workflow_aliases($prev);
     $wf = sd_workflow_for_inquiry($aliases[0] ?? '', sd_read('ptf_crm_offers'), $aliases);
+    /* v34.39.70 (RFQ-SCOPE-OUT): این مسیر هم (مثل apply_row) باید وضعیت پایانیِ دستیِ
+       «خارج از حوزه» را محترم بشمارد؛ وگرنه هر upsert روی RFQ بسته، wf/stxt را به
+       WF10 («دریافت اولیه») برمی‌گرداند و درخواست دوباره در صف و یادآورها ظاهر می‌شود.
+       st از payload یا نسخهٔ سرور خوانده می‌شود (هر کدام موجود بود) — بدون تغییر رفتار stX. */
+    $manualSt = (string)($row['st'] ?? '');
+    if ($manualSt === '' && is_array($prev)) $manualSt = (string)($prev['st'] ?? '');
+    if ($manualSt === 'stO') $wf = 'WF92';
     $changed = (string)($prev['wf'] ?? '') !== $wf;
     $row['wf'] = $wf;
     $row['stxt'] = sd_workflow_label($wf);

@@ -100,4 +100,17 @@ test('۶-و) چرخهٔ کامل: فعال → خارج از حوزه (با دل
   ok(!r.closeReason, 'برچسب دلیل بستن روی رکورد فعال باقی نمانده');
 });
 
+test('۶-ز) بازگشاییِ بی‌دلیل (مثلاً تغییر وضعیت برنامه‌ای): سابقه دست‌نخورده و دلیل جایگزین ثبت می‌شود', () => {
+  const env = createEnv({ data: { ptf_crm_rfqs: [RFQ] } });
+  env.load('crm/bridge.js');
+  ok(env.window.ptfRfqSetStatus('RFQ-1', 'stO', '🚫 خارج از حوزه کاری', { kind: 'no_supply', reason: 'تامین‌کننده نداریم' }), 'بستن');
+  ok(env.window.ptfRfqSetStatus('RFQ-1', 'st2', '🔵 بررسی فنی', {}), 'بازگشایی برنامه‌ای');
+  const r = env.store.ptf_crm_rfqs[0];
+  eq(r.st, 'st2', 'به وضعیت فعال برگشت');
+  eq(r.closeHistory.length, 2, 'دو رویداد سابقه');
+  contains(r.closeHistory[0].why, 'تامین‌کننده نداریم', 'دلیل بستن حفظ شد');
+  ok(String(r.reopenWhy || '').trim().length > 0, 'دلیل بازگشایی هیچ‌وقت خالی نمی‌ماند');
+  contains(r.closeHistory[1].why, 'بدون دلیل', 'برچسب شفاف برای بازگشایی بی‌دلیل');
+});
+
 module.exports = {};

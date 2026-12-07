@@ -4024,7 +4024,10 @@ window.ptfIndOtherToggle = function (selId, boxId) {
   var on = window.ptfIndIsOther(sel.value);
   box.style.display = on ? '' : 'none';
   if (on) {
-    var inp = document.getElementById(selId ? 'nCIndOther' : 'nC2IndOther');
+    /* شناسهٔ ورودی از همان boxId مشتق می‌شود (nC2IndOtherFld → nC2IndOther) تا هر
+       مودالی (مشتری/سرنخ/مودال قدیمی) بدون کد اضافه کار کند. */
+    var inpId = String(boxId || box.id || 'nC2IndOtherFld').replace(/Fld$/, '');
+    var inp = document.getElementById(inpId);
     if (inp) { try { inp.focus(); } catch (eF) {} }
   }
 };
