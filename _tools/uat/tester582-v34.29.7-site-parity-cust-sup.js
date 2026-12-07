@@ -23,8 +23,8 @@ var php = fs.readFileSync(path.join(ROOT, 'api/sales-domain.php'), 'utf8');
 var bridge = fs.readFileSync(path.join(ROOT, 'crm/bridge.js'), 'utf8');
 var offers = fs.readFileSync(path.join(ROOT, 'crm/offers.js'), 'utf8');
 
-/* v34.39.71: پنجرهٔ ثابتِ کاراکتری (i + 4200) با هر افزودن چند خط به تابع، بخشی از
-   بدنهٔ تابع را بیرون می‌انداخت و تست را قرمز می‌کرد (همین اتفاق در v34.39.71 با
+/* v34.39.72: پنجرهٔ ثابتِ کاراکتری (i + 4200) با هر افزودن چند خط به تابع، بخشی از
+   بدنهٔ تابع را بیرون می‌انداخت و تست را قرمز می‌کرد (همین اتفاق در v34.39.72 با
    اعتبارسنجی «صنعت سایر» افتاد). بدنه بر اساس آکولاد بستهٔ خود تابع بریده می‌شود. */
 function fnBody(src, header) {
   var i = src.indexOf(header);

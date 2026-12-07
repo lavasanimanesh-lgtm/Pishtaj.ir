@@ -1,5 +1,5 @@
 /* =====================================================================
-   tester692 — v34.39.71 — BUG-OFF-XCOL-PARITY-001 + BUG-OFF-PRINT-STALE-DOC
+   tester692 — v34.39.72 — BUG-OFF-XCOL-PARITY-001 + BUG-OFF-PRINT-STALE-DOC
    گزارش کارفرما (۱۴۰۵/۰۷/۱۴) در پنجرهٔ مودال پیشنهادها:
      ۱) «ستون جدید می‌سازیم و مقدار می‌دهیم؛ موقع چاپ، مقادیر ستون جدید نمی‌آید.»
      ۲) «ستون‌های تازه‌ساخته را نمی‌توانیم جابه‌جا کنیم — نسبت به ستون‌های
@@ -20,8 +20,8 @@ var BASE_KEYS = ['name', 'desc', 'model', 'qty', 'unit', 'brand'];
 var FA = { name: 'شرح کالا', desc: 'مشخصات', model: 'مدل', qty: 'تعداد', unit: 'واحد', brand: 'برند' };
 var LB = { name: 'Item Name', desc: 'Description', model: 'Model', qty: 'Qty', unit: 'Unit', brand: 'Brand' };
 
-/* v34.39.71: نسخهٔ هاردکد (v34.39.71) این تست را در هر انتشار بعدی قرمز می‌کرد —
-   همان علت قرمز شدن Quality Gate روی PR v34.39.71. مرجع، VERSION.json است و
+/* v34.39.72: نسخهٔ هاردکد (v34.39.72) این تست را در هر انتشار بعدی قرمز می‌کرد —
+   همان علت قرمز شدن Quality Gate روی PR v34.39.72. مرجع، VERSION.json است و
    تست فقط «هم‌خوانی» را می‌سنجد، نه عدد ثابت. */
 var VER_JSON = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../VERSION.json'), 'utf-8'));
 var VER = String(VER_JSON.crm_version || '').trim();
