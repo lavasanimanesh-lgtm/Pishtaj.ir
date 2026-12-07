@@ -150,12 +150,16 @@ function add(rule, sig) { (findings[rule] = findings[rule] || []).push(sig); }
   });
 })();
 
-/* ---------- A6: هماهنگی نسخه در ۷ نقطه ---------- */
+/* ---------- A6: هماهنگی نسخه در نقاط رسمی ---------- */
 var versionReport = (function ruleA6() {
   var v = JSON.parse(read('VERSION.json')).crm_version;    /* مثل v34.7.28 */
   var bare = String(v).replace(/^v/, '');
   var points = [
     ['crm/index.html', new RegExp("window\\.PTF_CRM_RELEASE\\s*=\\s*'v" + bare.replace(/\./g, '\\.') + "'")],
+    /* v34.39.71: همان خط اعلان نسخه یک window.VER هم دارد. در انتشار v34.39.71 فقط
+       PTF_CRM_RELEASE بامپ شد و VER روی نسخهٔ قبل ماند (نسخهٔ مخلوط؛ tester675 گرفت).
+       از این پس هر دو نقطه یک‌جا سنجیده می‌شوند. */
+    ['crm/index.html', new RegExp("window\\.VER\\s*=\\s*'v" + bare.replace(/\./g, '\\.') + "'")],
     ['crm/sw.js', new RegExp("RELEASE\\s*=\\s*'v" + bare.replace(/\./g, '\\.') + "'")],
     /* v34.8.35: ASSET_VERSION و CACHE نقطهٔ نسخهٔ هفتم/هشتم‌اند و تا امروز در A6 نبودند؛
        ASSET_VERSION عقب مانده بود (34.8.34 در برابر RELEASE=34.8.35) و کش‌باستر همهٔ
