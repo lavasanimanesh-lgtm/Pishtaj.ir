@@ -289,7 +289,9 @@
     var totalRow = '';
     if (isCO) {
       var total = _offState.items.reduce(function (s, it) { return s + (+it.qty || 0) * (+it.price || 0); }, 0);
-      totalRow = '<tr style="font-weight:bold;background:#fff8f5"><td colspan="' + (4 + allCols.length + (canMargin ? 2 : 0)) + '" style="text-align:left">GRAND TOTAL (' + cur.id + ')</td><td id="offGT" style="white-space:nowrap">' + ((typeof window.offPrintAmount === 'function') ? window.offPrintAmount(total, cur) : offerFmtMoney(total, cur)) + '</td></tr>'; /* v14.2 US-366 + v34.7.47 */
+      totalRow = '<tr style="font-weight:bold;background:#fff8f5"><td colspan="' + (4 + allCols.length + (canMargin ? 2 : 0)) + '" style="text-align:left">GRAND TOTAL (' + cur.id + ')</td><td id="offGT" style="white-space:nowrap">' + ((typeof window.offPrintAmount === 'function') ? window.offPrintAmount(total, cur) : offerFmtMoney(total, cur)) + '</td></tr>' +
+        /* v34.39.72 (VAT-TOTALS): ردیف ۱۰٪ و جمع کل با ۱۰٪ در همین ناحیهٔ جمع‌ها */
+        ((typeof ptfVatTotalsRows === 'function') ? ptfVatTotalsRows(_offState, 4 + allCols.length + (canMargin ? 2 : 0), 0, cur) : ''); /* v14.2 US-366 + v34.7.47 */
     }
     var hidden = _offState.hiddenCols || [];
     var restoreBar = hidden.length

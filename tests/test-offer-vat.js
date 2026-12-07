@@ -1,6 +1,8 @@
-/* گام ۷ — v34.39.71: «بند ارزش افزوده» دو حالته
-   الف) فقط بند متنی در شرایط   ب) ردیف جداگانهٔ ۱۰٪ در اقلام + حذف بند متنی
-   همهٔ ادعاها با اجرای کد واقعی (offers.js + offers-pro.js) در jsdom سنجیده می‌شوند. */
+/* گام ۷ — v34.39.72: «بند ارزش افزوده ۱۰٪» دو حالته
+   الف) فقط بند متنی در شرایط
+   ب) محاسبهٔ ۱۰٪ در ناحیهٔ جمع‌ها: ردیف «VAT (10%)» زیر GRAND TOTAL
+      + ردیف «TOTAL INCL. VAT (10%)» (جمع کل + ۱۰٪) — بدون هیچ ردیفی در جدول کالاها
+   همهٔ ادعاها با اجرای کد واقعی (offers.js + offers-pro.js + offerlock.js) در jsdom سنجیده می‌شوند. */
 'use strict';
 const { createEnv } = require('./lib/crm-env');
 const { test, eq, ok, contains, notContains } = require('./lib/assert');
@@ -10,6 +12,7 @@ function envWith(items, extra) {
   const env = createEnv({ data: { ptf_crm_offers: [], ptf_crm_products: [], ptf_crm_customers: [] } });
   env.load('crm/offers.js');
   env.load('crm/offers-pro.js');
+  env.load('crm/offerlock.js');          /* رندرندهٔ زندهٔ فرم — همان چیزی که کاربر می‌بیند */
   const w = env.window;
   w.document.body.insertAdjacentHTML('beforeend',
     '<div id="offItemsWrap"></div><div id="offTermsWrap"></div>' +
@@ -26,6 +29,22 @@ function pickVatClause(ctx) {
   ctx.sel.value = String(ctx.w.ptfVatClauseIndex());
   ctx.w.offAddTermLib();
 }
+/* خواندن ناحیهٔ جمع‌های فرم */
+function totals(ctx) {
+  const d = ctx.w.document;
+  const h = d.getElementById('offItemsWrap').innerHTML;
+  return {
+    html: h,
+    order: {
+      grand: h.indexOf('GRAND TOTAL'),
+      vat: h.indexOf('VAT (10%)'),
+      inc: h.indexOf('TOTAL INCL. VAT')
+    },
+    gt: (d.getElementById('offGT') || {}).textContent,
+    vat: (d.getElementById('offVatAmt') || {}).textContent,
+    inc: (d.getElementById('offGTInc') || {}).textContent
+  };
+}
 const GOODS = { name: 'Pump', desc: 'Q=25', model: 'X1', qty: 2, unit: 'No', brand: 'ACME', price: 100000000 };
 
 /* ============================================================ */
@@ -37,158 +56,174 @@ test('۷-الف) انتخاب بند ۱۰٪ از کتابخانه، دیالوگ
   ok(box, 'دیالوگ باز شد');
   eq(ctx.st.terms.length, before, 'هیچ بندی بدون انتخاب کاربر درج نشد');
   contains(box.innerHTML, 'data-vat-mode="clause"', 'گزینهٔ «بند متنی»');
-  contains(box.innerHTML, 'data-vat-mode="row"', 'گزینهٔ «ردیف جداگانه»');
+  contains(box.innerHTML, 'data-vat-mode="row"', 'گزینهٔ «ناحیهٔ جمع‌ها»');
   contains(box.innerHTML, '20,000,000', 'مبلغ ۱۰٪ در دیالوگ محاسبه و نشان داده شد');
+  contains(box.innerHTML, 'زیر «GRAND TOTAL»', 'دیالوگ می‌گوید مبلغ زیر جمع کل می‌آید');
   /* بندهای دیگر کتابخانه مثل قبل مستقیم درج می‌شوند */
   ctx.sel.value = '1';
   ctx.w.offAddTermLib();
   eq(ctx.st.terms.length, 1, 'بند غیرِ VAT بدون دیالوگ درج شد');
 });
 
-test('۷-ب) حالت «بند متنی»: جمله در شرایط، هیچ ردیفی اضافه نمی‌شود', () => {
+test('۷-ب) حالت «بند متنی»: جمله در شرایط، هیچ عددی در جمع‌ها نمی‌آید', () => {
   const ctx = envWith([Object.assign({}, GOODS)]);
   pickVatClause(ctx);
   ok(ctx.w.offVatApply('clause'), 'اجرا شد');
-  const w = ctx.w;
-  eq(ctx.st.items.length, 1, 'ردیف VAT اضافه نشد');
+  eq(ctx.st.items.length, 1, 'ردیفی اضافه نشد');
   eq(ctx.st.terms.length, 1, 'یک بند شرایط');
   contains(ctx.st.terms[0], 'VAT', 'همان جملهٔ کتابخانه');
   eq(ctx.st.vatMode, 'clause', 'حالت روی رکورد ثبت شد');
   eq(ctx.st.vatPct, 10, 'درصد روی رکورد ثبت شد');
-  eq(w.document.querySelectorAll('#offVatChoiceBox').length, 0, 'دیالوگ بسته شد');
-  eq(w.ptfVatRowIndex(ctx.st.items), -1, 'ردیف خودکاری وجود ندارد');
+  eq(ctx.w.document.querySelectorAll('#offVatChoiceBox').length, 0, 'دیالوگ بسته شد');
+  const t = totals(ctx);
+  eq(t.vat, undefined, 'ردیف ۱۰٪ در جمع‌ها نیست');
+  eq(t.inc, undefined, 'ردیف جمع با ۱۰٪ وجود ندارد');
+  eq(t.gt, '200,000,000', 'جمع کل فقط کالا');
 });
 
-test('۷-ج) حالت «ردیف جداگانه»: ردیف ۱۰٪ در انتهای اقلام + حذف بند متنی', () => {
-  const ctx = envWith([Object.assign({}, GOODS)], { vatMode: 'clause', terms: [] });
-  /* ابتدا حالت بند متنی را واقعاً اعمال می‌کنیم تا «حذف بند» سنجیده شود */
+test('۷-ج) حالت «محاسبه در جمع‌ها»: بدون ردیف کالا + دو ردیف زیر GRAND TOTAL + حذف بند', () => {
+  const ctx = envWith([Object.assign({}, GOODS)]);
   pickVatClause(ctx);
   ctx.w.offVatApply('clause');
   eq(ctx.st.terms.length, 1, 'بند متنی درج شد');
-  /* سپس کاربر حالت ردیف را انتخاب می‌کند */
+  /* حالا کاربر حالت «ناحیهٔ جمع‌ها» را انتخاب می‌کند */
   pickVatClause(ctx);
   ok(ctx.w.offVatApply('row'), 'اجرا شد');
-  eq(ctx.st.items.length, 2, 'یک ردیف اضافه شد');
-  const row = ctx.st.items[1];
-  eq(row.name, 'VAT – Value Added Tax (10%)', 'نام استاندارد ردیف');
-  eq(+row.price, 20000000, 'مبلغ = ۱۰٪ × ۲۰۰٬۰۰۰٬۰۰۰');
-  eq(+row.qty, 1, 'تعداد ۱');
-  eq(row.unit, 'LS', 'واحد Lump Sum');
-  eq(row.vatRow, 1, 'ردیف علامت‌خورده (برای به‌روزرسانی خودکار)');
-  eq(row.vatAuto, 1, 'حالت خودکار');
+  eq(ctx.w.ptfVatRowIndex(ctx.st.items), -1, 'هیچ ردیف VAT در جدول کالاها نیست');
+  eq(ctx.st.items.length, 1, 'تعداد اقلام دست‌نخورده');
+  eq(ctx.st.items[0].price, 100000000, 'قیمت کالا دست‌نخورده');
+  const t = totals(ctx);
+  ok(t.order.grand > -1 && t.order.vat > -1 && t.order.inc > -1, 'هر سه ردیف جمع در فرم هست');
+  ok(t.order.grand < t.order.vat && t.order.vat < t.order.inc,
+    'ترتیب: GRAND TOTAL ← VAT (10%) ← TOTAL INCL. VAT');
+  eq(t.gt, '200,000,000', 'جمع کالا');
+  eq(t.vat, '20,000,000', 'ردیف ارزش افزوده = ۱۰٪');
+  eq(t.inc, '220,000,000', 'جمع کل با ارزش افزوده');
   eq(ctx.st.terms.length, 0, 'بند متنی از شرایط حذف شد');
   eq(ctx.st.vatMode, 'row', 'حالت روی رکورد');
   eq(ctx.st.tcUsed.indexOf(ctx.w.ptfVatClauseIndex()), -1, 'قفل کتابخانه آزاد شد');
-  const libOpt = ctx.sel.options[ctx.w.ptfVatClauseIndex()];
-  eq(libOpt.disabled, false, 'بند در کتابخانه دوباره قابل انتخاب است');
+  eq(ctx.sel.options[ctx.w.ptfVatClauseIndex()].disabled, false, 'بند در کتابخانه دوباره قابل انتخاب است');
 });
 
-test('۷-د) انتخاب دوبارهٔ حالت ردیف: ردیف تکرار نمی‌شود و مبلغ به‌روز می‌شود', () => {
+test('۷-د) انتخاب دوباره: نه ردیف تکراری، نه عدد تکراری — مبلغ به‌روز می‌شود', () => {
   const ctx = envWith([Object.assign({}, GOODS)]);
   pickVatClause(ctx); ctx.w.offVatApply('row');
-  ok(ctx.st.items[0].price === 100000000, 'ردیف کالا دست‌نخورده');
   ctx.st.items[0].price = 150000000;                 /* قیمت کالا بالا رفت */
   pickVatClause(ctx); ctx.w.offVatApply('row');
-  eq(ctx.st.items.length, 2, 'ردیف تکراری ساخته نشد');
-  eq(+ctx.st.items[1].price, 30000000, 'مبلغ ۱۰٪ به‌روز شد');
+  eq(ctx.st.items.length, 1, 'ردیف تکراری ساخته نشد');
+  const t = totals(ctx);
+  eq(t.gt, '300,000,000', 'جمع کالا تازه');
+  eq(t.vat, '30,000,000', '۱۰٪ روی جمع تازه');
+  eq(t.inc, '330,000,000', 'جمع کل با ۱۰٪');
 });
 
-test('۷-ه) ضدِ دوباره‌شماری: ۱۰٪ فقط از اقلام غیرِ ارزش افزوده', () => {
+test('۷-ه) ضدِ دوباره‌شماری: ۱۰٪ فقط روی جمع کالا (نه روی جمع شاملِ VAT)', () => {
   const ctx = envWith([Object.assign({}, GOODS)]);
   pickVatClause(ctx); ctx.w.offVatApply('row');
-  eq(ctx.w.ptfVatGoodsTotal(ctx.st.items), 200000000, 'جمع پایه فقط کالا');
-  pickVatClause(ctx); ctx.w.offVatApply('row');
-  eq(ctx.w.ptfVatGoodsTotal(ctx.st.items), 200000000, 'ردیف VAT در پایهٔ محاسبه نمی‌آید');
-  eq(+ctx.st.items[1].price, 20000000, '۱۰٪ روی ۱۰٪ نیفتاد');
+  for (let i = 0; i < 4; i++) { pickVatClause(ctx); ctx.w.offVatApply('row'); }
+  const st = ctx.w.ptfVatCalc(ctx.st);
+  eq(st.goods, 200000000, 'پایه = ۲۰۰٬۰۰۰٬۰۰۰');
+  eq(st.amt, 20000000, '۱۰٪ یک‌بار');
+  eq(st.total, 220000000, 'جمع کل ۲۲۰٬۰۰۰٬۰۰۰');
+  eq(ctx.st.items.length, 1, 'هیچ ردیفی به اقلام اضافه نشد');
 });
 
 test('۷-و) گرد کردن: ریال بدون اعشار، ارز با ۲ رقم', () => {
   const irr = envWith([{ name: 'A', qty: 1, unit: 'No', price: 100000123 }]);
   pickVatClause(irr); irr.w.offVatApply('row');
-  eq(+irr.st.items[1].price, 10000012, 'ریال → عدد صحیح (۱۰٬۰۰۰٬۰۱۲٫۳ ≈ ۱۰٬۰۰۰٬۰۱۲)');
+  eq(irr.w.ptfVatCalc(irr.st).amt, 10000012, 'ریال → عدد صحیح (۱۰٬۰۰۰٬۰۱۲٫۳ ≈ ۱۰٬۰۰۰٬۰۱۲)');
+  eq(irr.w.ptfVatCalc(irr.st).total, 110000135, 'جمع کل = کالا + ۱۰٪');
 
   const usd = envWith([{ name: 'A', qty: 1, unit: 'No', price: 1234.56 }], { currency: 'USD' });
   pickVatClause(usd); usd.w.offVatApply('row');
-  eq(+usd.st.items[1].price, 123.46, 'ارزی → دو رقم اعشار (۱۲۳٫۴۵۶ ≈ ۱۲۳٫۴۶)');
+  eq(usd.w.ptfVatCalc(usd.st).amt, 123.46, 'ارزی → دو رقم اعشار (۱۲۳٫۴۵۶ ≈ ۱۲۳٫۴۶)');
+  eq(usd.w.ptfVatCalc(usd.st).total, 1358.02, 'جمع کل ارزی');
 });
 
-test('۷-ز) ویرایش دستی قیمت ردیف VAT ⇒ به‌روزرسانی خودکار خاموش می‌شود', () => {
+test('۷-ز) ویرایش قیمت قلم ⇒ ردیف‌های جمع بلافاصله و بدون رفرش کامل به‌روز می‌شوند', () => {
   const ctx = envWith([Object.assign({}, GOODS)]);
   pickVatClause(ctx); ctx.w.offVatApply('row');
-  ctx.w.offUpdItem(1, 'price', '18500000');          /* دستی روی ردیف VAT */
-  eq(+ctx.st.items[1].price, 18500000, 'مقدار دستی حفظ شد');
-  eq(ctx.st.items[1].vatAuto, 0, 'حالت خودکار خاموش شد');
-  ctx.w.offUpdItem(0, 'price', '300000000');         /* تغییر قیمت کالا */
-  eq(+ctx.st.items[1].price, 18500000, 'مقدار دستی بازنویسی نشد');
+  ctx.w.offUpdItem(0, 'price', '50000000');          /* کاربر قیمت را عوض کرد */
+  const t = totals(ctx);
+  eq(t.gt, '100,000,000', 'جمع کالا زنده به‌روز شد');
+  eq(t.vat, '10,000,000', 'ردیف ارزش افزوده زنده به‌روز شد');
+  eq(t.inc, '110,000,000', 'جمع کل با VAT زنده به‌روز شد');
 });
 
-test('۷-ح) تغییر قیمت/تعداد کالا ⇒ مبلغ ردیف VAT خودکار به‌روز می‌شود', () => {
+test('۷-ح) تعداد و حذف قلم: ارزش افزوده دنبال اقلام می‌رود', () => {
   const ctx = envWith([Object.assign({}, GOODS)]);
   pickVatClause(ctx); ctx.w.offVatApply('row');
   ctx.w.offUpdItem(0, 'qty', '4');
-  eq(+ctx.st.items[1].price, 40000000, 'تعداد کالا ۲ → ۴ ⇒ VAT ۲۰ → ۴۰ میلیون');
-  eq(+ctx.st.items[1].vatAuto, 1, 'همچنان خودکار');
-  /* حذف کالا ⇒ پایه صفر می‌شود ولی ردیف VAT می‌ماند (۰) */
+  eq(totals(ctx).vat, '40,000,000', 'تعداد ۲ → ۴ ⇒ ۱۰٪ = ۴۰ میلیون');
   ctx.w.offDelItem(0);
-  eq(ctx.st.items.length, 1, 'فقط ردیف VAT ماند');
-  eq(+ctx.st.items[0].price, 0, 'مبلغ صفر شد');
+  eq(ctx.st.items.length, 0, 'قلم حذف شد');
+  const t = totals(ctx);
+  eq(t.gt, '0', 'جمع کالا صفر');
+  eq(t.vat, '0', 'ارزش افزوده صفر');
+  eq(t.inc, '0', 'جمع کل صفر');
 });
 
-test('۷-ط) حذف دستی ردیف VAT ⇒ حالت «ردیف» از رکورد پاک می‌شود', () => {
+test('۷-ط) حالت روی رکورد می‌ماند و باز شدن دوبارهٔ فرم همان سه ردیف را می‌سازد', () => {
   const ctx = envWith([Object.assign({}, GOODS)]);
   pickVatClause(ctx); ctx.w.offVatApply('row');
-  eq(ctx.st.vatMode, 'row', 'قبل از حذف');
-  ctx.w.offDelItem(1);
-  eq(ctx.st.items.length, 1, 'ردیف حذف شد');
-  eq(ctx.st.vatMode, undefined, 'vatMode پاک شد');
-  eq(ctx.st.vatPct, undefined, 'vatPct پاک شد');
+  eq(ctx.st.vatMode, 'row', 'حالت ذخیره شد');
+  ctx.w.document.getElementById('offItemsWrap').innerHTML = '';   /* فرم بسته و باز شد */
+  ctx.w.offRenderItems();
+  const t = totals(ctx);
+  eq(t.vat, '20,000,000', 'ردیف ۱۰٪ از روی رکورد بازسازی شد');
+  eq(t.inc, '220,000,000', 'جمع کل با ۱۰٪ بازسازی شد');
 });
 
-test('۷-ی) سوئیچ ردیف → بند متنی: ردیف خودکار حذف می‌شود (بدون دوباره‌شماری)', () => {
+test('۷-ی) سوئیچ جمع‌ها → بند متنی: ردیف‌های ۱۰٪ ناپدید و بند متنی برمی‌گردد', () => {
   const ctx = envWith([Object.assign({}, GOODS)]);
   pickVatClause(ctx); ctx.w.offVatApply('row');
-  eq(ctx.st.items.length, 2, 'ردیف ساخته شد');
+  eq(totals(ctx).inc, '220,000,000', 'قبل از سوئیچ');
   pickVatClause(ctx); ctx.w.offVatApply('clause');
-  eq(ctx.st.items.length, 1, 'ردیف خودکار حذف شد');
+  const t = totals(ctx);
+  eq(t.vat, undefined, 'ردیف ۱۰٪ حذف شد');
+  eq(t.gt, '200,000,000', 'جمع کل به کالا برگشت — بدون دوباره‌شماری');
   eq(ctx.st.terms.length, 1, 'بند متنی اضافه شد');
   eq(ctx.st.vatMode, 'clause', 'حالت عوض شد');
+  eq(ctx.st.items.length, 1, 'اقلام دست‌نخورده');
 });
 
-test('۷-ک) ردیف‌های خالی انتهایی قبل از افزودن پاک می‌شوند (VAT ته جدول)', () => {
-  const ctx = envWith([
-    Object.assign({}, GOODS),
-    { name: '', desc: '', model: '', qty: 1, unit: 'NO', price: 0 }
-  ]);
-  pickVatClause(ctx); ctx.w.offVatApply('row');
-  eq(ctx.st.items.length, 2, 'ردیف خالی حذف شد');
-  eq(ctx.w.ptfVatRowIndex(ctx.st.items), 1, 'ردیف VAT آخرین ردیف است');
+test('۷-ک) مهاجرت از v34.39.71: ردیف قدیمیِ اقلام بی‌صدا حذف می‌شود (بدون دوباره‌شماری)', () => {
+  const legacyRow = { name: 'VAT – Value Added Tax (10%)', desc: '10% of goods subtotal', qty: 1, unit: 'LS', price: 20000000, vatRow: 1, vatAuto: 1, vatPct: 10 };
+  const ctx = envWith([Object.assign({}, GOODS), legacyRow], { vatMode: 'row', vatPct: 10 });
+  eq(ctx.st.items.length, 2, 'قبل از مهاجرت: قلم + ردیف قدیمی');
+  ctx.w.ptfVatSyncAuto(-1);
+  eq(ctx.st.items.length, 1, 'ردیف قدیمی حذف شد');
+  const t = totals(ctx);
+  eq(t.gt, '200,000,000', 'جمع کالا بدون ردیف قدیمی');
+  eq(t.vat, '20,000,000', '۱۰٪ یک‌بار — نه ۲۲ میلیون');
+  eq(t.inc, '220,000,000', 'جمع کل تکراری نشد');
 });
 
-test('۷-ل) حذف بند به روش ✕ و بازگشت به حالت ردیف: قفل کتابخانه درست مدیریت می‌شود', () => {
+test('۷-ل) قفل کتابخانه: درج ← ✕ ← انتخاب دوبارهٔ حالت جمع‌ها', () => {
   const ctx = envWith([Object.assign({}, GOODS)]);
   pickVatClause(ctx); ctx.w.offVatApply('clause');
   const idx = ctx.w.ptfVatClauseIndex();
   eq(ctx.st.tcUsed.indexOf(idx) > -1, true, 'پس از درج، بند قفل است');
-  ctx.w.offDelTerm(0);                                 /* کاربر خودش ✕ زد */
+  ctx.w.offDelTerm(0);
   eq(ctx.st.tcUsed.indexOf(idx), -1, 'قفل آزاد شد');
   pickVatClause(ctx); ctx.w.offVatApply('row');
-  eq(ctx.w.ptfVatRowIndex(ctx.st.items), 1, 'ردیف ساخته شد');
   eq(ctx.st.terms.length, 0, 'بند متنی وجود ندارد');
+  eq(totals(ctx).inc, '220,000,000', 'جمع کل با ۱۰٪ فعال شد');
 });
 
-test('۷-م) مبلغ VAT در حاشیهٔ سود و در «به حروف» سند درست رفتار می‌کند', () => {
+test('۷-م) موتور حاشیهٔ سود دست‌نخورده می‌ماند (هیچ قلم ساختگی وجود ندارد)', () => {
   const ctx = envWith([
     { name: 'Pump', qty: 2, unit: 'No', price: 100000000, refPrice: 80000000 }
   ]);
   pickVatClause(ctx); ctx.w.offVatApply('row');
   const m = ctx.w.ptfOfferOverallMargin(ctx.st);
-  eq(m.marginPct, 25, 'حاشیه فقط روی کالا (۲۵٪) — ردیف VAT کنار گذاشته شد');
+  eq(m.marginPct, 25, 'حاشیه فقط روی کالا (۲۵٪)');
   eq(m.coverage, 1, 'یک قلم دارای نرخ مرجع');
-  eq(m.totalItems, 2, 'ردیف VAT در مخرج شمارش می‌شود');
-  eq(m.sellTotal, 200000000, 'فروش محاسبه‌شده شامل VAT نیست');
+  eq(m.totalItems, 1, 'شمارش اقلام شامل ردیف ساختگی نیست');
+  eq(m.sellTotal, 200000000, 'فروش محاسبه‌شده بدون VAT (VAT در جمع‌ها است، نه در اقلام)');
 });
 
-test('۷-ن) سند چاپی: ردیف VAT + Grand Total شامل ۱۰٪ (اجرای واقعی موتور سند)', () => {
+test('۷-ن) سند چاپی: GRAND TOTAL ← VAT (10%) ← TOTAL INCL. VAT + به‌حروف (اجرای واقعی موتور سند)', () => {
   const ctx = envWith([Object.assign({}, GOODS)]);
   pickVatClause(ctx); ctx.w.offVatApply('row');
   let html = '';
@@ -199,9 +234,14 @@ test('۷-ن) سند چاپی: ردیف VAT + Grand Total شامل ۱۰٪ (اجر
   });
   ctx.w.offerPrintTpl(o, 'letterhead', true);
   ok(html.length > 1000, 'سند ساخته شد');
-  contains(html, 'Value Added Tax', 'ردیف ارزش افزوده روی سند');
-  contains(html, '220,000,000', 'جمع کل شامل VAT');
-  contains(html, 'Two Hundred Twenty Million', 'مبلغ به حروف شامل VAT');
+  contains(html, 'VAT (10%)', 'ردیف ارزش افزوده روی سند');
+  contains(html, 'TOTAL INCL. VAT (10%)', 'ردیف جمع کل با ارزش افزوده');
+  contains(html, '220,000,000', 'جمع کل شامل ۱۰٪');
+  contains(html, 'Two Hundred Twenty Million', 'مبلغ به‌حروف شامل ۱۰٪');
+  const iG = html.indexOf('Grand Total'), iV = html.indexOf('VAT (10%)'), iT = html.indexOf('TOTAL INCL. VAT');
+  ok(iG > -1 && iG < iV && iV < iT, 'ترتیب ردیف‌ها روی سند درست است');
+  /* هیچ ردیف کالایی با نام VAT روی سند نیست */
+  notContains(html, 'VAT – Value Added Tax', 'ردیف ساختگی در جدول اقلام سند وجود ندارد');
   notContains(html, '10% VAT will be added', 'بند متنیِ قدیمی روی سند نیست');
 });
 
