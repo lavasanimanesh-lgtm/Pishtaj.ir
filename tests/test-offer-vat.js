@@ -101,10 +101,14 @@ test('۷-ج) حالت «محاسبه در جمع‌ها»: بدون ردیف ک�
   eq(t.gt, '200,000,000', 'جمع کالا');
   eq(t.vat, '20,000,000', 'ردیف ارزش افزوده = ۱۰٪');
   eq(t.inc, '220,000,000', 'جمع کل با ارزش افزوده');
-  eq(ctx.st.terms.length, 0, 'بند متنی از شرایط حذف شد');
+  /* v34.39.74: فقط جملهٔ درصد حذف می‌شود؛ جملهٔ مبنای ارز می‌ماند و قفل هم نمی‌پرد */
+  eq(ctx.st.terms.length, 1, 'ردیف بند در شرایط ماند');
+  eq(ctx.st.terms[0], 'Prices are in IRR (Iranian Rial).', 'جملهٔ مبنای ارز حفظ شد');
+  notContains(ctx.st.terms[0], '%', 'جملهٔ درصد حذف شد');
   eq(ctx.st.vatMode, 'row', 'حالت روی رکورد');
-  eq(ctx.st.tcUsed.indexOf(ctx.w.ptfVatClauseIndex()), -1, 'قفل کتابخانه آزاد شد');
-  eq(ctx.sel.options[ctx.w.ptfVatClauseIndex()].disabled, false, 'بند در کتابخانه دوباره قابل انتخاب است');
+  eq(ctx.st.vatClauseState, 'trimmed', 'وضعیت بند ثبت شد');
+  eq(ctx.st.tcUsed.indexOf(ctx.w.ptfVatClauseIndex()) > -1, true, 'قفل کتابخانه حفظ شد');
+  eq(ctx.sel.options[ctx.w.ptfVatClauseIndex()].disabled, true, 'بند در کتابخانه همچنان قفل است');
 });
 
 test('۷-د) انتخاب دوباره: نه ردیف تکراری، نه عدد تکراری — مبلغ به‌روز می‌شود', () => {
@@ -184,8 +188,11 @@ test('۷-ی) سوئیچ جمع‌ها → بند متنی: ردیف‌های ۱�
   const t = totals(ctx);
   eq(t.vat, undefined, 'ردیف ۱۰٪ حذف شد');
   eq(t.gt, '200,000,000', 'جمع کل به کالا برگشت — بدون دوباره‌شماری');
-  eq(ctx.st.terms.length, 1, 'بند متنی اضافه شد');
+  eq(ctx.st.terms.length, 1, 'بدون ردیف تکراری');
+  eq(ctx.st.terms[0], ctx.w.TC_LIBRARY[ctx.w.ptfVatClauseIndex()], 'متن کامل بند بازگردانده شد');
+  contains(ctx.st.terms[0], '10% VAT', 'جملهٔ درصد برگشت');
   eq(ctx.st.vatMode, 'clause', 'حالت عوض شد');
+  eq(ctx.st.vatClauseState, 'clause', 'وضعیت بند');
   eq(ctx.st.items.length, 1, 'اقلام دست‌نخورده');
 });
 
@@ -209,7 +216,7 @@ test('۷-ل) قفل کتابخانه: درج ← ✕ ← انتخاب دوبار
   ctx.w.offDelTerm(0);
   eq(ctx.st.tcUsed.indexOf(idx), -1, 'قفل آزاد شد');
   pickVatClause(ctx); ctx.w.offVatApply('row');
-  eq(ctx.st.terms.length, 0, 'بند متنی وجود ندارد');
+  eq(ctx.st.terms.length, 0, 'بندی برای کوتاه‌شدن نبود (کاربر خودش حذف کرده بود)');
   eq(totals(ctx).inc, '220,000,000', 'جمع کل با ۱۰٪ فعال شد');
 });
 
@@ -225,8 +232,10 @@ test('۷-م) موتور حاشیهٔ سود دست‌نخورده می‌مان�
   eq(m.sellTotal, 200000000, 'فروش محاسبه‌شده بدون VAT (VAT در جمع‌ها است، نه در اقلام)');
 });
 
-test('۷-ن) سند چاپی: GRAND TOTAL ← VAT (10%) ← TOTAL INCL. VAT + به‌حروف (اجرای واقعی موتور سند)', () => {
+test('۷-ن) سند چاپی: Subtotal ← VAT ← TOTAL INCL. VAT با تایپوگرافی استاندارد (اجرای واقعی موتور سند)', () => {
   const ctx = envWith([Object.assign({}, GOODS)]);
+  /* ابتدا بند متنی درج می‌شود تا در حالت جمع‌ها به جملهٔ مبنا کوتاه شود */
+  pickVatClause(ctx); ctx.w.offVatApply('clause');
   pickVatClause(ctx); ctx.w.offVatApply('row');
   let html = '';
   ctx.w.ptfPreviewPrintableDoc = function (t, h) { html = h; };
@@ -234,17 +243,56 @@ test('۷-ن) سند چاپی: GRAND TOTAL ← VAT (10%) ← TOTAL INCL. VAT + ب
     printAs: 'CO', dateEn: '2026-12-07', validUntil: '2026-12-20',
     buyerCd: 'C1', buyerCo: 'Test Co', sellerContact: 'Sales'
   });
-  ctx.w.offerPrintTpl(o, 'letterhead', true);
-  ok(html.length > 1000, 'سند ساخته شد');
-  contains(html, 'VAT (10%)', 'ردیف ارزش افزوده روی سند');
-  contains(html, 'TOTAL INCL. VAT (10%)', 'ردیف جمع کل با ارزش افزوده');
-  contains(html, '220,000,000', 'جمع کل شامل ۱۰٪');
-  contains(html, 'Two Hundred Twenty Million', 'مبلغ به‌حروف شامل ۱۰٪');
-  const iG = html.indexOf('Grand Total'), iV = html.indexOf('VAT (10%)'), iT = html.indexOf('TOTAL INCL. VAT');
-  ok(iG > -1 && iG < iV && iV < iT, 'ترتیب ردیف‌ها روی سند درست است');
-  /* هیچ ردیف کالایی با نام VAT روی سند نیست */
-  notContains(html, 'VAT – Value Added Tax', 'ردیف ساختگی در جدول اقلام سند وجود ندارد');
-  notContains(html, '10% VAT will be added', 'بند متنیِ قدیمی روی سند نیست');
+  const renderAll = () => ['letterhead', 'executive', 'classic', 'mono', 'minimal'];
+  for (const tpl of renderAll()) {
+    ctx.w.offerPrintTpl(o, tpl, true);
+    ok(html.length > 1000, 'سند ساخته شد: ' + tpl);
+    contains(html, 'Subtotal (excl. VAT)', tpl + ': ردیف خالص');
+    contains(html, 'VAT (10%)', tpl + ': ردیف مالیات');
+    contains(html, 'TOTAL INCL. VAT (10%)', tpl + ': ردیف جمع کل با مالیات');
+    contains(html, '220,000,000', tpl + ': جمع کل شامل ۱۰٪');
+    contains(html, 'Two Hundred Twenty Million', tpl + ': مبلغ به‌حروف');
+    /* ترتیب: خالص ← مالیات ← جمع کل */
+    const iS = html.indexOf('Subtotal (excl. VAT)'), iV = html.indexOf('VAT (10%)'), iT = html.indexOf('TOTAL INCL. VAT');
+    ok(iS > -1 && iS < iV && iV < iT, tpl + ': ترتیب سه ردیف');
+    /* فقط یک ردیف برجسته («یک نوار جمع کل») + دو ردیف آرام */
+    eq((html.match(/<tr class="total"/g) || []).length, 1, tpl + ': فقط یک ردیف total');
+    eq((html.match(/<tr class="sub"/g) || []).length, 2, tpl + ': دو ردیف sub');
+    /* به‌حروف در خط دوم و جدا از برچسب */
+    contains(html, 'class="words" style="display:block', tpl + ': به‌حروف بلوکی');
+    /* مقیاس: ردیف‌های آرام هم‌اندازه، جمع کل یک پله بزرگ‌تر */
+    const subs = [...html.matchAll(/<tr class="sub">[\s\S]*?font-size:([\d.]+)pt/g)].map(m => parseFloat(m[1]));
+    const gr = html.match(/class="num big" style="[^"]*font-size:([\d.]+)pt/);
+    ok(subs.length === 2, tpl + ': دو اندازهٔ ردیف آرام خوانده شد');
+    eq(subs[0], subs[1], tpl + ': خالص و مالیات هم‌اندازه');
+    ok(gr && parseFloat(gr[1]) >= subs[0] + 0.9, tpl + ': جمع کل یک پله بزرگ‌تر است');
+    /* هیچ ردیف کالایی با نام VAT و هیچ جملهٔ درصدی در شرایط نیست */
+    notContains(html, 'VAT – Value Added Tax', tpl + ': ردیف ساختگی در اقلام نیست');
+    notContains(html, '10% VAT will be added', tpl + ': جملهٔ درصد در شرایط نیست');
+    contains(html, 'Prices are in IRR', tpl + ': جملهٔ مبنای ارز روی سند ماند');
+  }
+});
+
+test('۷-ص) مهاجرت بند در اسناد v34.39.72/73: جملهٔ مبنا یک‌بار برمی‌گردد و تکرار نمی‌شود', () => {
+  /* سند قدیمی: حالت جمع‌ها فعال، شرایط خالی، بدون vatClauseState */
+  const oldDoc = envWith([Object.assign({}, GOODS)], { vatMode: 'row', vatPct: 10, terms: [] });
+  oldDoc.w.ptfVatSyncAuto(-1);
+  eq(oldDoc.st.terms.length, 1, 'یک بند بازگردانده شد');
+  eq(oldDoc.st.terms[0], 'Prices are in IRR (Iranian Rial).', 'فقط جملهٔ مبنا');
+  eq(oldDoc.st.vatClauseState, 'trimmed', 'وضعیت ثبت شد');
+  oldDoc.w.ptfVatSyncAuto(-1);
+  oldDoc.w.ptfVatSyncAuto(-1);
+  eq(oldDoc.st.terms.length, 1, 'بارهای بعدی تکرار نکرد');
+
+  /* سند تازه که کاربر آگاهانه بدون بند بوده (vatClauseState='none') دست‌نخورده می‌ماند */
+  const fresh = envWith([Object.assign({}, GOODS)], { vatMode: 'row', vatPct: 10, terms: [], vatClauseState: 'none' });
+  fresh.w.ptfVatSyncAuto(-1);
+  eq(fresh.st.terms.length, 0, 'برای سند تازه بند اختراع نمی‌شود');
+
+  /* سند ارزی: جملهٔ «IRR» به سند دلاری تحمیل نمی‌شود */
+  const usd = envWith([Object.assign({}, GOODS)], { vatMode: 'row', vatPct: 10, terms: [], currency: 'USD' });
+  usd.w.ptfVatSyncAuto(-1);
+  eq(usd.st.terms.length, 0, 'سند غیرِریالی مهاجرت نمی‌شود');
 });
 
 test('۷-س) تداخل نام سراسری: فاکتور رسمی که ptfVatCalc را بازنویسی می‌کند، جمع‌های پیشنهاد را صفر نمی‌کند', () => {

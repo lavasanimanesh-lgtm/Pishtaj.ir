@@ -13,7 +13,7 @@ var path = require('path');
 var vm = require('vm');
 
 var ROOT = path.resolve(__dirname, '../..');
-var VER = '34.39.73';
+var VER = '34.39.74';
 var pass = 0, fail = 0;
 
 function ok(cond, msg) {
@@ -380,5 +380,5 @@ ok(activeLegOpx.length === 1 && activeLegOpx[0].month === '1405/08' && activeLeg
    envLegacy.ctx.ptfTreasuryDerivedCash().derived === -15000000,
   'D10 تسویهٔ رکورد میراثی بدون دوباره‌شماری، همان OPEX را به ماه واقعی تسویه ارتقا داد و ۱ بار از خزانه کم کرد');
 
-console.log('\n=== tester719-v34.39.73-commission-audit-settlement-opex: ' + pass + ' PASS / ' + fail + ' FAIL ===');
+console.log('\n=== tester719-v34.39.74-commission-audit-settlement-opex: ' + pass + ' PASS / ' + fail + ' FAIL ===');
 if (fail > 0) process.exit(1);

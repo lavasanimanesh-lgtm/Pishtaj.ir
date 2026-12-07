@@ -3325,6 +3325,22 @@ function ptfVatSyncAuto(editedIdx) {
   var stripped = ptfOfferVatStripRows(o);
   if (stripped && typeof offRenderItems === 'function') offRenderItems();
   if (!ptfOfferVatOn(o)) return 0;
+  /* v34.39.74: اسنادی که با نسخه‌های ۷۲/۷۳ در حالت جمع‌ها کل بند را از دست داده‌اند
+     (نشانه: vatClauseState ثبت نشده) یک‌بار جملهٔ مبنای ارز را برمی‌گردانند. اسناد تازه
+     که آگاهانه بدون بند بوده‌اند vatClauseState دارند و دست‌نخورده می‌مانند. */
+  if (o.vatClauseState == null && !o.vatClauseMigrated && (!o.currency || o.currency === 'IRR')) {
+    var _p = (typeof ptfVatClauseParts === 'function') ? ptfVatClauseParts() : null;
+    var _terms = o.terms || [];
+    if (_p && _p.keep && _terms.indexOf(_p.keep) < 0 && _terms.indexOf(_p.full) < 0 && ptfVatClauseTermIndex(o) < 0) {
+      o.terms = _terms;
+      o.terms.push(_p.keep);
+      o.vatClauseTrimmed = _p.keep;
+      o.vatClauseState = 'trimmed';
+      o.vatClauseMigrated = 1;
+      if (typeof offRenderTerms === 'function') offRenderTerms();
+      if (typeof ptfToast === 'function') ptfToast('جملهٔ مبنای ارز به شرایط بازگردانده شد (قابل حذف با ✕)', 'ok');
+    }
+  }
   var st = ptfOfferVatCalc(o);
   if (typeof offRenderTotals === 'function') offRenderTotals();
   return st.amt;
@@ -3339,6 +3355,62 @@ function ptfVatDropRow(o) {
   if (typeof offRenderItems === 'function') offRenderItems();
   return true;
 }
+/* v34.39.74 (VAT-TERMS-SPLIT): بند کتابخانه دو جمله دارد —
+   «Prices are in IRR (Iranian Rial).» (مبنای ارز) و «10% VAT will be added …» (درصد).
+   در حالت «جمع‌ها» فقط جملهٔ درصد حذف می‌شود؛ جملهٔ اول باید در سند بماند.
+   جملهٔ حذفی با «عدد درصد» شناسایی می‌شود، نه با کلمهٔ VAT (جملهٔ اول هم VAT دارد). */
+function ptfVatClauseParts() {
+  var idx = ptfVatClauseIndex();
+  if (idx < 0) return null;
+  var full = String(TC_LIBRARY[idx] || '');
+  var sent = full.match(/[^.!?]+[.!?]+/g) || [full];
+  var keep = [], drop = [];
+  sent.forEach(function (t) { (/\d\s*%/.test(t) ? drop : keep).push(t.replace(/^\s+/, '').trim()); });
+  return { idx: idx, full: full, keep: keep.join(' ').trim(), drop: drop.join(' ').trim() };
+}
+window.ptfVatClauseParts = ptfVatClauseParts;
+/* ردیف شرایطِ متناظر با بند VAT (از روی termLib یا تطبیق دقیق متن) */
+function ptfVatClauseTermIndex(o) {
+  var p = ptfVatClauseParts();
+  if (!p || !o) return -1;
+  var lib = o.termLib || {}, hit = -1;
+  Object.keys(lib).forEach(function (k) { if (lib[k] === p.idx && hit < 0) hit = +k; });
+  if (hit > -1) return hit;
+  var arr = o.terms || [];
+  for (var i = 0; i < arr.length; i++) {
+    if (arr[i] === p.full || (p.keep && arr[i] === p.keep) || (o.vatClauseTrimmed && arr[i] === o.vatClauseTrimmed)) return i;
+  }
+  return -1;
+}
+window.ptfVatClauseTermIndex = ptfVatClauseTermIndex;
+/* کوتاه‌سازی بند به جملهٔ مبنا (idempotent) — لینک کتابخانه عمداً حفظ می‌شود تا قفل نپرد */
+function ptfVatTrimClause(o) {
+  var p = ptfVatClauseParts();
+  if (!p || !p.keep) return false;
+  var i = ptfVatClauseTermIndex(o);
+  if (i < 0) return false;
+  if ((o.terms[i] || '') === p.keep && o.vatClauseTrimmed === p.keep) return false;
+  o.terms[i] = p.keep;
+  o.vatClauseTrimmed = p.keep;
+  if (typeof offRenderTerms === 'function') offRenderTerms();
+  return true;
+}
+window.ptfVatTrimClause = ptfVatTrimClause;
+/* بازگردانی متن کامل بند — اگر کاربر متن کوتاه‌شده را دست‌کاری کرده باشد، بازنویسی نمی‌کنیم */
+function ptfVatRestoreClause(o) {
+  var p = ptfVatClauseParts();
+  if (!p) return false;
+  var i = ptfVatClauseTermIndex(o);
+  if (i < 0) return false;
+  if (o.vatClauseTrimmed && (o.terms[i] || '') !== o.vatClauseTrimmed) { delete o.vatClauseTrimmed; return false; }
+  if ((o.terms[i] || '') === p.full) { delete o.vatClauseTrimmed; return false; }
+  o.terms[i] = p.full;
+  delete o.vatClauseTrimmed;
+  if (typeof offRenderTerms === 'function') offRenderTerms();
+  return true;
+}
+window.ptfVatRestoreClause = ptfVatRestoreClause;
+
 /* حذف بند متنی از شرایط + آزادسازی قفل کتابخانه (مسیر رسمی offDelTerm) */
 function ptfVatRemoveClause(o) {
   var idx = ptfVatClauseIndex();
@@ -3387,8 +3459,8 @@ window.offVatDialog = function () {
           '<div style="font-size:11.5px;color:#64748b;margin-top:4px;line-height:1.9">جملهٔ کتابخانه در «Terms &amp; Conditions» درج می‌شود؛ جدول اقلام و جمع کل دست‌نخورده می‌ماند: ' + escP(ptfVatMoney(goods, cur)) + ' ' + curId + '</div>' +
         '</label>' +
         '<label data-vat-mode="row" style="display:block;border:2px solid ' + brd('row') + ';border-radius:12px;padding:10px 13px;cursor:pointer" onclick="offVatApply(\'row\')">' +
-          '<b style="font-size:13px">➕ محاسبهٔ ' + PTF_OFFER_VAT_PCT + '٪ در ناحیهٔ جمع‌ها (زیر قیمت کل — بند متنی حذف می‌شود)</b>' +
-          '<div style="font-size:11.5px;color:#64748b;margin-top:4px;line-height:1.9">در جدول کالاها هیچ ردیفی اضافه نمی‌شود؛ در ناحیهٔ مبلغ و زیر «GRAND TOTAL» دو ردیف می‌آید: «VAT (' + PTF_OFFER_VAT_PCT + '%)» با مبلغ ' + escP(ptfVatMoney(amt, cur)) + ' ' + curId + ' و «TOTAL INCL. VAT» با ' + escP(ptfVatMoney(goods + amt, cur)) + ' ' + curId + '. بند متنی هم از شرایط حذف می‌شود.' +
+          '<b style="font-size:13px">➕ محاسبهٔ ' + PTF_OFFER_VAT_PCT + '٪ در ناحیهٔ جمع‌ها (زیر قیمت کل — فقط جملهٔ درصد حذف می‌شود)</b>' +
+          '<div style="font-size:11.5px;color:#64748b;margin-top:4px;line-height:1.9">در جدول کالاها هیچ ردیفی اضافه نمی‌شود؛ در ناحیهٔ مبلغ و زیر «GRAND TOTAL» دو ردیف می‌آید: «VAT (' + PTF_OFFER_VAT_PCT + '%)» با مبلغ ' + escP(ptfVatMoney(amt, cur)) + ' ' + curId + ' و «TOTAL INCL. VAT» با ' + escP(ptfVatMoney(goods + amt, cur)) + ' ' + curId + '. از بند شرایط فقط جملهٔ درصد حذف می‌شود؛ جملهٔ مبنای ارز (Prices are in …) می‌ماند.' +
             (hasRow ? ' <span style="color:#047857">(ردیف قدیمیِ اقلام از نسخهٔ قبل پاک می‌شود)</span>' : '') + '</div>' +
         '</label>' +
       '</div>' +
@@ -3421,7 +3493,9 @@ function offVatUseClause(o) {
   var dropped = false;
   if (typeof ptfOfferVatStripRows === 'function') dropped = ptfOfferVatStripRows(o) > 0;
   var used = offTcUsed();
-  if (used.indexOf(idx) < 0) {
+  /* v34.39.74: اگر بند در حالت «جمع‌ها» کوتاه شده بود، همان ردیف به متن کامل برمی‌گردد */
+  var restored = (typeof ptfVatRestoreClause === 'function') ? ptfVatRestoreClause(o) : false;
+  if (!restored && used.indexOf(idx) < 0) {
     o.terms = o.terms || [];
     o.terms.push(TC_LIBRARY[idx]);
     o.termLib = o.termLib || {};
@@ -3430,6 +3504,7 @@ function offVatUseClause(o) {
   }
   o.vatMode = 'clause';
   o.vatPct = PTF_OFFER_VAT_PCT;
+  o.vatClauseState = 'clause';
   if (typeof offRenderItems === 'function') offRenderItems();
   if (typeof offRenderTotals === 'function') offRenderTotals();
   if (typeof offRenderTerms === 'function') offRenderTerms();
@@ -3442,10 +3517,11 @@ function offVatUseClause(o) {
 function offVatUseRow(o) {
   /* v34.39.72: هیچ ردیفی به جدول کالاها اضافه نمی‌شود — فقط ناحیهٔ جمع‌ها عوض می‌شود */
   var cur = (typeof offerCurrency === 'function') ? offerCurrency(o) : { id: 'IRR' };
-  var removedClause = ptfVatRemoveClause(o);
-  var stripped = ptfOfferVatStripRows(o);          /* ردیف‌های نسخهٔ ۷۱ پاک می‌شوند */
+  var trimmedClause = ptfVatTrimClause(o);      /* v34.39.74: فقط جملهٔ درصد حذف می‌شود */
+  var stripped = ptfOfferVatStripRows(o);      /* ردیف‌های نسخهٔ ۷۱ پاک می‌شوند */
   o.vatMode = 'row';
   o.vatPct = PTF_OFFER_VAT_PCT;
+  o.vatClauseState = trimmedClause ? 'trimmed' : 'none';
   var st = ptfOfferVatCalc(o, cur);
   var manual = ptfVatManualRowIndex(o.items);
   if (typeof offRenderItems === 'function') offRenderItems();
@@ -3457,7 +3533,7 @@ function offVatUseRow(o) {
     var cid = (cur && cur.id) || 'IRR';
     ptfToast('➕ ارزش افزوده ' + PTF_OFFER_VAT_PCT + '٪ در جمع‌ها: ' + ptfVatMoney(st.amt, cur) + ' ' + cid +
       ' — جمع کل با ارزش افزوده: ' + ptfVatMoney(st.total, cur) + ' ' + cid +
-      (removedClause ? ' — بند متنی از شرایط حذف شد' : '') +
+      (trimmedClause ? ' — جملهٔ درصد از شرایط حذف شد (جملهٔ مبنای ارز ماند)' : '') +
       (stripped ? ' — ردیف قدیمی اقلام پاک شد' : '') +
       (manual > -1 ? ' — ⚠️ ردیف دستیِ «ارزش افزوده» در اقلام هست؛ آن را حذف کنید' : ''), 'ok');
   }
