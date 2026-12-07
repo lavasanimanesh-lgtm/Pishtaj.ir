@@ -8,11 +8,13 @@ const { createEnv } = require('./lib/crm-env');
 const { test, eq, ok, contains, notContains } = require('./lib/assert');
 
 /* ---------- ساخت محیط با فرم واقعی (اقلام + کتابخانهٔ شرایط) ---------- */
-function envWith(items, extra) {
+function envWith(items, extra, extraScripts) {
   const env = createEnv({ data: { ptf_crm_offers: [], ptf_crm_products: [], ptf_crm_customers: [] } });
   env.load('crm/offers.js');
   env.load('crm/offers-pro.js');
   env.load('crm/offerlock.js');          /* رندرندهٔ زندهٔ فرم — همان چیزی که کاربر می‌بیند */
+  /* v34.39.73: فایل‌هایی که در index.html بعد از offers.js می‌آیند (مثل فاکتور رسمی) */
+  (extraScripts || []).forEach((f) => env.load(f));
   const w = env.window;
   w.document.body.insertAdjacentHTML('beforeend',
     '<div id="offItemsWrap"></div><div id="offTermsWrap"></div>' +
@@ -121,7 +123,7 @@ test('۷-ه) ضدِ دوباره‌شماری: ۱۰٪ فقط روی جمع کا�
   const ctx = envWith([Object.assign({}, GOODS)]);
   pickVatClause(ctx); ctx.w.offVatApply('row');
   for (let i = 0; i < 4; i++) { pickVatClause(ctx); ctx.w.offVatApply('row'); }
-  const st = ctx.w.ptfVatCalc(ctx.st);
+  const st = ctx.w.ptfOfferVatCalc(ctx.st);
   eq(st.goods, 200000000, 'پایه = ۲۰۰٬۰۰۰٬۰۰۰');
   eq(st.amt, 20000000, '۱۰٪ یک‌بار');
   eq(st.total, 220000000, 'جمع کل ۲۲۰٬۰۰۰٬۰۰۰');
@@ -131,13 +133,13 @@ test('۷-ه) ضدِ دوباره‌شماری: ۱۰٪ فقط روی جمع کا�
 test('۷-و) گرد کردن: ریال بدون اعشار، ارز با ۲ رقم', () => {
   const irr = envWith([{ name: 'A', qty: 1, unit: 'No', price: 100000123 }]);
   pickVatClause(irr); irr.w.offVatApply('row');
-  eq(irr.w.ptfVatCalc(irr.st).amt, 10000012, 'ریال → عدد صحیح (۱۰٬۰۰۰٬۰۱۲٫۳ ≈ ۱۰٬۰۰۰٬۰۱۲)');
-  eq(irr.w.ptfVatCalc(irr.st).total, 110000135, 'جمع کل = کالا + ۱۰٪');
+  eq(irr.w.ptfOfferVatCalc(irr.st).amt, 10000012, 'ریال → عدد صحیح (۱۰٬۰۰۰٬۰۱۲٫۳ ≈ ۱۰٬۰۰۰٬۰۱۲)');
+  eq(irr.w.ptfOfferVatCalc(irr.st).total, 110000135, 'جمع کل = کالا + ۱۰٪');
 
   const usd = envWith([{ name: 'A', qty: 1, unit: 'No', price: 1234.56 }], { currency: 'USD' });
   pickVatClause(usd); usd.w.offVatApply('row');
-  eq(usd.w.ptfVatCalc(usd.st).amt, 123.46, 'ارزی → دو رقم اعشار (۱۲۳٫۴۵۶ ≈ ۱۲۳٫۴۶)');
-  eq(usd.w.ptfVatCalc(usd.st).total, 1358.02, 'جمع کل ارزی');
+  eq(usd.w.ptfOfferVatCalc(usd.st).amt, 123.46, 'ارزی → دو رقم اعشار (۱۲۳٫۴۵۶ ≈ ۱۲۳٫۴۶)');
+  eq(usd.w.ptfOfferVatCalc(usd.st).total, 1358.02, 'جمع کل ارزی');
 });
 
 test('۷-ز) ویرایش قیمت قلم ⇒ ردیف‌های جمع بلافاصله و بدون رفرش کامل به‌روز می‌شوند', () => {
@@ -243,6 +245,29 @@ test('۷-ن) سند چاپی: GRAND TOTAL ← VAT (10%) ← TOTAL INCL. VAT + ب
   /* هیچ ردیف کالایی با نام VAT روی سند نیست */
   notContains(html, 'VAT – Value Added Tax', 'ردیف ساختگی در جدول اقلام سند وجود ندارد');
   notContains(html, '10% VAT will be added', 'بند متنیِ قدیمی روی سند نیست');
+});
+
+test('۷-س) تداخل نام سراسری: فاکتور رسمی که ptfVatCalc را بازنویسی می‌کند، جمع‌های پیشنهاد را صفر نمی‌کند', () => {
+  /* دقیقاً مثل index.html: offers.js اول، official-invoice-v2.js آخر ⇒ آن یکی برندهٔ نام ptfVatCalc است.
+     در v34.39.72 هلپر پیشنهاد هم ptfVatCalc نام داشت و همین باعث شد همهٔ جمع‌ها 0 شوند. */
+  const ctx = envWith([Object.assign({}, GOODS)], {}, ['crm/official-invoice-v2.js']);
+  const w = ctx.w;
+  ok(typeof w.ptfVatCalc === 'function', 'نسخهٔ فاکتور رسمی روی نام عمومی نشسته است');
+  eq(w.ptfVatCalc(1000000, 10).vat, 100000, 'ماشین‌حساب فاکتور رسمی سالم است (base,pct)');
+  ok(typeof w.ptfOfferVatCalc === 'function', 'هلپر پیشنهاد با نام اختصاصی خودش زنده است');
+  eq(w.ptfOfferVatCalc(ctx.st, w.offerCurrency(ctx.st)).amt, 20000000, 'محاسبهٔ پیشنهاد درست است');
+  pickVatClause(ctx); ctx.w.offVatApply('row');
+  const t = totals(ctx);
+  eq(t.gt, '200,000,000', 'جمع کالا');
+  eq(t.vat, '20,000,000', 'ردیف ارزش افزوده (قبلاً 0 بود)');
+  eq(t.inc, '220,000,000', 'جمع کل با ارزش افزوده (قبلاً 0 بود)');
+  /* سند چاپی هم با همان محیط آلوده باید درست باشد */
+  pickVatClause(ctx); /* دیالوگ دیگر لازم نیست؛ فقط بازبینی سند */
+  let html = '';
+  w.ptfPreviewPrintableDoc = function (tpl, h) { html = h; };
+  w.offerPrintTpl(Object.assign({}, ctx.st, { printAs: 'CO', dateEn: '2026-12-07', validUntil: '2026-12-20', buyerCd: 'C1', buyerCo: 'Test Co', sellerContact: 'Sales' }), 'classic', true);
+  contains(html, '20,000,000', 'ردیف ۱۰٪ روی سند');
+  contains(html, '220,000,000', 'جمع کل با ۱۰٪ روی سند');
 });
 
 module.exports = {};

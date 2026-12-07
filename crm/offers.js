@@ -2656,7 +2656,7 @@ function offUpdItem(i, f, v) {
   if (f === 'price' || f === 'qty') {
     if (_offState.items[i] && _offState.items[i].vatRow) {
       _offState.items[i].vatAuto = 0;
-      _offState.items[i].vatPct = _offState.items[i].vatPct || PTF_VAT_PCT;
+      _offState.items[i].vatPct = _offState.items[i].vatPct || PTF_OFFER_VAT_PCT;
     } else if (typeof ptfVatSyncAuto === 'function') {
       ptfVatSyncAuto(i);
     }
@@ -2861,7 +2861,7 @@ function offRenderItems() {
     var total = _offState.items.reduce(function(s, it){ return s + (+it.qty||0)*(+it.price||0); }, 0);
     totalRow = '<tr style="font-weight:bold;background:#fff8f5"><td colspan="' + (8 + ec.length) + '" style="direction:ltr">GRAND TOTAL</td><td id="offGT" style="white-space:nowrap">' + ((typeof window.offPrintAmount === 'function') ? window.offPrintAmount(total) : total.toLocaleString('en-US')) + '</td><td></td></tr>' +
       /* v34.39.72 (VAT-TOTALS): ردیف ۱۰٪ و جمع کل با ۱۰٪ — زیر قیمت کل، نه در اقلام */
-      ((typeof ptfVatTotalsRows === 'function') ? ptfVatTotalsRows(_offState, 8 + ec.length, 1) : '');
+      ((typeof ptfOfferVatTotalsRows === 'function') ? ptfOfferVatTotalsRows(_offState, 8 + ec.length, 1) : '');
   }
 
   var globalMarginBar = isCO ? '<div style="display:flex;justify-content:space-between;align-items:center;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px;padding:10px 14px;margin-bottom:10px;flex-wrap:wrap;gap:10px">' +
@@ -2984,8 +2984,8 @@ function offRenderTotals(rowIdx) {
     el.textContent = fmt(total);
   }
   /* v34.39.72 (VAT-TOTALS): دو خانهٔ ارزش افزوده هم زنده به‌روز می‌شوند */
-  if (typeof ptfVatOn === 'function' && ptfVatOn(_offState)) {
-    var st = ptfVatCalc(_offState, cur);
+  if (typeof ptfOfferVatOn === 'function' && ptfOfferVatOn(_offState)) {
+    var st = ptfOfferVatCalc(_offState, cur);
     var aVat = document.getElementById('offVatAmt');
     if (aVat) aVat.textContent = fmt(st.amt);
     var aInc = document.getElementById('offGTInc');
@@ -3228,15 +3228,19 @@ window.offPriceXlsApply = offPriceXlsApply;
      • ردیف‌های نسخهٔ v34.39.71 (it.vatRow) هنگام باز شدن سند یا نخستین هم‌گام‌سازی
        خودکار بی‌صدا حذف می‌شوند (مهاجرت بدون دوباره‌شماری).
      • حالت روی رکورد ذخیره می‌شود (vatMode / vatPct) تا سند حسابرسی‌پذیر بماند.
+     • همهٔ هلپرهای این بلوک پیشوند اختصاصیِ ptfOfferVat* / PTF_OFFER_VAT_PCT دارند.
+       درسِ v34.39.72: نام عمومیِ ptfVatCalc با همان نام در official-invoice-v2.js
+       (امضای base,pct) تداخل کرد و چون آن فایل دیرتر لود می‌شود، همهٔ جمع‌ها صفر
+       شدند. قاعدهٔ A12 حالا چنین تداخل‌های بین‌فایلی را می‌گیرد.
    ========================================================================== */
-var PTF_VAT_PCT = 10;
+var PTF_OFFER_VAT_PCT = 10;
 function ptfVatClauseIndex() {
   for (var i = 0; i < TC_LIBRARY.length; i++) {
     if (/VAT|value\s*added/i.test(String(TC_LIBRARY[i]))) return i;
   }
   return -1;
 }
-function ptfVatRowName() { return 'VAT – Value Added Tax (' + PTF_VAT_PCT + '%)'; }
+function ptfVatRowName() { return 'VAT – Value Added Tax (' + PTF_OFFER_VAT_PCT + '%)'; }
 function ptfVatRowIndex(items) {
   var arr = items || [];
   for (var i = 0; i < arr.length; i++) if (arr[i] && arr[i].vatRow) return i;
@@ -3265,7 +3269,7 @@ function ptfVatRound(v, cur) {
   return Math.round(n);                                   /* ریال: بدون اعشار */
 }
 function ptfVatAmount(items, cur) {
-  return ptfVatRound(ptfVatGoodsTotal(items) * PTF_VAT_PCT / 100, cur);
+  return ptfVatRound(ptfVatGoodsTotal(items) * PTF_OFFER_VAT_PCT / 100, cur);
 }
 function ptfVatMoney(v, cur) {
   return (typeof offerFmtMoney === 'function') ? offerFmtMoney(v, cur) : String(+v || 0);
@@ -3278,50 +3282,50 @@ window.ptfVatRowName = ptfVatRowName;
 
 /* v34.39.72: ارزش افزوده ردیف کالا نیست — در ناحیهٔ جمع‌ها زیر GRAND TOTAL
    می‌نشیند: ردیف «VAT (10%)» و ردیف «TOTAL INCL. VAT (10%)». */
-function ptfVatOn(o) {
+function ptfOfferVatOn(o) {
   o = o || window._offState || (typeof _offState !== 'undefined' ? _offState : null);
   return !!(o && o.vatMode === 'row');
 }
-function ptfVatCalc(o, cur) {
+function ptfOfferVatCalc(o, cur) {
   o = o || window._offState || (typeof _offState !== 'undefined' ? _offState : null) || {};
   var c = cur || ((typeof offerCurrency === 'function') ? offerCurrency(o) : { id: 'IRR' });
   var goods = ptfVatGoodsTotal(o.items || []);
-  var amt = ptfVatRound(goods * PTF_VAT_PCT / 100, c);
+  var amt = ptfVatRound(goods * PTF_OFFER_VAT_PCT / 100, c);
   return { cur: c, goods: goods, amt: amt, total: goods + amt };
 }
 /* ردیف‌های HTML ناحیهٔ جمع‌ها (فرم): colspan = خانه‌های برچسب، trail = خانه‌های خالی انتهایی */
-function ptfVatTotalsRows(o, colspan, trail, cur) {
-  if (!ptfVatOn(o)) return '';
-  var st = ptfVatCalc(o, cur);
+function ptfOfferVatTotalsRows(o, colspan, trail, cur) {
+  if (!ptfOfferVatOn(o)) return '';
+  var st = ptfOfferVatCalc(o, cur);
   var f = function (v) { return ptfVatMoney(v, st.cur); };
   var tail = '';
   for (var t = 0; t < (trail || 0); t++) tail += '<td></td>';
-  return '<tr style="background:#fffbeb"><td colspan="' + colspan + '" style="text-align:left">VAT (' + PTF_VAT_PCT + '%)</td>' +
+  return '<tr style="background:#fffbeb"><td colspan="' + colspan + '" style="text-align:left">VAT (' + PTF_OFFER_VAT_PCT + '%)</td>' +
       '<td id="offVatAmt" style="white-space:nowrap">' + f(st.amt) + '</td>' + tail + '</tr>' +
-    '<tr style="font-weight:800;background:#ecfdf5"><td colspan="' + colspan + '" style="text-align:left">TOTAL INCL. VAT (' + PTF_VAT_PCT + '%)</td>' +
+    '<tr style="font-weight:800;background:#ecfdf5"><td colspan="' + colspan + '" style="text-align:left">TOTAL INCL. VAT (' + PTF_OFFER_VAT_PCT + '%)</td>' +
       '<td id="offGTInc" style="white-space:nowrap">' + f(st.total) + '</td>' + tail + '</tr>';
 }
 /* ردیف‌های نسخهٔ v34.39.71 (اقلامِ vatRow) — فقط برای مهاجرت بی‌صدا */
-function ptfVatStripRows(o) {
+function ptfOfferVatStripRows(o) {
   o = o || window._offState || (typeof _offState !== 'undefined' ? _offState : null);
   var removed = 0, i;
   while (o && o.items && (i = ptfVatRowIndex(o.items)) > -1) { o.items.splice(i, 1); removed++; }
   return removed;
 }
-window.ptfVatOn = ptfVatOn;
-window.ptfVatCalc = ptfVatCalc;
-window.ptfVatTotalsRows = ptfVatTotalsRows;
-window.ptfVatStripRows = ptfVatStripRows;
+window.ptfOfferVatOn = ptfOfferVatOn;
+window.ptfOfferVatCalc = ptfOfferVatCalc;
+window.ptfOfferVatTotalsRows = ptfOfferVatTotalsRows;
+window.ptfOfferVatStripRows = ptfOfferVatStripRows;
 
 /* هم‌گام‌سازی خودکار ناحیهٔ جمع‌ها (v34.39.72): مبلغ از اقلام خالص بازمحاسبه و
    ردیف‌های VAT/TOTAL INCL. VAT تازه‌سازی می‌شوند؛ ردیف‌های نسخهٔ ۷۱ هم پاک می‌شوند. */
 function ptfVatSyncAuto(editedIdx) {
   var o = window._offState || (typeof _offState !== 'undefined' ? _offState : null);
   if (!o || !o.items) return 0;
-  var stripped = ptfVatStripRows(o);
+  var stripped = ptfOfferVatStripRows(o);
   if (stripped && typeof offRenderItems === 'function') offRenderItems();
-  if (!ptfVatOn(o)) return 0;
-  var st = ptfVatCalc(o);
+  if (!ptfOfferVatOn(o)) return 0;
+  var st = ptfOfferVatCalc(o);
   if (typeof offRenderTotals === 'function') offRenderTotals();
   return st.amt;
 }
@@ -3365,16 +3369,16 @@ window.offVatDialog = function () {
   var amt = ptfVatAmount(o.items, cur);
   var hasRow = ptfVatRowIndex(o.items) > -1;
   var mode = String(o.vatMode || '');
-  var modeLb = mode === 'row' ? 'محاسبهٔ ' + PTF_VAT_PCT + '٪ در ناحیهٔ جمع‌ها' : (mode === 'clause' ? 'بند متنی در شرایط' : 'هنوز انتخاب نشده');
+  var modeLb = mode === 'row' ? 'محاسبهٔ ' + PTF_OFFER_VAT_PCT + '٪ در ناحیهٔ جمع‌ها' : (mode === 'clause' ? 'بند متنی در شرایط' : 'هنوز انتخاب نشده');
   var brd = function (m) { return mode === m ? 'var(--pri)' : 'var(--brd)'; };
   var curId = escP((cur && cur.id) || 'IRR');
   var html = '<div class="md-b" id="offVatChoiceBox" style="display:grid;z-index:' + (typeof window.ptfTopZIndex === 'function' ? window.ptfTopZIndex() : 2800) + '" onclick="if(event.target===this)this.remove()">' +
     '<div class="md" style="max-width:640px;max-height:92vh;overflow:auto">' +
-      '<h3>🧾 بند ارزش افزوده ' + PTF_VAT_PCT + '٪ — حالت نمایش را انتخاب کنید</h3>' +
+      '<h3>🧾 بند ارزش افزوده ' + PTF_OFFER_VAT_PCT + '٪ — حالت نمایش را انتخاب کنید</h3>' +
       '<div style="background:#f8fafc;border:1px solid var(--brd);border-radius:10px;padding:9px 13px;font-size:12.5px;line-height:2;margin-bottom:10px">' +
         'حالت فعلی: <b>' + escP(modeLb) + '</b><br>' +
         'جمع اقلام (بدون ارزش افزوده): <b dir="ltr">' + escP(ptfVatMoney(goods, cur)) + ' ' + curId + '</b><br>' +
-        'مبلغ ' + PTF_VAT_PCT + '٪: <b dir="ltr" style="color:#b45309">' + escP(ptfVatMoney(amt, cur)) + ' ' + curId + '</b>' +
+        'مبلغ ' + PTF_OFFER_VAT_PCT + '٪: <b dir="ltr" style="color:#b45309">' + escP(ptfVatMoney(amt, cur)) + ' ' + curId + '</b>' +
         (goods > 0 ? '' : '<div style="color:#b45309;margin-top:5px">⚠️ هنوز قیمتی برای اقلام ثبت نشده؛ ردیف با مبلغ ۰ ساخته می‌شود و با ورود قیمت‌ها خودکار به‌روز می‌شود.</div>') +
       '</div>' +
       '<div style="display:grid;gap:9px">' +
@@ -3383,8 +3387,8 @@ window.offVatDialog = function () {
           '<div style="font-size:11.5px;color:#64748b;margin-top:4px;line-height:1.9">جملهٔ کتابخانه در «Terms &amp; Conditions» درج می‌شود؛ جدول اقلام و جمع کل دست‌نخورده می‌ماند: ' + escP(ptfVatMoney(goods, cur)) + ' ' + curId + '</div>' +
         '</label>' +
         '<label data-vat-mode="row" style="display:block;border:2px solid ' + brd('row') + ';border-radius:12px;padding:10px 13px;cursor:pointer" onclick="offVatApply(\'row\')">' +
-          '<b style="font-size:13px">➕ محاسبهٔ ' + PTF_VAT_PCT + '٪ در ناحیهٔ جمع‌ها (زیر قیمت کل — بند متنی حذف می‌شود)</b>' +
-          '<div style="font-size:11.5px;color:#64748b;margin-top:4px;line-height:1.9">در جدول کالاها هیچ ردیفی اضافه نمی‌شود؛ در ناحیهٔ مبلغ و زیر «GRAND TOTAL» دو ردیف می‌آید: «VAT (' + PTF_VAT_PCT + '%)» با مبلغ ' + escP(ptfVatMoney(amt, cur)) + ' ' + curId + ' و «TOTAL INCL. VAT» با ' + escP(ptfVatMoney(goods + amt, cur)) + ' ' + curId + '. بند متنی هم از شرایط حذف می‌شود.' +
+          '<b style="font-size:13px">➕ محاسبهٔ ' + PTF_OFFER_VAT_PCT + '٪ در ناحیهٔ جمع‌ها (زیر قیمت کل — بند متنی حذف می‌شود)</b>' +
+          '<div style="font-size:11.5px;color:#64748b;margin-top:4px;line-height:1.9">در جدول کالاها هیچ ردیفی اضافه نمی‌شود؛ در ناحیهٔ مبلغ و زیر «GRAND TOTAL» دو ردیف می‌آید: «VAT (' + PTF_OFFER_VAT_PCT + '%)» با مبلغ ' + escP(ptfVatMoney(amt, cur)) + ' ' + curId + ' و «TOTAL INCL. VAT» با ' + escP(ptfVatMoney(goods + amt, cur)) + ' ' + curId + '. بند متنی هم از شرایط حذف می‌شود.' +
             (hasRow ? ' <span style="color:#047857">(ردیف قدیمیِ اقلام از نسخهٔ قبل پاک می‌شود)</span>' : '') + '</div>' +
         '</label>' +
       '</div>' +
@@ -3415,7 +3419,7 @@ function offVatUseClause(o) {
     return false;
   }
   var dropped = false;
-  if (typeof ptfVatStripRows === 'function') dropped = ptfVatStripRows(o) > 0;
+  if (typeof ptfOfferVatStripRows === 'function') dropped = ptfOfferVatStripRows(o) > 0;
   var used = offTcUsed();
   if (used.indexOf(idx) < 0) {
     o.terms = o.terms || [];
@@ -3425,7 +3429,7 @@ function offVatUseClause(o) {
     used.push(idx);
   }
   o.vatMode = 'clause';
-  o.vatPct = PTF_VAT_PCT;
+  o.vatPct = PTF_OFFER_VAT_PCT;
   if (typeof offRenderItems === 'function') offRenderItems();
   if (typeof offRenderTotals === 'function') offRenderTotals();
   if (typeof offRenderTerms === 'function') offRenderTerms();
@@ -3439,10 +3443,10 @@ function offVatUseRow(o) {
   /* v34.39.72: هیچ ردیفی به جدول کالاها اضافه نمی‌شود — فقط ناحیهٔ جمع‌ها عوض می‌شود */
   var cur = (typeof offerCurrency === 'function') ? offerCurrency(o) : { id: 'IRR' };
   var removedClause = ptfVatRemoveClause(o);
-  var stripped = ptfVatStripRows(o);          /* ردیف‌های نسخهٔ ۷۱ پاک می‌شوند */
+  var stripped = ptfOfferVatStripRows(o);          /* ردیف‌های نسخهٔ ۷۱ پاک می‌شوند */
   o.vatMode = 'row';
-  o.vatPct = PTF_VAT_PCT;
-  var st = ptfVatCalc(o, cur);
+  o.vatPct = PTF_OFFER_VAT_PCT;
+  var st = ptfOfferVatCalc(o, cur);
   var manual = ptfVatManualRowIndex(o.items);
   if (typeof offRenderItems === 'function') offRenderItems();
   if (typeof offRenderTotals === 'function') offRenderTotals();
@@ -3451,7 +3455,7 @@ function offVatUseRow(o) {
   if (typeof ptfTriggerAutoDraftSave === 'function') { try { ptfTriggerAutoDraftSave(); } catch (eVR) {} }
   if (typeof ptfToast === 'function') {
     var cid = (cur && cur.id) || 'IRR';
-    ptfToast('➕ ارزش افزوده ' + PTF_VAT_PCT + '٪ در جمع‌ها: ' + ptfVatMoney(st.amt, cur) + ' ' + cid +
+    ptfToast('➕ ارزش افزوده ' + PTF_OFFER_VAT_PCT + '٪ در جمع‌ها: ' + ptfVatMoney(st.amt, cur) + ' ' + cid +
       ' — جمع کل با ارزش افزوده: ' + ptfVatMoney(st.total, cur) + ' ' + cid +
       (removedClause ? ' — بند متنی از شرایط حذف شد' : '') +
       (stripped ? ' — ردیف قدیمی اقلام پاک شد' : '') +

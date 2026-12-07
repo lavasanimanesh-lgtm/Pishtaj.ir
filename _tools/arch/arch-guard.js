@@ -288,6 +288,42 @@ var versionReport = (function ruleA6() {
   }
 })();
 
+/* ---------- A12: تداخل نام سراسری بین دو فایل (درسِ v34.39.72) ----------
+   در v34.39.72 هلپرِ ارزش افزودهٔ پیشنهاد `function ptfVatCalc(o, cur)` بود و
+   official-invoice-v2.js هم `window.ptfVatCalc = function (base, pct)` داشت. چون
+   فایل دوم دیرتر لود می‌شود، نسخهٔ اول بی‌صدا دور ریخته شد و همهٔ ردیف‌های جمعِ
+   پیشنهاد صفر نمایش داده شدند. A1 این را نمی‌دید: فقط `window.X = function` را
+   می‌شمارد، نه تعریفِ سادهٔ `function X()` که در اسکریپت کلاسیک هم سراسری است.
+
+   قاعده: هر نامی که در دو فایلِ crm سراسری تعریف شود، تخلف است — مگر آن‌که صریحاً
+   در globals-collision-baseline.json پذیرفته شده باشد. استثنای خودکار نداریم؛
+   «جایگزینی عمدی» هم باید در دفترِ بدهی ثبت شود تا کسی نفهمیده روی دیگری ننویسد.
+   دفتر جدا از arch-baseline.json است: قاعدهٔ تازه، بدهی قدیمی را بی‌صدا پاک نمی‌کند. */
+(function ruleA12() {
+  var accepted = {};
+  try {
+    JSON.parse(fs.readFileSync(path.join(__dirname, 'globals-collision-baseline.json'), 'utf8'))
+      .accepted.forEach(function (sig) { accepted[sig] = 1; });
+  } catch (eLed) { accepted = {}; }
+  var order = loadOrder(), idx = {};
+  order.forEach(function (f, i) { idx[f] = i; });
+  var defs = {};
+  crmFiles().forEach(function (f) {
+    var src = codeOnly(read('crm/' + f)), m;
+    var r1 = /^function\s+([A-Za-z_$][\w$]*)\s*\(/gm;
+    while ((m = r1.exec(src))) { (defs[m[1]] = defs[m[1]] || {})[f] = 1; }
+    var r2 = /^\s{0,2}window\.([A-Za-z_$][\w$]*)\s*=(?!=)/gm;
+    while ((m = r2.exec(src))) { (defs[m[1]] = defs[m[1]] || {})[f] = 1; }
+  });
+  Object.keys(defs).forEach(function (name) {
+    var files = Object.keys(defs[name]);
+    if (files.length < 2) return;
+    files.sort(function (a, b) { return (idx[a] == null ? 9999 : idx[a]) - (idx[b] == null ? 9999 : idx[b]); });
+    var sig = name + ' @ ' + files.join('+');
+    if (!accepted[sig]) add('A12', sig);
+  });
+})();
+
 var RULES = {
   A1: { blocking: true, title: 'بازنویسی خاموش تابع سراسری (نسخهٔ قبلی بدون زنجیره دور ریخته می‌شود)' },
   A2: { blocking: true, title: 'ترتیب شناسه برخلاف قرارداد PTF.id (باید `_id || cd` باشد)' },
@@ -299,7 +335,8 @@ var RULES = {
   A8: { blocking: true, title: 'وصلهٔ زنجیره‌ای بدون انتقال آرگومان (apply(this, arguments))' },
   A9: { blocking: true, title: 'تعریف تکراری یک نام سراسری در همان فایل' },
   A10: { blocking: true, title: 'بایپس لایهٔ داده — localStorage مستقیم بیرون از لایهٔ داده (T0-1)' },
-  A11: { blocking: true, title: 'ناهماهنگی رجیستری فرمان موجودیت کلاینت/سرور (T0-2)' }
+  A11: { blocking: true, title: 'ناهماهنگی رجیستری فرمان موجودیت کلاینت/سرور (T0-2)' },
+  A12: { blocking: true, title: 'تداخل نام سراسری بین دو فایل (تعریف دوباره بدون زنجیره)' }
 };
 var current = {};
 Object.keys(RULES).forEach(function (r) { current[r] = (findings[r] || []).slice().sort(); });
