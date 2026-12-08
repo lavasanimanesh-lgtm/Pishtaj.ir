@@ -632,12 +632,21 @@
         return '<span class="words" style="display:block;font-size:' + fsW + 'pt;font-style:italic;font-weight:400;line-height:1.35;margin-top:.8mm">' + wordsOf(v) + '</span>';
       };
       var vatOn = (typeof ptfOfferVatOn === 'function') && ptfOfferVatOn(o);
-      if (vatOn) {
-        var vst = ptfOfferVatCalc(o, cur);
-        tbody += subRow('Subtotal (excl. VAT)', offerFmtMoney(vst.goods, cur) + ' ' + cur.id, 500, false) +
-          subRow('VAT (' + PTF_OFFER_VAT_PCT + '%)', offerFmtMoney(vst.amt, cur) + ' ' + cur.id, 400, true) +
-          '<tr class="total"><td colspan="' + span + '" class="lft"><b>TOTAL INCL. VAT (' + PTF_OFFER_VAT_PCT + '%)</b>' + wordsBlock(vst.total) + '</td>' +
-            '<td colspan="2" class="num big" style="text-align:right;padding-right:3mm;font-size:' + fsT + 'pt">' + offerFmtMoney(vst.total, cur) + ' ' + cur.id + '</td></tr>';
+      /* v34.39.75 (FREIGHT): هزینهٔ حمل ردیفی مستقل زیر جمع خالص و بالای VAT است و
+         (مطابق عرف فاکتور) جزو پایهٔ ارزش افزوده حساب می‌شود. */
+      var frt = (typeof ptfFreightAmt === 'function') ? ptfFreightAmt(o) : 0;
+      var frtNote = (typeof ptfFreightNote === 'function') ? ptfFreightNote(o) : '';
+      if (vatOn || frt > 0) {
+        var vst = vatOn ? ptfOfferVatCalc(o, cur) : null;
+        var grand = vst ? vst.total : (total + frt);
+        tbody += subRow(vatOn ? 'Subtotal (excl. VAT)' : 'Subtotal', offerFmtMoney(total, cur) + ' ' + cur.id, 500, false);
+        if (frt > 0) {
+          tbody += subRow('Shipping &amp; Handling' + (frtNote ? ' <span style="font-weight:400;color:#6b7280">(' + escP(frtNote) + ')</span>' : ''),
+            offerFmtMoney(frt, cur) + ' ' + cur.id, 400, true);
+        }
+        if (vatOn) tbody += subRow('VAT (' + PTF_OFFER_VAT_PCT + '%)', offerFmtMoney(vst.amt, cur) + ' ' + cur.id, 400, true);
+        tbody += '<tr class="total"><td colspan="' + span + '" class="lft"><b>' + (vatOn ? 'TOTAL INCL. VAT (' + PTF_OFFER_VAT_PCT + '%)' : 'Grand Total') + '</b>' + wordsBlock(grand) + '</td>' +
+            '<td colspan="2" class="num big" style="text-align:right;padding-right:3mm;font-size:' + fsT + 'pt">' + offerFmtMoney(grand, cur) + ' ' + cur.id + '</td></tr>';
       } else {
         tbody += '<tr class="total"><td colspan="' + span + '" class="lft"><b>Grand Total</b>' + wordsBlock(total) + '</td>' +
           '<td colspan="2" class="num big" style="text-align:right;padding-right:3mm;font-size:' + fsT + 'pt">' + offerFmtMoney(total, cur) + ' ' + cur.id + '</td></tr>';

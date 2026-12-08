@@ -471,8 +471,31 @@ var TC_LIBRARY = [
   'Place of Delivery: Seller\'s warehouse, Tehran.',
   'Offer Validity: ____ days from the date of this offer.',
   'Inspection: Material Test Certificates (MTC) will be provided upon request.',
-  'Warranty: 12 months after delivery against manufacturing defects.'
+  'Warranty: 12 months after delivery against manufacturing defects.',
+  /* v34.39.75 (CURRENCY-CLAUSE): آخرین بند فقط «جملهٔ ارز سند» است — متن نهایی هنگام درج
+     از ارز همان پیشنهاد ساخته می‌شود (IRR → «Prices are in IRR (Iranian Rial).») تا سند
+     ارزی هرگز جملهٔ ریالی نگیرد. متن زیر فقط متن پیش‌فرض/جایگزین است. */
+  'Prices are in the offer currency.'
 ];
+
+/* v34.39.75: شناسه و متن بند ارز — جدا از بند VAT (شاخص ۰) تا کاربر بتواند مستقل اضافه کند */
+var TC_CUR_CLAUSE_IDX = TC_LIBRARY.length - 1;
+var TC_CUR_NAME_EN = { IRR: 'Iranian Rial', EUR: 'Euro', USD: 'US Dollar', CNY: 'Chinese Yuan', AED: 'UAE Dirham', GBP: 'British Pound' };
+function ptfTcCurClauseIndex() { return TC_CUR_CLAUSE_IDX; }
+window.ptfTcCurClauseIndex = ptfTcCurClauseIndex;
+function ptfTcCurClauseText(o) {
+  o = o || window._offState || (typeof _offState !== 'undefined' ? _offState : null) || {};
+  var c = (typeof window.offerCurrency === 'function') ? window.offerCurrency(o) : { id: (o.currency || 'IRR') };
+  var id = (c && c.id) || 'IRR';
+  return 'Prices are in ' + id + ' (' + (TC_CUR_NAME_EN[id] || id) + ').';
+}
+window.ptfTcCurClauseText = ptfTcCurClauseText;
+/* برچسب خوانا برای <select> کتابخانه (متن خام بند ارز معنادار نیست) */
+function ptfTcLibLabel(i) {
+  if (+i === TC_CUR_CLAUSE_IDX) return '\uD83D\uDCB1 جملهٔ ارز سند — ' + ptfTcCurClauseText(null);
+  return String(TC_LIBRARY[i] || '').slice(0, 80);
+}
+window.ptfTcLibLabel = ptfTcLibLabel;
 
 function offerSerial(kind) { // server-reserved offer code; no local max fallback
   var k = String(kind || 'CO').toUpperCase();
@@ -1556,11 +1579,26 @@ function offerForm() {
     '<input type="file" id="offXls" accept=".csv,.xlsx,.xls" style="display:none" onchange="offImportFile(this)">' +
     '</div>' +
     '<div id="offItemsWrap" style="overflow-x:auto"></div>' +
+    /* v34.39.75 (FREIGHT): تیک حمل در همان فرم پیشنهاد؛ با روشن‌شدن، فیلد مبلغ و یادداشت باز می‌شود
+       و ردیف «Shipping & Handling» در ناحیهٔ جمع‌ها (زیر جمع خالص، بالای VAT) ظاهر می‌شود. */
+    '<div id="offFreightBar" style="margin:10px 0 4px;background:#f8fafc;border:1px solid var(--brd);border-radius:10px;padding:10px 12px">' +
+      '<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;margin:0">' +
+        '<input type="checkbox" id="offFreightOn"' + ((typeof ptfFreightOn === 'function' ? ptfFreightOn(_offState) : !!(_offState && _offState.freightOn)) ? ' checked' : '') + ' onchange="offFreightToggle(this.checked)" style="width:16px;height:16px;cursor:pointer">' +
+        '🚚 هزینهٔ حمل / تحویل در انبار خریدار <span style="color:#64748b">(Shipping &amp; Handling — ردیفی مستقل زیر جمع خالص و بالای ارزش افزوده)</span>' +
+      '</label>' +
+      '<div id="offFreightFields" style="display:' + ((typeof ptfFreightOn === 'function' ? ptfFreightOn(_offState) : !!(_offState && _offState.freightOn)) ? 'flex' : 'none') + ';gap:10px;flex-wrap:wrap;margin-top:10px">' +
+        '<div class="fld" style="min-width:190px"><label>مبلغ حمل (به ارز سند — ' + escP(((typeof offerCurrency === 'function' ? offerCurrency(_offState) : {id:'IRR'}) || {}).id || 'IRR') + ')</label>' +
+          '<input type="text" inputmode="numeric" data-money="1" data-nohint="1" autocomplete="off" id="offFreightAmt" value="' + escP((+(_offState && _offState.freightAmt) > 0) ? ((typeof offerFmtMoney === 'function') ? offerFmtMoney(+_offState.freightAmt, (typeof offerCurrency === 'function' ? offerCurrency(_offState) : null)) : (+_offState.freightAmt)) : '') + '" oninput="offFreightSet(this.value)" style="direction:ltr" placeholder="0"></div>' +
+        '<div class="fld" style="flex:1;min-width:240px"><label>یادداشت تحویل — انگلیسی، روی سند در پرانتز</label>' +
+          '<input type="text" id="offFreightNote" value="' + escP((_offState && _offState.freightNote) || '') + '" oninput="offFreightNoteSet(this.value)" style="direction:ltr" placeholder="delivery at buyer\'s warehouse"></div>' +
+      '</div>' +
+      '<div style="font-size:11px;color:#64748b;margin-top:7px;line-height:1.9">ردیف حمل در سند زیر «جمع خالص» و بالای «VAT» می‌آید و — مطابق عرف فاکتور — جزو پایهٔ محاسبهٔ ۱۰٪ ارزش افزوده است.</div>' +
+    '</div>' +
     '<h4 class="offer-sec-title">📜 شرایط و ضوابط (Terms &amp; Conditions)</h4>' +
     '<div id="offTermsWrap"></div>' +
     '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' +
     '<select id="offTcLib" style="flex:1;padding:7px;border:1px solid var(--brd);border-radius:8px;direction:ltr;font-size:12px">' +
-    TC_LIBRARY.map(function(t, i){ return '<option value="' + i + '">' + escP(t.slice(0, 80)) + '</option>'; }).join('') +
+    TC_LIBRARY.map(function(t, i){ return '<option value="' + i + '">' + escP((typeof ptfTcLibLabel === 'function') ? ptfTcLibLabel(i) : t.slice(0, 80)) + '</option>'; }).join('') +
     '</select>' +
     '<button type="button" class="bt bt-o" style="font-size:12px" onclick="offAddTermLib()">+ از کتابخانه</button>' +
     '<button type="button" class="bt bt-o" style="font-size:12px" onclick="offAddTerm(\'\')">+ بند دلخواه</button>' +
@@ -2990,6 +3028,10 @@ function offRenderTotals(rowIdx) {
     if (aVat) aVat.textContent = fmt(st.amt);
     var aInc = document.getElementById('offGTInc');
     if (aInc) aInc.textContent = fmt(st.total);
+  } else if (typeof ptfFreightAmt === 'function' && ptfFreightAmt(_offState) > 0) {
+    /* v34.39.75 (FREIGHT): بدون VAT ولی با حمل ⇒ ردیف «TOTAL (GOODS + SHIPPING)» زنده بماند */
+    var aInc2 = document.getElementById('offGTInc');
+    if (aInc2) aInc2.textContent = fmt(ptfVatGoodsTotal(_offState.items) + ptfFreightAmt(_offState));
   }
 }
 
@@ -3254,6 +3296,37 @@ function ptfVatManualRowIndex(items) {
   }
   return -1;
 }
+/* ===== v34.39.75 (FREIGHT): هزینهٔ حمل / تحویل در انبار خریدار =====
+   روی رکورد: freightOn (bool) · freightAmt (مبلغ به ارز سند) · freightNote (یادداشت انگلیسی)
+   قواعد:
+     • ردیف حمل فقط وقتی چاپ می‌شود که تیک روشن باشد و مبلغ > ۰ (ردیف صفر تولید نمی‌شود).
+     • حمل جزو پایهٔ ارزش افزوده است (استاندارد فاکتور: حمل بخشی از بهای فروش).
+     • جای ردیف: زیر جمع خالص و بالای VAT.
+   همهٔ خروجی‌ها (فرم، سند چاپی، پیش‌نمایش، CSV) از همین سه تابع می‌خوانند. */
+function ptfFreightOn(o) {
+  o = o || window._offState || (typeof _offState !== 'undefined' ? _offState : null);
+  return !!(o && o.freightOn);
+}
+function ptfFreightAmt(o) {
+  o = o || window._offState || (typeof _offState !== 'undefined' ? _offState : null);
+  if (!o || !o.freightOn) return 0;
+  var v = +o.freightAmt;
+  return (isFinite(v) && v > 0) ? v : 0;
+}
+function ptfFreightNote(o) {
+  o = o || window._offState || (typeof _offState !== 'undefined' ? _offState : null);
+  return String((o && o.freightNote) || '').trim();
+}
+/* متن انگلیسی ردیف (بدون HTML)؛ یادداشت در پرانتز می‌آید */
+function ptfFreightLabel(o) {
+  var n = ptfFreightNote(o);
+  return 'Shipping & Handling' + (n ? ' (' + n + ')' : '');
+}
+window.ptfFreightOn = ptfFreightOn;
+window.ptfFreightAmt = ptfFreightAmt;
+window.ptfFreightNote = ptfFreightNote;
+window.ptfFreightLabel = ptfFreightLabel;
+
 function ptfVatGoodsTotal(items) {
   var arr = items || [], sum = 0;
   for (var i = 0; i < arr.length; i++) {
@@ -3290,20 +3363,39 @@ function ptfOfferVatCalc(o, cur) {
   o = o || window._offState || (typeof _offState !== 'undefined' ? _offState : null) || {};
   var c = cur || ((typeof offerCurrency === 'function') ? offerCurrency(o) : { id: 'IRR' });
   var goods = ptfVatGoodsTotal(o.items || []);
-  var amt = ptfVatRound(goods * PTF_OFFER_VAT_PCT / 100, c);
-  return { cur: c, goods: goods, amt: amt, total: goods + amt };
+  var freight = (typeof ptfFreightAmt === 'function') ? ptfFreightAmt(o) : 0;   /* v34.39.75: حمل مشمول مالیات */
+  var base = goods + freight;
+  var amt = ptfVatRound(base * PTF_OFFER_VAT_PCT / 100, c);
+  return { cur: c, goods: goods, freight: freight, base: base, amt: amt, total: base + amt };
 }
 /* ردیف‌های HTML ناحیهٔ جمع‌ها (فرم): colspan = خانه‌های برچسب، trail = خانه‌های خالی انتهایی */
 function ptfOfferVatTotalsRows(o, colspan, trail, cur) {
-  if (!ptfOfferVatOn(o)) return '';
-  var st = ptfOfferVatCalc(o, cur);
-  var f = function (v) { return ptfVatMoney(v, st.cur); };
+  o = o || window._offState || (typeof _offState !== 'undefined' ? _offState : null);
+  var st0 = ptfOfferVatCalc(o, cur);
+  var vatOn = ptfOfferVatOn(o);
+  var frt = (typeof ptfFreightAmt === 'function') ? ptfFreightAmt(o) : 0;   /* v34.39.75: ردیف حمل */
+  if (!vatOn && !frt) return '';
+  var f = function (v) { return ptfVatMoney(v, st0.cur); };
   var tail = '';
   for (var t = 0; t < (trail || 0); t++) tail += '<td></td>';
-  return '<tr style="background:#fffbeb"><td colspan="' + colspan + '" style="text-align:left">VAT (' + PTF_OFFER_VAT_PCT + '%)</td>' +
-      '<td id="offVatAmt" style="white-space:nowrap">' + f(st.amt) + '</td>' + tail + '</tr>' +
-    '<tr style="font-weight:800;background:#ecfdf5"><td colspan="' + colspan + '" style="text-align:left">TOTAL INCL. VAT (' + PTF_OFFER_VAT_PCT + '%)</td>' +
-      '<td id="offGTInc" style="white-space:nowrap">' + f(st.total) + '</td>' + tail + '</tr>';
+  var html = '';
+  if (frt) {
+    var note = (typeof ptfFreightNote === 'function') ? ptfFreightNote(o) : '';
+    html += '<tr style="background:#f8fafc"><td colspan="' + colspan + '" style="text-align:left" id="offFrtLb">Shipping &amp; Handling' +
+        (note ? ' <span style="color:#64748b;font-weight:400">(' + escP(note) + ')</span>' : '') + '</td>' +
+      '<td id="offFrtAmt" style="white-space:nowrap">' + f(frt) + '</td>' + tail + '</tr>';
+    if (!vatOn) {
+      html += '<tr style="font-weight:800;background:#ecfdf5"><td colspan="' + colspan + '" style="text-align:left">TOTAL (GOODS + SHIPPING)</td>' +
+        '<td id="offGTInc" style="white-space:nowrap">' + f(st0.goods + frt) + '</td>' + tail + '</tr>';
+    }
+  }
+  if (vatOn) {
+    html += '<tr style="background:#fffbeb"><td colspan="' + colspan + '" style="text-align:left">VAT (' + PTF_OFFER_VAT_PCT + '%)</td>' +
+        '<td id="offVatAmt" style="white-space:nowrap">' + f(st0.amt) + '</td>' + tail + '</tr>' +
+      '<tr style="font-weight:800;background:#ecfdf5"><td colspan="' + colspan + '" style="text-align:left">TOTAL INCL. VAT (' + PTF_OFFER_VAT_PCT + '%)</td>' +
+        '<td id="offGTInc" style="white-space:nowrap">' + f(st0.total) + '</td>' + tail + '</tr>';
+  }
+  return html;
 }
 /* ردیف‌های نسخهٔ v34.39.71 (اقلامِ vatRow) — فقط برای مهاجرت بی‌صدا */
 function ptfOfferVatStripRows(o) {
@@ -3324,7 +3416,8 @@ function ptfVatSyncAuto(editedIdx) {
   if (!o || !o.items) return 0;
   var stripped = ptfOfferVatStripRows(o);
   if (stripped && typeof offRenderItems === 'function') offRenderItems();
-  if (!ptfOfferVatOn(o)) return 0;
+  /* v34.39.75: اسناد دارای هزینهٔ حمل (حتی بدون VAT) هم به هم‌گام‌سازی نیاز دارند */
+  if (!ptfOfferVatOn(o) && (typeof ptfFreightAmt !== 'function' || !ptfFreightAmt(o))) return 0;
   /* v34.39.74: اسنادی که با نسخه‌های ۷۲/۷۳ در حالت جمع‌ها کل بند را از دست داده‌اند
      (نشانه: vatClauseState ثبت نشده) یک‌بار جملهٔ مبنای ارز را برمی‌گردانند. اسناد تازه
      که آگاهانه بدون بند بوده‌اند vatClauseState دارند و دست‌نخورده می‌مانند. */
@@ -3396,6 +3489,28 @@ function ptfVatTrimClause(o) {
   return true;
 }
 window.ptfVatTrimClause = ptfVatTrimClause;
+/* v34.39.75 (VAT-TERMS-KEEP): اگر کاربر حالت «جمع‌ها» را انتخاب کند ولی بند اصلاً در شرایط نباشد
+   (پیش‌فرض قبلی: کل جمله از سند می‌رفت)، جملهٔ مبنای ارز یک‌بار درج می‌شود تا سند بی‌بند نماند.
+   محدود به اسناد ریالی: روی سند ارزی، جملهٔ ریالی تحمیل نمی‌شود و کاربر از کتابخانه
+   بند «جملهٔ ارز سند» را (که ارز-آگاه است) اضافه می‌کند. */
+function ptfVatEnsureBaseClause(o) {
+  var p = ptfVatClauseParts();
+  if (!p || !p.keep) return false;
+  if (!o) return false;
+  var cur = (typeof offerCurrency === 'function') ? offerCurrency(o) : { id: 'IRR' };
+  if (((cur && cur.id) || 'IRR') !== 'IRR') return false;
+  o.terms = o.terms || [];
+  if (ptfVatClauseTermIndex(o) > -1) return false;
+  if (o.terms.indexOf(p.keep) > -1) return false;
+  o.terms.push(p.keep);
+  o.termLib = o.termLib || {};
+  o.termLib[o.terms.length - 1] = p.idx;
+  if (typeof offTcUsed === 'function') { var u = offTcUsed(); if (u.indexOf(p.idx) < 0) u.push(p.idx); }
+  o.vatClauseTrimmed = p.keep;
+  if (typeof offRenderTerms === 'function') offRenderTerms();
+  return true;
+}
+window.ptfVatEnsureBaseClause = ptfVatEnsureBaseClause;
 /* بازگردانی متن کامل بند — اگر کاربر متن کوتاه‌شده را دست‌کاری کرده باشد، بازنویسی نمی‌کنیم */
 function ptfVatRestoreClause(o) {
   var p = ptfVatClauseParts();
@@ -3438,7 +3553,10 @@ window.offVatDialog = function () {
   if (prev) prev.remove();
   var cur = (typeof offerCurrency === 'function') ? offerCurrency(o) : { id: 'IRR' };
   var goods = ptfVatGoodsTotal(o.items);
-  var amt = ptfVatAmount(o.items, cur);
+  /* v34.39.75: حمل جزو پایهٔ مالیات است؛ اعداد دیالوگ هم همان مبنا را نشان می‌دهند */
+  var frt = (typeof ptfFreightAmt === 'function') ? ptfFreightAmt(o) : 0;
+  var vatBase = goods + frt;
+  var amt = (typeof ptfVatRound === 'function') ? ptfVatRound(vatBase * PTF_OFFER_VAT_PCT / 100, cur) : ptfVatAmount(o.items, cur);
   var hasRow = ptfVatRowIndex(o.items) > -1;
   var mode = String(o.vatMode || '');
   var modeLb = mode === 'row' ? 'محاسبهٔ ' + PTF_OFFER_VAT_PCT + '٪ در ناحیهٔ جمع‌ها' : (mode === 'clause' ? 'بند متنی در شرایط' : 'هنوز انتخاب نشده');
@@ -3450,6 +3568,8 @@ window.offVatDialog = function () {
       '<div style="background:#f8fafc;border:1px solid var(--brd);border-radius:10px;padding:9px 13px;font-size:12.5px;line-height:2;margin-bottom:10px">' +
         'حالت فعلی: <b>' + escP(modeLb) + '</b><br>' +
         'جمع اقلام (بدون ارزش افزوده): <b dir="ltr">' + escP(ptfVatMoney(goods, cur)) + ' ' + curId + '</b><br>' +
+        (frt > 0 ? 'هزینهٔ حمل (مشمول ارزش افزوده): <b dir="ltr">' + escP(ptfVatMoney(frt, cur)) + ' ' + curId + '</b><br>' +
+                   'پایهٔ محاسبهٔ ۱۰٪: <b dir="ltr">' + escP(ptfVatMoney(vatBase, cur)) + ' ' + curId + '</b><br>' : '') +
         'مبلغ ' + PTF_OFFER_VAT_PCT + '٪: <b dir="ltr" style="color:#b45309">' + escP(ptfVatMoney(amt, cur)) + ' ' + curId + '</b>' +
         (goods > 0 ? '' : '<div style="color:#b45309;margin-top:5px">⚠️ هنوز قیمتی برای اقلام ثبت نشده؛ ردیف با مبلغ ۰ ساخته می‌شود و با ورود قیمت‌ها خودکار به‌روز می‌شود.</div>') +
       '</div>' +
@@ -3460,7 +3580,9 @@ window.offVatDialog = function () {
         '</label>' +
         '<label data-vat-mode="row" style="display:block;border:2px solid ' + brd('row') + ';border-radius:12px;padding:10px 13px;cursor:pointer" onclick="offVatApply(\'row\')">' +
           '<b style="font-size:13px">➕ محاسبهٔ ' + PTF_OFFER_VAT_PCT + '٪ در ناحیهٔ جمع‌ها (زیر قیمت کل — فقط جملهٔ درصد حذف می‌شود)</b>' +
-          '<div style="font-size:11.5px;color:#64748b;margin-top:4px;line-height:1.9">در جدول کالاها هیچ ردیفی اضافه نمی‌شود؛ در ناحیهٔ مبلغ و زیر «GRAND TOTAL» دو ردیف می‌آید: «VAT (' + PTF_OFFER_VAT_PCT + '%)» با مبلغ ' + escP(ptfVatMoney(amt, cur)) + ' ' + curId + ' و «TOTAL INCL. VAT» با ' + escP(ptfVatMoney(goods + amt, cur)) + ' ' + curId + '. از بند شرایط فقط جملهٔ درصد حذف می‌شود؛ جملهٔ مبنای ارز (Prices are in …) می‌ماند.' +
+          '<div style="font-size:11.5px;color:#64748b;margin-top:4px;line-height:1.9">در جدول کالاها هیچ ردیفی اضافه نمی‌شود؛ در ناحیهٔ مبلغ و زیر «GRAND TOTAL» دو ردیف می‌آید: «VAT (' + PTF_OFFER_VAT_PCT + '%)» با مبلغ ' + escP(ptfVatMoney(amt, cur)) + ' ' + curId + ' و «TOTAL INCL. VAT» با ' + escP(ptfVatMoney(vatBase + amt, cur)) + ' ' + curId + '.' +
+          (frt > 0 ? ' ردیف «Shipping &amp; Handling» بالای VAT می‌ماند.' : '') +
+          ' از بند شرایط فقط جملهٔ درصد حذف می‌شود؛ جملهٔ مبنا (Prices are in …) می‌ماند — اگر بند نبود، همان جمله یک‌بار درج می‌شود.' +
             (hasRow ? ' <span style="color:#047857">(ردیف قدیمیِ اقلام از نسخهٔ قبل پاک می‌شود)</span>' : '') + '</div>' +
         '</label>' +
       '</div>' +
@@ -3518,6 +3640,8 @@ function offVatUseRow(o) {
   /* v34.39.72: هیچ ردیفی به جدول کالاها اضافه نمی‌شود — فقط ناحیهٔ جمع‌ها عوض می‌شود */
   var cur = (typeof offerCurrency === 'function') ? offerCurrency(o) : { id: 'IRR' };
   var trimmedClause = ptfVatTrimClause(o);      /* v34.39.74: فقط جملهٔ درصد حذف می‌شود */
+  /* v34.39.75: اگر بند در شرایط نبود، جملهٔ مبنای ارز یک‌بار درج می‌شود (سند بی‌بند نماند) */
+  if (!trimmedClause && typeof ptfVatEnsureBaseClause === 'function') trimmedClause = ptfVatEnsureBaseClause(o);
   var stripped = ptfOfferVatStripRows(o);      /* ردیف‌های نسخهٔ ۷۱ پاک می‌شوند */
   o.vatMode = 'row';
   o.vatPct = PTF_OFFER_VAT_PCT;
@@ -3551,16 +3675,40 @@ function offSyncTcLib() {
     var idx = +sel.options[i].value;
     var lock = used.indexOf(idx) > -1;
     sel.options[i].disabled = lock;
-    sel.options[i].text = (lock ? '🔒 ' : '') + TC_LIBRARY[idx].slice(0, 80);
+    sel.options[i].text = (lock ? '🔒 ' : '') + ptfTcLibLabel(idx);
   }
   // اگر گزینه انتخابی قفل شد، برو روی اولین آزاد
   if (sel.selectedIndex > -1 && sel.options[sel.selectedIndex].disabled) {
     for (var j = 0; j < sel.options.length; j++) if (!sel.options[j].disabled) { sel.selectedIndex = j; break; }
   }
 }
+/* v34.39.75 (CURRENCY-CLAUSE): درج «جملهٔ ارز سند» — متن از ارز همان پیشنهاد ساخته می‌شود
+   تا سند USD/EUR جملهٔ ریالی نگیرد. قفل کتابخانه مثل بقیهٔ بندها با اندیس کار می‌کند. */
+function offAddTermCurrency() {
+  var o = window._offState || _offState;
+  if (!o) return false;
+  var idx = ptfTcCurClauseIndex();
+  if (offTcUsed().indexOf(idx) > -1) { alert('🔒 این بند قبلاً انتخاب شده است'); return false; }
+  o.terms = o.terms || [];
+  var txt = ptfTcCurClauseText(o);
+  if (o.terms.indexOf(txt) > -1) { alert('🔒 جملهٔ ارز از قبل در شرایط هست'); return false; }
+  o.terms.push(txt);
+  o.termLib = o.termLib || {};
+  o.termLib[o.terms.length - 1] = idx;
+  offTcUsed().push(idx);
+  offRenderTerms();
+  offSyncTcLib();
+  if (typeof ptfTriggerAutoDraftSave === 'function') { try { ptfTriggerAutoDraftSave(); } catch (eTC) {} }
+  if (typeof ptfToast === 'function') ptfToast('💱 جملهٔ ارز سند در شرایط درج شد: ' + txt, 'ok');
+  return true;
+}
+window.offAddTermCurrency = offAddTermCurrency;
+
 function offAddTermLib() {
   var sel = (typeof offEl === 'function') ? offEl('offTcLib') : document.getElementById('offTcLib');
   var i = sel ? +sel.value : -1;
+  /* v34.39.75 (CURRENCY-CLAUSE): بند «جملهٔ ارز» مستقل از VAT و ارز-آگاه درج می‌شود */
+  if (i > -1 && i === ptfTcCurClauseIndex()) { offAddTermCurrency(); return; }
   /* v34.39.71 (OFFER-VAT-MODE): بند ارزش افزوده پیش از درج، حالتش را از کاربر می‌پرسد
      (بند متنی یا ردیف ۱۰٪ در جدول). بندهای دیگر مثل قبل مستقیم درج می‌شوند. */
   if (i > -1 && i === ptfVatClauseIndex()) { window.offVatDialog(); return; }
@@ -3594,6 +3742,64 @@ function offDelTerm(i) {
   offSyncTcLib();
 }
 function offUpdTerm(i, v) { _offState.terms[i] = v; }
+
+/* ===== v34.39.75 (FREIGHT): کنترل‌های فرم و هم‌گام‌سازی با state ===== */
+function ptfFreightRefresh(structural) {
+  var o = window._offState || _offState;
+  if (!o) return;
+  if (structural && typeof offRenderItems === 'function') offRenderItems();
+  var cur = (typeof offerCurrency === 'function') ? offerCurrency(o) : null;
+  var lb = document.getElementById('offFrtLb');
+  if (lb) lb.innerHTML = 'Shipping &amp; Handling' +
+    (ptfFreightNote(o) ? ' <span style="color:#64748b;font-weight:400">(' + escP(ptfFreightNote(o)) + ')</span>' : '');
+  var fa = document.getElementById('offFrtAmt');
+  if (fa) fa.textContent = ptfVatMoney(+o.freightAmt || 0, cur);
+  if (typeof offRenderTotals === 'function') offRenderTotals();
+  if (typeof ptfVatSyncAuto === 'function') ptfVatSyncAuto(-1);
+  if (typeof ptfTriggerAutoDraftSave === 'function') { try { ptfTriggerAutoDraftSave(); } catch (eFR) {} }
+}
+window.ptfFreightRefresh = ptfFreightRefresh;
+
+window.offFreightToggle = function (on) {
+  var o = window._offState || _offState;
+  if (!o) return false;
+  o.freightOn = !!on;
+  var box = document.getElementById('offFreightFields');
+  if (box) box.style.display = o.freightOn ? 'flex' : 'none';
+  if (o.freightOn) {
+    var fa = document.getElementById('offFreightAmt');
+    if (fa) setTimeout(function () { try { fa.focus(); } catch (eFF) {} }, 30);
+  }
+  ptfFreightRefresh(true);
+  return true;
+};
+window.offFreightSet = function (v) {
+  var o = window._offState || _offState;
+  if (!o) return false;
+  o.freightAmt = (typeof ptfNum === 'function') ? ptfNum(v) : (+String(v == null ? '' : v).replace(/[^\d.-]/g, '') || 0);
+  var hadRow = !!document.getElementById('offFrtAmt');
+  ptfFreightRefresh(hadRow !== ((+o.freightAmt || 0) > 0));
+  return true;
+};
+window.offFreightNoteSet = function (v) {
+  var o = window._offState || _offState;
+  if (!o) return false;
+  o.freightNote = String(v == null ? '' : v);
+  ptfFreightRefresh(false);
+  return true;
+};
+/* پیش از ذخیره/چاپ: مقادیر visible به state برگردند (مثل بقیهٔ فیلدهای فرم) */
+window.ptfOfferSyncFreight = function (o) {
+  o = o || window._offState || _offState;
+  if (!o) return o;
+  var cb = document.getElementById('offFreightOn');
+  if (cb) o.freightOn = !!cb.checked;
+  var fa = document.getElementById('offFreightAmt');
+  if (fa) o.freightAmt = (typeof ptfNum === 'function') ? ptfNum(fa.value) : (+String(fa.value).replace(/[^\d.-]/g, '') || 0);
+  var fn = document.getElementById('offFreightNote');
+  if (fn) o.freightNote = String(fn.value || '');
+  return o;
+};
 
 /* v14.2 (US-364): چند مودال هم‌شناسه (مینیمایز modalx / فرم روی فرم) — همیشه آخرین نمونه قابل‌مشاهده هدف رندر است */
 window.offEl = function (id) {
@@ -3630,6 +3836,7 @@ function offMaterializeCurrentDocument() {
   o.dateEn = (typeof ptfJToISO==='function' ? ptfJToISO(((document.getElementById('ofDateJ')||{}).value || '')) : '') || o.dateEn || new Date().toISOString().slice(0, 10); /* v22 audited: انتخاب شمسی، ذخیره ISO */
   if (o.kind === 'CO' || o.kind === 'TC') o.validUntil = (typeof ptfJToISO==='function' ? ptfJToISO(((document.getElementById('ofValidJ')||{}).value || '')) : '') || o.validUntil || defaultValidity(o.dateEn);
   o.sellerContact = ((document.getElementById('ofSeller')||{}).value || '').trim();
+  if (typeof window.ptfOfferSyncFreight === 'function') window.ptfOfferSyncFreight(o); /* v34.39.75 */
   if (o.kind !== 'TO') o.printAs = ((document.getElementById('ofPrintAs') || {}).value) || o.printAs || (o.kind === 'TC' ? 'TC' : 'CO');
   // US-148 AC3: مهر و امضا پیش از ثبت نهایی هم روی خروجی اعمال می‌شود
   o.useSig = !!(document.getElementById('ofUseSig') || {}).checked;
@@ -3864,6 +4071,7 @@ function offerSave() {
     o.validUntil = _vRes.iso || defaultValidity(o.dateEn);
   }
   o.sellerContact = (document.getElementById('ofSeller')||{value:''}).value.trim();
+  if (typeof window.ptfOfferSyncFreight === 'function') window.ptfOfferSyncFreight(o); /* v34.39.75: حمل */
   if (o.kind !== 'TO') o.printAs = ((document.getElementById('ofPrintAs') || {}).value) || o.printAs || (o.kind === 'TC' ? 'TC' : 'CO'); /* v20.1 US-442 */
   if (!o.buyerCd) { alert('کارفرما را انتخاب کنید'); return; }
   var _c = getData('ptf_crm_customers').filter(function(x){ return x.cd === o.buyerCd; })[0];
@@ -4108,7 +4316,22 @@ function offerCsv(no) {
   if (isCO) {
     var total = o.items.reduce(function(s, it){ return s + (+it.qty||0)*(+it.price||0); }, 0);
     rows.push(['', 'GRAND TOTAL', '', '', '', total]);
-    rows.push(['', 'In Words: ' + numToWords(total) + ' Rials']);
+    /* v34.39.75 (FREIGHT): حمل و ارزش افزوده در خروجی CSV/اکسل هم می‌آیند تا با سند یکی باشد */
+    var _frt = (typeof ptfFreightAmt === 'function') ? ptfFreightAmt(o) : 0;
+    if (_frt > 0) {
+      var _frtLb = (typeof ptfFreightLabel === 'function') ? ptfFreightLabel(o) : 'Shipping & Handling';
+      rows.push(['', _frtLb, '', '', '', _frt]);
+    }
+    var _base = total + _frt;
+    if (typeof ptfOfferVatOn === 'function' && ptfOfferVatOn(o)) {
+      var _st = ptfOfferVatCalc(o);
+      rows.push(['', 'VAT (' + PTF_OFFER_VAT_PCT + '%)', '', '', '', _st.amt]);
+      rows.push(['', 'TOTAL INCL. VAT (' + PTF_OFFER_VAT_PCT + '%)', '', '', '', _st.total]);
+      rows.push(['', 'In Words: ' + numToWords(_st.total) + ' Rials']);
+    } else {
+      if (_frt > 0) rows.push(['', 'TOTAL (GOODS + SHIPPING)', '', '', '', _base]);
+      rows.push(['', 'In Words: ' + numToWords(_base) + ' Rials']);
+    }
   }
   var csv = '\uFEFF' + rows.map(function(r){ return r.map(function(c){ return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
   var a = document.createElement('a');
@@ -4166,6 +4389,15 @@ function offerPrintObj(o) {
     }
   });
   if (isCO) {
+    /* v34.39.75 (FREIGHT): ردیف حمل پیش از جمع نهایی (پیش‌نمایش داخلی) */
+    var _frt = (typeof ptfFreightAmt === 'function') ? ptfFreightAmt(o) : 0;
+    var _frtNote = (typeof ptfFreightNote === 'function') ? ptfFreightNote(o) : '';
+    if (_frt > 0) {
+      tbody += '<tr><td colspan="' + (8 + ec.length) + '" class="lft">Shipping &amp; Handling' +
+        (_frtNote ? ' <span style="color:#555">(' + escP(_frtNote) + ')</span>' : '') + '</td>' +
+        '<td colspan="2" class="num">' + moneyPrint(_frt) + '</td></tr>';
+    }
+    total += _frt;   /* جمع نهایی = کالا + حمل */
     tbody += '<tr class="total"><td colspan="' + (8 + ec.length) + '" class="lft"><b>Total</b> &nbsp;<span class="words">' + numToWords(total) + ' Iranian Rials</span></td>' +
       '<td colspan="2" class="num big">' + moneyPrint(total) + ' IRR</td></tr>';
   }
