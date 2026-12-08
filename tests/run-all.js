@@ -12,7 +12,8 @@ const ALL = [
   'test-rfq-scope',         // گام ۵: هستهٔ وضعیت خارج از حوزه
   'test-rfq-ui',            // گام ۶: مسیرهای کاربری (ویرایش/مشاهده/کانبان/خروجی)
   'test-offer-vat',         // گام ۷: بند ارزش افزوده ۱۰٪ — بند متنی یا ردیف جداگانه
-  'test-offer-vat-boot'     // گام ۷ (بوت کامل): ترتیب واقعی اسکریپت‌ها — تداخل نام سراسری
+  'test-offer-vat-boot',    // گام ۷ (بوت کامل): ترتیب واقعی اسکریپت‌ها — تداخل نام سراسری
+  'test-offer-freight'      // گام ۸: هزینهٔ حمل (Shipping & Handling) + بند ارز سند
 ];
 const suites = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 

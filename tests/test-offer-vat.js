@@ -216,8 +216,15 @@ test('۷-ل) قفل کتابخانه: درج ← ✕ ← انتخاب دوبار
   ctx.w.offDelTerm(0);
   eq(ctx.st.tcUsed.indexOf(idx), -1, 'قفل آزاد شد');
   pickVatClause(ctx); ctx.w.offVatApply('row');
-  eq(ctx.st.terms.length, 0, 'بندی برای کوتاه‌شدن نبود (کاربر خودش حذف کرده بود)');
+  /* v34.39.75: اگر بند در شرایط نباشد، جملهٔ مبنای ارز یک‌بار برمی‌گردد تا سند بی‌بند نماند */
+  eq(ctx.st.terms.length, 1, 'جملهٔ مبنا یک‌بار بازگردانده شد');
+  eq(ctx.st.terms[0], 'Prices are in IRR (Iranian Rial).', 'فقط جملهٔ ارز، بدون جملهٔ درصد');
+  eq(ctx.st.tcUsed.indexOf(idx) > -1, true, 'قفل کتابخانه دوباره بسته شد');
   eq(totals(ctx).inc, '220,000,000', 'جمع کل با ۱۰٪ فعال شد');
+  /* حذف دستیِ آگاهانه با ✕ دیگر در هم‌گام‌سازی‌های بعدی برگردانده نمی‌شود */
+  ctx.w.offDelTerm(0);
+  ctx.w.ptfVatSyncAuto(-1);
+  eq(ctx.st.terms.length, 0, 'حذف آگاهانهٔ کاربر پایدار است');
 });
 
 test('۷-م) موتور حاشیهٔ سود دست‌نخورده می‌ماند (هیچ قلم ساختگی وجود ندارد)', () => {
