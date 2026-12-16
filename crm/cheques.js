@@ -886,6 +886,11 @@
       .then(function (r) { return r.json(); }).then(cb).catch(function () { cb({ ok: false, error: 'عدم دسترسی به سرور AI' }); });
   }
   window.chAiOpen = function () {
+    /* v34.39.76 (GUAR-BEN): این دستیار قدیمی هیچ فراخوانندهٔ UI ندارد و قواعدش با
+       دستیار زنده (ptfChAi* در cheque-panel.js) واگرا شده بود. برای اینکه هیچ مسیر
+       ثبتی نسخهٔ دومِ قواعد (بدون کنترل ذی‌نفع ضمانت) را اجرا نکند، chAiOpen فقط
+       دستیار زنده را باز می‌کند؛ توابع بعدی برای سازگاری تاریخی باقی مانده‌اند. */
+    if (typeof window.ptfChequeAiOpen === 'function') { window.ptfChequeAiOpen('issued'); return; }
     var html = '<div class="md-b" id="chAiDlg" style="display:grid;z-index:2200" onclick="if(event.target===this)this.remove()"><div class="md" style="max-width:640px;max-height:92vh;overflow:auto">' +
       '<h3>🤖 دستیار ورود چک</h3><div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#5b21b6;margin-bottom:10px">عکس/PDF چک یا متن مشخصات چک را بدهید؛ سیستم شماره صیاد، مبلغ، تاریخ سررسید شمسی، در وجه و بانک را استخراج می‌کند. ثبت نهایی فقط پس از تایید شما انجام می‌شود.</div>' +
       '<input type="file" id="chAiFile" accept=".pdf,.jpg,.jpeg,.png,.webp" style="display:none" onchange="chAiFileGo(this)"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bt" onclick="document.getElementById(\'chAiFile\').click()">📎 عکس/PDF چک</button><button class="bt bt-o" onclick="chAiTextBox()">📝 ورود متن</button></div>' +

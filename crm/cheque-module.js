@@ -314,6 +314,22 @@
     if (sayad && !rec.cd && window.ptfChequeSayadReserved(sayad)) {
       return { ok: false, why: 'sayad_locked', error: '⛔ شماره صیاد ' + sayad + ' قبلاً ثبت/قفل شده است و قابلیت ثبت مجدد ندارد.' };
     }
+    /* v34.39.76 (GUAR-BEN): گاردِ تک‌نقطه‌ای ضمانت — هیچ مسیر ثبتی (دستیار، فرم
+       استاندارد، دیالوگ‌های قدیمی) نباید ضمانت را با «ذی‌نفع تأمین‌کننده» ذخیره کند.
+       چک ضمانت اثر مالی ندارد (guarantee_no_finance)، پس supplierCd روی آن صرفاً
+       دادهٔ غلط و برچسب غلط «تأمین‌کننده» در فهرست/چاپ است. ذی‌نفع در نبود متن
+       دستی، از کارفرمای پروندهٔ فروش مشتق می‌شود. */
+    if (rec.kind === 'guarantee' || (rec.guarType && rec.guarType !== 'finance')) {
+      rec = Object.assign({}, rec);
+      delete rec.supplierCd;
+      delete rec.supplierName;
+      if (!rec.toWhom && rec.dealCd && typeof window.ptfChequeDealBeneficiary === 'function') {
+        var ben = window.ptfChequeDealBeneficiary(rec.dealCd);
+        if (ben.name) rec.toWhom = ben.name;
+        if (ben.custCd && !rec.custCd) rec.custCd = ben.custCd;
+        if (!rec.dealLabel && ben.dealLabel) rec.dealLabel = ben.dealLabel;
+      }
+    }
     var r = _origChequeCreate(dir, rec);
     if (r && r.cd && sayad) window.ptfChequeReserveSayad(sayad);
     return r;
@@ -401,6 +417,35 @@
     } catch (e) {}
     return out;
   };
+  /* v34.39.76 (GUAR-BEN): ذی‌نفع چک ضمانت = کارفرمای پروندهٔ فروش برنده.
+     چک ضمانت (پیش‌پرداخت/حسن انجام کار) در وجه کارفرما صادر می‌شود و ذی‌نفع آن
+     از پروندهٔ برنده قطعی است؛ بنابراین نه «تامین‌کننده دارای مطالبه» معنا دارد و نه
+     انتخاب دستی. رکوردهای deal همیشه buyerCo (نام) دارند و گاهی buyerCd؛ تطبیق با
+     dealNormName همان الگوی ptfChequeCustOptions است. */
+  window.ptfChequeDealBeneficiary = function (dealCd) {
+    var out = { name: '', custCd: '', dealLabel: '' };
+    try {
+      if (!dealCd) return out;
+      var d = (getData('ptf_crm_deals') || []).filter(function (x) { return x && x.cd === dealCd; })[0];
+      if (!d) return out;
+      out.name = String(d.buyerCo || d.buyer || '').trim();
+      out.custCd = String(d.buyerCd || '');
+      out.dealLabel = (d.inqNo || d.cd || '') + (out.name ? ' — ' + out.name : '');
+      if ((!out.custCd || !out.name) && (out.name || out.custCd)) {
+        var custs = getData('ptf_crm_customers') || [];
+        var hit = custs.filter(function (c) {
+          if (!c || !c.cd) return false;
+          if (out.custCd && c.cd === out.custCd) return true;
+          return out.name && dealNormName(c.co || c.nm) === dealNormName(out.name);
+        })[0];
+        if (hit) {
+          if (!out.custCd) out.custCd = hit.cd;
+          if (!out.name) { out.name = String(hit.co || hit.nm || hit.cd); out.dealLabel = (d.inqNo || d.cd || '') + ' — ' + out.name; }
+        }
+      }
+    } catch (e) {}
+    return out;
+  };
   /* تامین‌کنندگانی که از ما مطالبه دارند (بدهی باز شرکت = مجموع فاکتورهای خرید باز − پرداخت‌ها > 0) */
   window.ptfChequeSupOptions = function () {
     var out = [];
@@ -435,9 +480,13 @@
     } catch (e) {}
     return out;
   };
-  /* برچسب دسته ذینفع برای نمایش در جدول‌ها — v33.8.0: ثالث (چک شخص/شرکت دیگر) */
+  /* برچسب دسته ذینفع برای نمایش در جدول‌ها — v33.8.0: ثالث (چک شخص/شرکت دیگر)
+     v34.39.76 (GUAR-BEN): ضمانت هرگز «تأمین‌کننده» نیست؛ ذی‌نفعش کارفرمای پرونده
+     است. رکوردهای قدیمیِ آلوده (ضمانت با supplierCd) هم باید «کارفرما» دیده شوند
+     تا برچسب غلط تکرار نشود. */
   window.ptfChequePartyKind = function (rec) {
     rec = rec || {};
+    if (rec.kind === 'guarantee') return (rec.custCd || rec.sourceCustomerCd) ? 'ben' : 'other';
     if (rec.supplierCd) return 'sup';
     if (rec.custCd || rec.sourceCustomerCd) return 'cust';
     if (rec.thirdParty) return 'third';
@@ -445,7 +494,7 @@
   };
   window.ptfChequePartyKindLabel = function (rec) {
     var k = window.ptfChequePartyKind(rec);
-    return k === 'sup' ? 'تامین‌کننده' : k === 'cust' ? 'مشتری' : k === 'third' ? 'ثالث' : 'سایر';
+    return k === 'sup' ? 'تامین‌کننده' : k === 'cust' ? 'مشتری' : k === 'third' ? 'ثالث' : k === 'ben' ? 'کارفرما (ذی‌نفع ضمانت)' : 'سایر';
   };
   /* فاکتورهای باز یک مشتری (دارای مانده) — برای چک وارده */
   window.ptfChequeOpenInvoicesOf = function (custCd) {
@@ -544,6 +593,8 @@
     patch = patch || {};
     Object.keys(patch).forEach(function (k) { if (patch[k] !== undefined) st.rec[k] = patch[k]; });
     if (patch.dueISO) st.rec.dueFa = (typeof ptfISOToJ === 'function') ? ptfISOToJ(patch.dueISO) : patch.dueISO;
+    /* v34.39.76 (GUAR-BEN): ویرایش هم نباید ضمانت را به «ذی‌نفع تأمین‌کننده» برگرداند. */
+    if (st.rec.kind === 'guarantee') { delete st.rec.supplierCd; delete st.rec.supplierName; }
     /* برای حل conflict بین دو دستگاه، زمان هر ویرایش (به‌ویژه files) باید عوض شود؛
        `t` فقط زمان ایجاد بود و باعث server-wins کاذب می‌شد. */
     st.rec.updatedAtISO = new Date().toISOString();

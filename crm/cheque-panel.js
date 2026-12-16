@@ -43,6 +43,8 @@
   function partyBadge(c) {
     var k = typeof window.ptfChequePartyKind === 'function' ? window.ptfChequePartyKind(c) : 'other';
     if (k === 'sup') return '<span class="bd cheque-party-badge cheque-party-sup">تأمین‌کننده</span>';
+    /* v34.39.76: ضمانت → ذی‌نفع همان کارفرماست؛ بَج «تأمین‌کننده» برای ضمانت غلط بود. */
+    if (k === 'ben') return '<span class="bd cheque-party-badge cheque-party-cust">کارفرما</span>';
     if (k === 'cust') return '<span class="bd cheque-party-badge cheque-party-cust">مشتری</span>';
     if (k === 'third') return '<span class="bd cheque-party-badge cheque-party-third">ثالث</span>';
     return '<span class="bd cheque-party-badge cheque-party-other">سایر</span>';
@@ -215,9 +217,9 @@
       '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:10px 12px;font-size:12px;color:#0c4a6e;line-height:2;margin-bottom:10px">' +
       (isR
         ? 'چک دریافتی: ذی‌نفع/صادرکننده را از «مشتریان دارای پرونده فروش باز» یا «سایر» انتخاب کنید. اگر فاکتور باز انتخاب شود، همان لحظه از مطالبات کسر می‌شود؛ بدون فاکتور، چک در گردش می‌ماند و با «وصول» اثر مالی می‌گیرد.'
-        : 'چک صادره: ذی‌نفع را از «تامین‌کنندگان دارای مطالبه از ما» یا «سایر» انتخاب کنید. چک مالی همان لحظه روی بدهی تامین‌کننده اثر می‌گذارد؛ چک ضمانت اثر مالی ندارد؛ ضمانت شرکت در مناقصه می‌تواند مستقل از پرونده فروش ثبت شود.') +
+        : 'چک صادره: برای چک <b>مالی</b> ذی‌نفع را از «تامین‌کنندگان دارای مطالبه از ما» یا «سایر» انتخاب کنید (اثر مالی همان لحظه). برای <b>چک ضمانت</b> انتخاب تأمین‌کننده لازم نیست: ذی‌نفع از کارفرمای پروندهٔ فروش خوانده می‌شود و اثر مالی ندارد؛ ضمانت شرکت در مناقصه می‌تواند مستقل از پرونده فروش (با نام دستگاه مناقصه‌گر) ثبت شود.') +
       '</div>' +
-      '<div class="fr"><div class="fld"><label>نوع ذی‌نفع *</label><select id="ptfChNParty" onchange="ptfChNPartyUi()">' +
+      '<div class="fr"><div class="fld"><label id="ptfChNPartyLab">نوع ذی‌نفع *</label><select id="ptfChNParty" onchange="ptfChNPartyUi()">' +
       (isR
         ? '<option value="cust">🤝 مشتری (دارای پرونده باز)</option><option value="third">🪪 ثالث (چک شخص/شرکت دیگر)</option><option value="other">👤 سایر</option>'
         : '<option value="sup">🏭 تامین‌کننده (دارای مطالبه)</option><option value="other">👤 سایر</option>') +
@@ -236,7 +238,7 @@
           '<option value="guarantee">🛡 ضمانت / سپرده</option></select></div>' +
           '<div class="fld" id="ptfChNGuarWrap" style="display:none"><label>نوع ضمانت</label><select id="ptfChNGuarType" onchange="ptfChNKindUi()">' +
           '<option value="advance">ضمانت پیش‌پرداخت</option><option value="performance">ضمانت حسن انجام کار</option><option value="bid">ضمانت شرکت در مناقصه (مستقل)</option><option value="other">سایر</option></select></div></div>' +
-          '<div class="fld" id="ptfChNDealWrap" style="display:none"><label>پرونده فروش (برای پیش‌پرداخت/حسن انجام کار)</label><select id="ptfChNDeal"><option value="">— انتخاب پرونده فروش —</option></select></div>') +
+          '<div class="fld" id="ptfChNDealWrap" style="display:none"><label>پرونده فروش (برای پیش‌پرداخت/حسن انجام کار)</label><select id="ptfChNDeal" onchange="ptfChNBenPrefill()"><option value="">— انتخاب پرونده فروش —</option></select></div>') +
       '<div class="fld"><label>بابت / یادداشت</label><input id="ptfChNNote"></div>' +
       (!isR ? '<div class="fld" id="ptfChNOpexWrap" style="display:none"></div>' : '') +
       '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">' +
@@ -281,7 +283,11 @@
       else if (v === 'third') html = '<label>نام ثالث (صادرکننده چک) *</label><input id="ptfChNThird" placeholder="نام شخص/شرکت ثالث — بدون پرونده">';
       else html = '<label>نام ذی‌نفع (سایر) *</label><input id="ptfChNOther">';
     } else {
+      /* v34.39.76 (GUAR-BEN): در ضمانت، ذی‌نفع کارفرمای پرونده است — «تامین‌کننده
+         دارای مطالبه» معنا ندارد و فیلدش نباید ستاره‌دار و اجباری بماند. */
+      var gk = v !== 'sup' && ((document.getElementById('ptfChNKind') || {}).value === 'guarantee');
       if (v === 'sup') html = '<label>تامین‌کننده (ذی‌نفع) *</label><select id="ptfChNSup">' + (window._ptfChNSupOpts || '') + '</select>';
+      else if (gk) html = '<label>ذی‌نفع ضمانت (کارفرما / دستگاه مناقصه‌گر) *</label><input id="ptfChNOther" placeholder="از پرونده فروش خودکار پر می‌شود — قابل اصلاح">';
       else html = '<label>نام ذی‌نفع (سایر) *</label><input id="ptfChNOther">';
     }
     wrap.innerHTML = html;
@@ -297,8 +303,40 @@
     var needDeal = g && gt !== 'bid'; /* ضمانت شرکت در مناقصه می‌تواند مستقل از پرونده فروش باشد. */
     var w1 = document.getElementById('ptfChNGuarWrap'); if (w1) w1.style.display = g ? '' : 'none';
     var w2 = document.getElementById('ptfChNDealWrap'); if (w2) w2.style.display = needDeal ? '' : 'none';
+    /* v34.39.76 (GUAR-BEN): با انتخاب ضمانت، «نوع ذی‌نفع» قفل و روی «سایر» می‌رود و
+       فیلد متنی، ذی‌نفع ضمانت (کارفرما) را از پرونده می‌گیرد؛ تأمین‌کننده فقط برای
+       چک مالی است. اعتبارسنجی commit هم نوع‌آگاه شد. */
+    if (!(window._ptfChNFormDir === 'received')) {
+      var pSel = document.getElementById('ptfChNParty');
+      var pLab = document.getElementById('ptfChNPartyLab');
+      var wasLocked = !!(pSel && pSel.disabled);
+      if (pSel) {
+        if (g) { pSel.value = 'other'; pSel.disabled = true; }
+        else { pSel.disabled = false; if (wasLocked) pSel.value = 'sup'; /* بازگشت به مسیر مالی */ }
+      }
+      if (pLab) pLab.textContent = g ? 'نوع ذی‌نفع (ضمانت: خودکار از پرونده)' : 'نوع ذی‌نفع *';
+      if ((g || wasLocked) && typeof window.ptfChNPartyUi === 'function') window.ptfChNPartyUi();
+    }
     if (needDeal && typeof window.ptfChNDealReload === 'function') window.ptfChNDealReload();
+    if (g && typeof window.ptfChNBenPrefill === 'function') window.ptfChNBenPrefill();
     window.ptfChNOpexReload();
+  };
+  /* v34.39.76 (GUAR-BEN): پیش‌پر کردن نام ذی‌نفع از کارفرمای پروندهٔ فروش برنده.
+     فقط وقتی فیلد خالی است (متن دستی کاربر بازنویسی نمی‌شود) و برای ضمانت مناقصه
+     (bid) که پرونده ندارد، کاری نمی‌کند. */
+  window.ptfChNBenPrefill = function () {
+    try {
+      var kind = ((document.getElementById('ptfChNKind') || {}).value || 'finance');
+      if (kind !== 'guarantee') return;
+      var gt = ((document.getElementById('ptfChNGuarType') || {}).value || 'advance');
+      if (gt === 'bid') return;
+      var inp = document.getElementById('ptfChNOther');
+      if (!inp || String(inp.value || '').trim()) return;
+      var dCd = ((document.getElementById('ptfChNDeal') || {}).value || '');
+      if (!dCd || typeof window.ptfChequeDealBeneficiary !== 'function') return;
+      var b = window.ptfChequeDealBeneficiary(dCd);
+      if (b && b.name) inp.value = b.name;
+    } catch (e) {}
   };
   window.ptfChNDealReload = function () {
     var sel = document.getElementById('ptfChNDeal'); if (!sel) return;
@@ -408,6 +446,24 @@
         toWhom = ((document.getElementById('ptfChNOther') || {}).value || '').trim();
         if (!toWhom) { alert('نام ذی‌نفع الزامی است'); return; }
       }
+    } else if (((document.getElementById('ptfChNKind') || {}).value || 'finance') === 'guarantee') {
+      /* v34.39.76 (GUAR-BEN): ضمانت ذی‌نفع تأمین‌کننده ندارد. ذی‌نفع یا از پرونده
+         مشتق می‌شود (پیش‌پرداخت/حسن انجام کار/سایر) یا متن آزاد است (مناقصه). */
+      var gtEarly = ((document.getElementById('ptfChNGuarType') || {}).value || 'advance');
+      var dealEarly = ((document.getElementById('ptfChNDeal') || {}).value || '');
+      var typedBen = ((document.getElementById('ptfChNOther') || {}).value || '').trim();
+      var benEarly = (dealEarly && typeof window.ptfChequeDealBeneficiary === 'function') ? window.ptfChequeDealBeneficiary(dealEarly) : { name: '', custCd: '' };
+      supCd = ''; /* ضمانت هرگز supplierCd ذخیره نمی‌کند */
+      if (gtEarly !== 'bid') {
+        if (!dealEarly) { alert('⛔ برای ضمانت پیش‌پرداخت، حسن انجام کار یا سایر، انتخاب پرونده فروش الزامی است. ضمانت شرکت در مناقصه می‌تواند مستقل ثبت شود.'); return; }
+        if (!benEarly.name) { alert('⛔ ذی‌نفع از پرونده فروش استخراج نشد (پروندهٔ برنده خریدار ثبت‌شده ندارد) — نام ذی‌نفع را دستی وارد کنید.'); return; }
+        if (typedBen && typedBen !== benEarly.name && !confirm('نام ذی‌نفع («' + typedBen + '») با کارفرمای پرونده («' + benEarly.name + '») متفاوت است. با «' + typedBen + '» ثبت شود؟')) return;
+        toWhom = typedBen || benEarly.name;
+        custCd = benEarly.custCd || '';
+      } else {
+        if (!typedBen) { alert('نام دستگاه مناقصه‌گر (ذی‌نفع ضمانت) الزامی است'); return; }
+        toWhom = typedBen;
+      }
     } else {
       if (partyKind === 'sup') {
         supCd = ((document.getElementById('ptfChNSup') || {}).value || '');
@@ -434,7 +490,7 @@
         var rec = {
           no: no, sayad: no, amt: amt, kind: kind, guarType: guarType, dealCd: dealCd,
           dealLabel: deal ? ((deal.inqNo || deal.cd) + ' — ' + (deal.buyerCo || '')) : '',
-          toWhom: toWhom, supplierCd: supCd || undefined, bank: bank || (book ? book.bank : ''), branch: book ? book.branch : '',
+          toWhom: toWhom, custCd: custCd || undefined, bank: bank || (book ? book.bank : ''), branch: book ? book.branch : '',
           note: note, dueISO: dueISO, dueFa: dueISO && typeof window.ptfISOToJ === 'function' ? window.ptfISOToJ(dueISO) : dueRaw,
           ownership: 'company', files: window._ptfChNFiles || [],
           bookCd: book ? book.cd : '', series: book ? (book.series || '') : '',
@@ -962,7 +1018,7 @@ window.ptfChequeAiOpen = function (direction) {
     '<div class="fld" style="max-width:280px;margin-bottom:8px"><label>نوع چک</label><select id="ptfChAiDirSel" onchange="ptfChAiDirChange(this.value)">' +
     '<option value="received"' + (dir === 'received' ? ' selected' : '') + '>📥 چک وارده (دریافتی از مشتری/ثالث)</option>' +
     '<option value="issued"' + (dir === 'issued' ? ' selected' : '') + '>🏢 چک صادره (پرداخت/ضمانت شرکت)</option></select></div>' +
-    '<div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#5b21b6;margin-bottom:10px">عکس/PDF چک را بدهید؛ سیستم شناسه صیادی، مبلغ، تاریخ و ذینفع را می‌خواند. اگر موردی ناقص بود، از فهرست تامین‌کننده/مشتری انتخاب کنید یا دستی وارد کنید. ثبت نهایی فقط پس از تایید شما.</div>' +
+    '<div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#5b21b6;margin-bottom:10px">عکس/PDF چک را بدهید؛ سیستم شناسه صیادی، مبلغ، تاریخ و ذینفع را می‌خواند. اگر موردی ناقص بود، از فهرست تامین‌کننده/مشتری انتخاب کنید یا دستی وارد کنید. برای <b>چک ضمانت</b> ذی‌نفع از کارفرمای پروندهٔ فروش خوانده می‌شود (انتخاب تأمین‌کننده لازم نیست). ثبت نهایی فقط پس از تایید شما.</div>' +
     '<input type="file" id="ptfChAiFile" accept=".pdf,.jpg,.jpeg,.png,.webp" style="display:none" onchange="ptfChAiFileGo(this)">' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bt" onclick="document.getElementById(\'ptfChAiFile\').click()">📎 عکس/PDF چک</button><button class="bt bt-o" onclick="ptfChAiTextBox()">📝 ورود متن</button></div>' +
     '<div id="ptfChAiStatus" style="margin-top:10px;font-size:12.5px;color:#64748b"></div>' +
@@ -1030,9 +1086,12 @@ window.ptfChAiRender = function (c, fileObj) {
     (dir === 'received'
       ? '<div class="fr"><div class="fld"><label>نوع ذی‌نفع</label><select id="ptfChAiParty" onchange="ptfChAiPartyUi()"><option value="cust">🤝 مشتری (پرونده باز)</option><option value="third">🪪 ثالث (چک شخص/شرکت دیگر)</option><option value="other">👤 سایر</option></select></div><div class="fld" id="ptfChAiPartyWrap" style="min-width:240px"></div></div>' +
         '<div class="fld" id="ptfChAiInvWrap" style="display:none"><label>فاکتور باز (اختیاری — کسر از مطالبات)</label><select id="ptfChAiInv"><option value="">— بدون فاکتور (در گردش) —</option></select></div>'
-      : '<div class="fld"><label>تامین‌کننده (ذینفع) *</label><select id="ptfChAiSup">' + supOpts + '</select></div>' +
+      /* v34.39.76 (GUAR-BEN): فیلد «تامین‌کننده (ذینفع)» فقط برای چک مالی است؛
+         در ضمانت پنهان/غیرفعال و ذی‌نفع از کارفرمای پرونده مشتق می‌شود. */
+      : '<div class="fld" id="ptfChAiSupWrap"><label>تامین‌کننده (ذینفع) *</label><select id="ptfChAiSup">' + supOpts + '</select></div>' +
+        '<div class="fld" id="ptfChAiBenWrap" style="display:none"><label>ذی‌نفع ضمانت (کارفرما) <span id="ptfChAiBenStar" style="color:#dc2626">*</span></label><input id="ptfChAiBen" readonly style="background:#f8fafc" placeholder="با انتخاب پرونده فروش خودکار پر می‌شود"><label id="ptfChAiBenOvLab" style="display:block;font-weight:400;font-size:12px;margin-top:4px;color:#475569"><input type="checkbox" id="ptfChAiBenOv" onchange="ptfChAiBenUi()"> ذی‌نفع متفاوت است (ورود دستی — با هشدار)</label></div>' +
         '<div class="fld" id="ptfChAiGuarWrap" style="display:none"><label>نوع ضمانت</label><select id="ptfChAiGuarType" onchange="ptfChAiKindUi()"><option value="advance">ضمانت پیش‌پرداخت</option><option value="performance">ضمانت حسن انجام کار</option><option value="bid">ضمانت شرکت در مناقصه</option><option value="other">سایر</option></select></div>' +
-        '<div class="fld" id="ptfChAiDealWrap" style="display:none"><label>پرونده فروش (برای پیش‌پرداخت/حسن انجام کار)</label><select id="ptfChAiDeal"><option value="">— انتخاب پرونده فروش —</option></select></div>') +
+        '<div class="fld" id="ptfChAiDealWrap" style="display:none"><label>پرونده فروش (برای پیش‌پرداخت/حسن انجام کار)</label><select id="ptfChAiDeal" onchange="ptfChAiDealPicked()"><option value="">— انتخاب پرونده فروش —</option></select></div>') +
     '<div class="fld"><label>📎 کپی چک (اختیاری — ضمیمه شود)</label><div id="ptfChAiUp" style="min-height:40px;border:1.5px dashed var(--brd);border-radius:10px;padding:8px;background:#f8fafc"></div></div>' +
     '<div class="fld"><label>یادداشت</label><input id="ptfChAiNote" value="' + escP(c.note || '') + '"></div>' +
     '<button class="bt" style="margin-top:6px" onclick="ptfChAiCommit()">✅ ثبت چک</button></div>';
@@ -1052,8 +1111,58 @@ window.ptfChAiKindUi = function () {
   var needDeal = g && gt !== 'bid'; /* ضمانت شرکت در مناقصه مستقل از پرونده فروش است. */
   var w1 = document.getElementById('ptfChAiGuarWrap'); if (w1) w1.style.display = g ? '' : 'none';
   var w2 = document.getElementById('ptfChAiDealWrap'); if (w2) w2.style.display = needDeal ? '' : 'none';
+  /* v34.39.76 (GUAR-BEN): ذی‌نفع ضمانت «تامین‌کننده دارای مطالبه» نیست — کارفرمای
+     پرونده است. فیلد تأمین‌کننده برای ضمانت پنهان و غیرفعال می‌شود تا مقدار کهنه
+     هم به ثبت نرسد؛ اعتبارسنجی هم در ptfChAiCommit نوع‌آگاه شده است. */
+  var sw = document.getElementById('ptfChAiSupWrap');
+  var bw = document.getElementById('ptfChAiBenWrap');
+  if (sw) sw.style.display = g ? 'none' : '';
+  if (bw) bw.style.display = g ? '' : 'none';
+  var supSel = document.getElementById('ptfChAiSup');
+  if (supSel) {
+    if (g) { supSel.value = ''; supSel.disabled = true; }
+    else { supSel.disabled = false; }
+  }
+  if (g) window.ptfChAiBenUi();
   if (needDeal && typeof window.ptfChAiDealReload === 'function') window.ptfChAiDealReload();
 };
+/* v34.39.76 (GUAR-BEN): وضعیت فیلد ذی‌نفع ضمانت —
+   پیش‌پرداخت/حسن انجام کار/سایر → مقفل و مشتق از پرونده (با تیک «ذی‌نفع متفاوت»)
+   ضمانت شرکت در مناقصه → متن آزاد و الزامی (دستگاه مناقصه‌گر در CRM پرونده ندارد) */
+window.ptfChAiBenUi = function () {
+  var g = ((document.getElementById('ptfChAiKind') || {}).value === 'guarantee');
+  if (!g) return;
+  var gt = ((document.getElementById('ptfChAiGuarType') || {}).value || 'advance');
+  var bid = gt === 'bid';
+  var ben = document.getElementById('ptfChAiBen');
+  var ov = document.getElementById('ptfChAiBenOv');
+  var ovLab = document.getElementById('ptfChAiBenOvLab');
+  var star = document.getElementById('ptfChAiBenStar');
+  if (!ben) return;
+  if (bid) {
+    if (ov) ov.checked = false;
+    if (ovLab) ovLab.style.display = 'none';
+    if (star) star.style.display = '';
+    ben.readOnly = false; ben.style.background = ''; ben.placeholder = 'نام دستگاه مناقصه‌گر (ذی‌نفع ضمانت)';
+    return;
+  }
+  if (ovLab) ovLab.style.display = '';
+  if (star) star.style.display = (ov && ov.checked) ? '' : 'none';
+  if (ov && ov.checked) { ben.readOnly = false; ben.style.background = ''; ben.placeholder = 'ذی‌نفع ضمانت را وارد کنید'; return; }
+  ben.readOnly = true; ben.style.background = '#f8fafc'; ben.placeholder = 'با انتخاب پرونده فروش خودکار پر می‌شود';
+  var dSel = document.getElementById('ptfChAiDeal');
+  var benTxt = '';
+  if (dSel && dSel.value && typeof window.ptfChequeDealBeneficiary === 'function') {
+    var b = window.ptfChequeDealBeneficiary(dSel.value);
+    benTxt = (b && b.name) || '';
+  }
+  ben.value = benTxt;
+  if (benTxt) {
+    var to = document.getElementById('ptfChAiTo');
+    if (to && !String(to.value || '').trim()) to.value = benTxt;
+  }
+};
+window.ptfChAiDealPicked = function () { window.ptfChAiBenUi(); };
 /* v33.8.0: نوع ذی‌نفع در دستیار (مشتری/ثالث/سایر) برای چک وارده */
 window.ptfChAiPartyUi = function () {
   var v = ((document.getElementById('ptfChAiParty') || {}).value || 'cust');
@@ -1097,10 +1206,13 @@ window.ptfChAiCommit = function () {
   var dueRaw = ((document.getElementById('ptfChAiDueJ') || {}).value || '').trim();
   var bank = ((document.getElementById('ptfChAiBank') || {}).value || '').trim();
   var note = ((document.getElementById('ptfChAiNote') || {}).value || '').trim();
-  var kind = ((document.getElementById('ptfChAiKind') || {}).value === 'guarantee') ? 'guarantee' : 'finance';
+  /* v34.39.76: «ضمانت» مفهوم چک صادره است؛ در حالت وارده نادیده گرفته می‌شود تا
+     رکورد وارده به‌اشتباه به issued منتقل نشود (ptfChequeCreate ضمانت را صادره می‌کند). */
+  var kind = (dir === 'issued' && (document.getElementById('ptfChAiKind') || {}).value === 'guarantee') ? 'guarantee' : 'finance';
   var toWhom = ((document.getElementById('ptfChAiTo') || {}).value || '').trim();
   if (!no || !amt) { alert('شماره چک و مبلغ الزامی است'); return; }
-  if (kind !== 'guarantee' && !/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(window.ptfPettyNormDate ? window.ptfPettyNormDate(dueRaw) : dueRaw) && !/^\d{4}-\d{2}-\d{2}$/.test(dueRaw)) { alert('تاریخ سررسید (شمسی) الزامی است'); return; }
+  /* v34.39.76: تاریخ سررسید (تاریخ انقضای ضمانت‌نامه) برای هر دو فرم یکسان اجباری است. */
+  if (!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(window.ptfPettyNormDate ? window.ptfPettyNormDate(dueRaw) : dueRaw) && !/^\d{4}-\d{2}-\d{2}$/.test(dueRaw)) { alert('تاریخ سررسید (شمسی) الزامی است'); return; }
   var dueFa = /^\d{4}\/\d{1,2}\/\d{1,2}$/.test(dueRaw) ? dueRaw : (typeof ptfISOToJ === 'function' ? (ptfISOToJ(dueRaw) || '') : '');
   var rec = { no: no, sayad: no, amt: amt, bank: bank, note: note, kind: kind, toWhom: toWhom, files: window._ptfChAiFiles || [] };
   if (dir === 'received') {
@@ -1123,19 +1235,35 @@ window.ptfChAiCommit = function () {
       rec.payerName = otherNm; rec.toWhom = rec.toWhom || otherNm;
     }
     rec.dueFa = dueFa;
+  } else if (kind === 'guarantee') {
+    /* v34.39.76 (GUAR-BEN): ضمانت هیچ‌گاه ذی‌نفع تأمین‌کننده ندارد.
+       - پیش‌پرداخت/حسن انجام کار/سایر: ذی‌نفع از کارفرمای پروندهٔ برنده مشتق می‌شود
+         (با تیک «ذی‌نفع متفاوت» برای استثنا) و پرونده اجباری است.
+       - شرکت در مناقصه: پرونده لازم نیست، ولی نام دستگاه مناقصه‌گر (متن آزاد) اجباری است. */
+    rec.guarType = ((document.getElementById('ptfChAiGuarType') || {}).value || 'advance');
+    var dealCdG = ((document.getElementById('ptfChAiDeal') || {}).value || '');
+    if (rec.guarType !== 'bid' && !dealCdG) { alert('⛔ برای این نوع ضمانت، انتخاب پرونده فروش الزامی است. ضمانت شرکت در مناقصه می‌تواند مستقل ثبت شود.'); return; }
+    var benRec = { name: '', custCd: '', dealLabel: '' };
+    if (dealCdG && typeof window.ptfChequeDealBeneficiary === 'function') benRec = window.ptfChequeDealBeneficiary(dealCdG);
+    if (dealCdG) { rec.dealCd = dealCdG; rec.dealLabel = benRec.dealLabel || ''; }
+    var benTyped = ((document.getElementById('ptfChAiBen') || {}).value || '').trim();
+    if (rec.guarType === 'bid') {
+      if (!benTyped && !toWhom) { alert('نام دستگاه مناقصه‌گر (ذی‌نفع ضمانت) الزامی است'); return; }
+      rec.toWhom = benTyped || toWhom;
+    } else {
+      if (!benRec.name) { alert('⛔ ذی‌نفع از پرونده فروش استخراج نشد (پروندهٔ برنده خریدار ثبت‌شده ندارد) — ذی‌نفع را از تیک «ذی‌نفع متفاوت است» وارد کنید.'); return; }
+      var mismatch = (benTyped && benTyped !== benRec.name) ? benTyped : ((toWhom && toWhom !== benRec.name) ? toWhom : '');
+      if (mismatch && !confirm('ذی‌نفع واردشده («' + mismatch + '») با کارفرمای پرونده («' + benRec.name + '») متفاوت است. با «' + mismatch + '» ثبت شود؟')) return;
+      rec.toWhom = mismatch || benRec.name;
+      if (benRec.custCd) rec.custCd = benRec.custCd;
+    }
+    rec.dueFa = dueFa;
   } else {
     var supCd = ((document.getElementById('ptfChAiSup') || {}).value || '');
     if (!supCd) { alert('تامین‌کننده (ذینفع) را از فهرست تامین‌کنندگان دارای مطالبه انتخاب کنید'); return; }
     var sRec = (getData('ptf_crm_suppliers') || []).filter(function (x) { return x.cd === supCd; })[0] || {};
     rec.supplierCd = supCd; rec.supplierName = sRec.co || sRec.name || supCd; rec.toWhom = rec.toWhom || sRec.co || supCd;
     rec.dueFa = dueFa;
-    if (kind === 'guarantee') {
-      rec.guarType = ((document.getElementById('ptfChAiGuarType') || {}).value || 'advance');
-      var dealCd = ((document.getElementById('ptfChAiDeal') || {}).value || '');
-      if (rec.guarType !== 'bid' && !dealCd) { alert('⛔ برای این نوع ضمانت، انتخاب پرونده فروش الزامی است. ضمانت شرکت در مناقصه می‌تواند مستقل ثبت شود.'); return; }
-      var deal = (getData('ptf_crm_deals') || []).filter(function (x) { return x.cd === dealCd; })[0];
-      rec.dealCd = dealCd; rec.dealLabel = deal ? ((deal.inqNo || deal.cd) + ' — ' + (deal.buyerCo || '')) : '';
-    }
   }
   var ch = window.ptfChequeCreate(dir, rec);
   try { if (typeof chUpsertReminder === 'function') chUpsertReminder(ch); } catch (eR) {}
