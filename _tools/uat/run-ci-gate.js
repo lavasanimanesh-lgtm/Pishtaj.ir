@@ -153,6 +153,7 @@ var SUITE = [
   { g: 'تامین/صندوق سایت', f: '_tools/uat/tester488-v34.7.91-supplier-inbox-lazy.js' },
   { g: 'استارت سرد/لود', f: '_tools/uat/tester489-v34.7.91-load-order-audit.js' },
   { g: 'تامین/مالی', f: '_tools/uat/tester490-v34.7.91-supplier-vat.js' },
+  { g: 'CRM/چک (39.76): CHEQUE-GUARANTEE-BENEFICIARY — درخواست کارفرما: «با انتخاب نوع چک = ضمانت، فیلد تامین‌کننده (ذینفع) نباید ستاره/اجباری بماند چون ذی‌نفع از پرونده فروش برنده (کارفرما) مشخص است». ۴۸ چک: ① ذی‌نفع فقط برای چک مالی و ضمانت مناقصه اجباری ② ضمانت پیش‌پرداخت/حسن انجام کار: فیلد پنهان+غیرفعال، ذی‌نفع مشتق از پرونده با تیک «ذی‌نفع متفاوت» ③ گارد ptfChequeCreate: ضمانت هرگز supplierCd ذخیره نمی‌کند ④ بَج «کارفرما» به‌جای «تأمین‌کننده» ⑤ هم‌ترازی فرم استاندارد و حذف مسیر ثبتی دوم (chAiOpen) ⑥ قاعده‌های کیفیت داده guarantee-orphan / guarantee-bad-party.', f: '_tools/uat/tester722-v34.39.76-cheque-guarantee-beneficiary.js' },
   { g: 'تامین/مالی/UX', f: '_tools/uat/tester491-v34.7.91-supplier-cover-ux.js' },
   { g: 'مالی/ارزش افزوده', f: '_tools/uat/tester492-v34.7.91-vat-quarterly.js' },
   { g: 'مالی/ارزش افزوده/رفتار', f: '_tools/uat/tester493-v34.7.91-vat-quarterly-behavior.js' },

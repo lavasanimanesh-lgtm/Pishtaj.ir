@@ -146,7 +146,14 @@
     cheques.forEach(function (c) {
       var own = (typeof window.ptfChequeOwnershipOf === 'function') ? window.ptfChequeOwnershipOf(c) : (c.ownership || '');
       if (c.st === 'open' && !own) add(q, 'cheque-ownerless', 'چک باز با مالکیت نامشخص', c.sayad || c.no || c.cd, c.amt, { type: 'cheque', cd: c.cd, label: 'چک ' + (c.sayad || c.no || c.cd) + (c.toWhom ? ' — ' + c.toWhom : c.bank ? ' — ' + c.bank : '') });
-      if (c.st === 'open' && !c.dueISO) add(q, 'cheque-undated', 'چک باز بدون تاریخ سررسید', c.sayad || c.no || c.cd, c.amt);
+      /* v34.39.76 (GUAR-BEN): چک ضمانت ذی‌نفع تأمین‌کننده ندارد؛ ذی‌نفعش کارفرمای
+         پرونده است و «سررسید» مالی هم برایش معنا ندارد (تاریخ انقضای ضمانت‌نامه در
+         dueISO ثبت می‌شود ولی نبودش خطای «چک باز بی‌تاریخ» نیست). */
+      if (c.kind === 'guarantee') {
+        if (c.st === 'open' && c.guarType !== 'bid' && !c.dealCd) add(q, 'guarantee-orphan', 'چک ضمانت بدون پرونده فروش (غیر از مناقصه)', c.sayad || c.no || c.cd, c.amt, { type: 'cheque', cd: c.cd, label: 'چک ' + (c.sayad || c.no || c.cd) + (c.toWhom ? ' — ' + c.toWhom : '') });
+        if (c.supplierCd) add(q, 'guarantee-bad-party', 'چک ضمانت با ذی‌نفع تأمین‌کننده (ذی‌نفع باید کارفرما باشد)', c.sayad || c.no || c.cd, c.amt, { type: 'cheque', cd: c.cd, label: 'چک ' + (c.sayad || c.no || c.cd) + (c.toWhom ? ' — ' + c.toWhom : '') });
+      }
+      if (c.st === 'open' && !c.dueISO && c.kind !== 'guarantee') add(q, 'cheque-undated', 'چک باز بدون تاریخ سررسید', c.sayad || c.no || c.cd, c.amt);
     });
     /* فاز ۲ / گام ۲: هزینه‌های جاری (OPEX) بدون تعیین نوع رسمی/غیررسمی —
        این‌ها در گزارش‌های تراز فصلی/سال مالی عمداً به‌عنوان «نامشخص» کنار
