@@ -438,6 +438,11 @@
         verdict = (typeof window.ptfSyncRetryBootstrap === 'function') ? window.ptfSyncRetryBootstrap() : 'reload';
       } catch (eR) { verdict = false; }
       if (verdict === 'reload') { try { location.reload(); } catch (eL) {} }
+      /* v34.39.78 (RETRY-BUTTON-REAL): اگر داده در همین لحظه آماده شده باشد،
+         پرده باید بسته شود نه اینکه ۴۵ ثانیهٔ دیگر منتظر بماند. */
+      else if (verdict === 'ready') { try { finishSplash(); } catch (eReadyV) {} }
+      else if (verdict === 'started') { setMsg('درخواست تازه ارسال شد؛ منتظر پاسخ سرور…'); }
+      else if (verdict === 'waiting') { setMsg('درخواست قبلی هنوز در جریان است؛ به‌جای ارسال دوباره منتظر همان پاسخ می‌مانیم…'); }
       else if (!verdict) setMsg('درخواست قبلی هنوز در جریان است…');
     } catch (e) {}
   }

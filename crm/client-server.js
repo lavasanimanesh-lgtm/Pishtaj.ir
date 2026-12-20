@@ -644,12 +644,48 @@
   function queueClear(keys) {
     var q = queueRead(); (keys || []).forEach(function (k) { delete q[k]; }); return queueWrite(q);
   }
+  /* v34.39.78 (SYNC-RESILIENCE-001): API عمومی برای پاک‌کردن چند کلید از صف.
+     مسیر «رد بی‌ضرر» (کپی محلی خالی + سرور داده دارد) از این‌جا صف را تمیز می‌کند
+     تا ارسال دوبارهٔ بی‌پایان شکل نگیرد. */
+  window.ptfBClearQueueKeys = function (keys) {
+    var list = (Array.isArray(keys) ? keys : [keys]).filter(function (k) { return !!k; });
+    if (!list.length) return true;
+    return queueClear(list);
+  };
+
+  /* ── v34.39.78 (DEVICE-CONVERGENCE): «انتقال یک‌باره» کارِ دستگاه است، نه کاربر.
+     نشانگرهای قبلی (ptf_b_flushed_<user> / ptf_b_synced_<user>) باعث می‌شد هر
+     کاربر دوم روی همان دستگاه، یک آپلود کامل ۶۶ کلیدی را در ورود تکرار کند.
+     این نشانگر یک‌بار در سطح مرورگر ثبت می‌شود و مبنای ptfBMigrationNeeded است.
+     نشانگرهای per-user دست‌نخورده می‌مانند (سازگاری عقب‌رو و پوشش آینهٔ IDB). */
+  function deviceIdRaw() {
+    try { return String(localStorage.getItem('ptf_device_id') || ''); } catch (e) { return ''; }
+  }
+  function deviceConvKey() {
+    var R = (typeof window.PtfSyncResilience === 'object' && window.PtfSyncResilience) || null;
+    if (R && typeof R.deviceConvergenceKey === 'function') { try { return R.deviceConvergenceKey(deviceIdRaw()); } catch (eD) {} }
+    return 'ptf_b_conv_' + (deviceIdRaw() || 'device');
+  }
+  window.ptfBDeviceConverged = function () {
+    try { return localStorage.getItem(deviceConvKey()) === '1'; } catch (e) { return false; }
+  };
+  window.ptfBMarkDeviceConverged = function () {
+    try { localStorage.setItem(deviceConvKey(), '1'); return true; } catch (e) { return false; }
+  };
 
   /* ---------- v33.19.0: ارسال دسته‌ای (هر بار حداکثر ۲۰ کلید) ----------
      ریشهٔ باگ: روی دستگاه‌های پرحافظه، ارسال همهٔ کلیدها یک‌جا → payload چند مگابایتی
      → رد/تایم‌اوت سرور؛ درحالی‌که تست اتصال (users_get عمومی) سبز می‌ماند.
      شکست یک دسته → فقط همان دسته ناموفق است؛ needLogin → توقف کامل (ادامه بی‌فایده است). */
   var BATCH_SIZE = 20;
+  /* v34.39.78 (BATCH-BYTE-BUDGET): سقف «تعداد» تنها کافی نبود؛ یک کلید سنگین
+     (offers/letters/archive) می‌توانست با ۱۹ کلید سالم در یک درخواست بنشیند و
+     از post_max_size سرور بگذرد ⇒ php://input خالی ⇒ «ساختار نامعتبر» ⇒ کل
+     دسته (حتی کلیدهای سالم) ناموفق. حالا دسته‌ها بر اساس حجم هم شکسته می‌شوند. */
+  function batchLimits() {
+    var L = ((window.PtfSyncResilience || {}).LIMITS) || {};
+    return { maxKeys: +L.batchMaxKeys || BATCH_SIZE, maxBytes: +L.batchMaxBytes || (2 * 1024 * 1024) };
+  }
   window.ptfBPushBatch = function (payload, cb, options) {
     options = options || {};
     var keys = Object.keys(payload || {}).filter(function (k) {
@@ -657,8 +693,18 @@
     });
     var blocked = Object.keys(payload || {}).filter(function (k) { return keys.indexOf(k) < 0; });
     if (!keys.length) { cb && cb({ ok: !blocked.length, pushed: 0, total: Object.keys(payload || {}).length, failed: blocked, blocked: blocked, protectedConflicts: [] }); return; }
+    var _bl = batchLimits();
     var batches = [];
-    for (var i = 0; i < keys.length; i += BATCH_SIZE) batches.push(keys.slice(i, i + BATCH_SIZE));
+    (function () {
+      var R = (window.PtfSyncResilience || null);
+      if (R && typeof R.batchByBudget === 'function') {
+        try {
+          batches = R.batchByBudget(keys, function (k) { return String((payload || {})[k] || '').length; }, _bl.maxKeys, _bl.maxBytes);
+          return;
+        } catch (eBb) {}
+      }
+      for (var i = 0; i < keys.length; i += BATCH_SIZE) batches.push(keys.slice(i, i + BATCH_SIZE));
+    })();
     /* Capture one baseline for the entire batch sequence; reading krevs again between
        chunks could make later chunks compare against a revision committed by chunk 1. */
     var batchBase = options.base || bPullRevs();
@@ -674,6 +720,8 @@
        تجمع و منتقل می‌شود. */
     var protectedConflicts = [];
     var serverDataAgg = {}, krevsAgg = {}; /* v34.8.7: برای نجات تعارض در flush */
+    /* v34.39.78: دلیل دقیق رد/ردیف‌شدن هر کلید (از سرور) برای تشخیص و شفافیت. */
+    var rejectedReasonsAgg = {}, skippedReasonsAgg = {};
     function addUnique(target, values) {
       (Array.isArray(values) ? values : []).forEach(function (k) { if (target.indexOf(k) < 0) target.push(k); });
     }
@@ -693,9 +741,12 @@
         krevs: krevsAgg,
         rev: lastRev, /* v34.36.1 */
         blocked: blocked,
+        rejectedReasons: rejectedReasonsAgg,
+        skippedReasons: skippedReasonsAgg,
         error: lastError
       });
     }
+    var batchRetry = {};
     function step(idx) {
       if (idx >= batches.length) { finish(); return; }
       var batchKeys = batches[idx], sub = {};
@@ -709,6 +760,19 @@
           return;
         }
         if (!d || !d.ok) {
+          /* v34.39.78 (503-BACKOFF): ۵۰۳ قفل/بازیابی تراکنش سرور «موقتی» است و
+             تلاش بی‌فاصله فقط صفِ قفل را طولانی‌تر می‌کند. حداکثر ۲ تلاش با
+             فاصلهٔ نمایی، بعد همان دسته ناموفق ثبت می‌شود (داده در صف می‌ماند). */
+          var _retryable503 = !!(d && (d.needRetry || d.error === 'sync_lock_unavailable' || d.error === 'pending_sales_transaction_recovery'));
+          var _maxRetry503 = +(((window.PtfSyncResilience || {}).LIMITS || {}).maxBatchRetries503);
+          if (!(_maxRetry503 >= 0)) _maxRetry503 = 2;
+          batchRetry[idx] = (+batchRetry[idx] || 0) + 1;
+          if (_retryable503 && batchRetry[idx] <= _maxRetry503) {
+            var _delay = 1200 * Math.pow(2, batchRetry[idx] - 1);
+            lastError = (d && d.error) || 'needRetry';
+            setTimeout(function () { step(idx); }, _delay);   /* همان دسته، بعد از مکث */
+            return;
+          }
           addUnique(failed, batchKeys);
           lastError = (d && d.error) || 'network';
           step(idx + 1);
@@ -729,6 +793,14 @@
         var dProtected = Array.isArray(d.protectedConflicts) ? d.protectedConflicts : []; /* v34.36.1 */
         addUnique(rejected, dRejected);
         addUnique(skipped, dSkipped);
+        try {
+          if (d.rejectedReasons && typeof d.rejectedReasons === 'object') {
+            Object.keys(d.rejectedReasons).forEach(function (k) { if (batchKeys.indexOf(k) >= 0) rejectedReasonsAgg[k] = d.rejectedReasons[k]; });
+          }
+          if (d.skippedReasons && typeof d.skippedReasons === 'object') {
+            Object.keys(d.skippedReasons).forEach(function (k) { if (batchKeys.indexOf(k) >= 0) skippedReasonsAgg[k] = d.skippedReasons[k]; });
+          }
+        } catch (eReasonAgg) {}
         addUnique(forbidden, dForbidden);
         addUnique(conflicts, dConflicts);
         addUnique(protectedConflicts, dProtected); /* v34.36.1 */
@@ -833,7 +905,35 @@
           try { queueClear(forbiddenKeys); } catch (eQForbidden) {}
           try { if (typeof window.ptfSyncDropForbiddenKeys === 'function') window.ptfSyncDropForbiddenKeys(forbiddenKeys); } catch (eDropForbidden) {}
         }
-        var pending = failed.concat(result.rejected || [], result.skipped || [], result.conflicts || [], blocked, kept);
+        /* v34.39.78 (BENIGN-REJECT-HEAL — فاز B): کلیدی که سرور با سپر داده‌صفر رد
+           کرده و کپی محلی‌اش آرایهٔ خالی است، چیزی برای از دست دادن ندارد: از صف
+           و dirty پاک می‌شود و pull بعدی نسخهٔ سرور را می‌آورد. پیش از این، چنین
+           ردیفی برای همیشه در صف می‌ماند و هر flush همان رد را تکرار می‌کرد. */
+        try {
+          var _R = window.PtfSyncResilience || null;
+          var _benign = [];
+          if (_R && typeof _R.classifyPushResult === 'function') {
+            var _cls = _R.classifyPushResult(result, Object.keys(payload || {}));
+            _benign = _cls.benign || [];
+          } else {
+            var _rejR = result.rejectedReasons || {};
+            (result.rejected || []).forEach(function (k) { if (_rejR[k] === 'empty_array_shield') _benign.push(k); });
+          }
+          /* v34.39.78 (HEAL-NO-LOST-EDIT — فاز B): فقط کلیدی درمان می‌شود که مقدار
+             محلی‌اش هنوز عیناً همان چیزی است که فرستادیم؛ در غیر این صورت کاربر
+             بعد از ارسال چیزی نوشته و آن ادیت باید بماند. */
+          _benign = _benign.filter(function (k) {
+            try { return bReadValueSync(k) === String((payload || {})[k]); } catch (eHealSafeB) { return false; }
+          });
+          if (_benign.length) {
+            queueClear(_benign);
+            try { if (typeof window.ptfSyncAcknowledgeKeys === 'function') window.ptfSyncAcknowledgeKeys(_benign, null); } catch (eAckBenign) {}
+            try { if (typeof audit === 'function') audit('سیستم', '♻️ ' + _benign.length + ' کلید خالیِ محلی از سرور بازخوانی می‌شود (فاز B): ' + _benign.join('، '), 'SYNC'); } catch (eAudBenign) {}
+            try { if (typeof window.ptfSyncPullNow === 'function') window.ptfSyncPullNow(function () {}); } catch (ePullBenign2) {}
+            result.benign = _benign;
+          }
+        } catch (eBenignB) {}
+        var pending = failed.concat((result.rejected || []).filter(function (k) { return (result.benign || []).indexOf(k) < 0; }), result.skipped || [], result.conflicts || [], blocked, kept);
         try { if (pending.length && typeof window.ptfSyncMarkPendingKeys === 'function') window.ptfSyncMarkPendingKeys(pending); } catch (ePending) {}
         /* v34.8.7 (SHARED-KEY-CONVERGENCE): تعارض در مسیر فاز B دیگر بن‌بست نیست.
            مقدار سرورِ کلیدهای conflicted (غیر مالیِ محافظت‌شده) merge محلی می‌شود،
@@ -1004,6 +1104,7 @@
       if (!Object.keys(payload).length) {
         markFlushed();
         markSynced();
+        try { window.ptfBMarkDeviceConverged(); } catch (eDevEmpty) {}
         /* v34.8.9: مسیر خالی هم (دستگاه بدون دادهٔ محلی) فاز B را فعال می‌کند. */
         try { window.ptfBEnableAfterConvergence(); } catch (eEnableEmpty) {}
         window.ptfBFlushQueue(function () {});
@@ -1072,6 +1173,8 @@
       if (!unresolved.length) {
         markFlushed();
         markSynced();
+        /* v34.39.78: دستگاه برای همهٔ کاربران همین مرورگر «همگراشده» ثبت می‌شود. */
+        try { window.ptfBMarkDeviceConverged(); } catch (eDevOk) {}
         /* v34.8.9 (STORAGE-INDEPENDENCE): موفقیت همگرایی = پایان وابستگی به
            localStorage: فاز B خودکار فعال و کلیدهای حجیم به IndexedDB تخلیه می‌شوند. */
         try { window.ptfBEnableAfterConvergence(); } catch (eEnable) {}
@@ -1185,6 +1288,9 @@
     try {
       var u = (typeof curSession === 'function' ? curSession() : {}) || {};
       if (!u.user) return false;
+      /* v34.39.78: دستگاهِ همگراشده دوباره مهاجرت نمی‌کند، حتی اگر کاربر تازه‌ای
+         روی همان مرورگر وارد شود. */
+      if (window.ptfBDeviceConverged()) return false;
       return flushRequired() || !isSynced();
     } catch (e) { return false; }
   };
