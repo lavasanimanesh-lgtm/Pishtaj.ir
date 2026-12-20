@@ -67,7 +67,9 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # v34.39.78: jsdom 31 (سوئیت بوت tests/) به Node 22 نیاز دارد؛ پیش از این
+          # گیت‌ها فقط ساختاری بودند و نسخهٔ Node اهمیتی نداشت.
+          node-version: '22'
 
       # ── گیت ۱: نگهبان معماری (سریع — fail-fast)
       - name: Architecture guard
@@ -76,6 +78,15 @@ jobs:
       # ── گیت ۲: سوئیت تسترهای CI
       - name: CI gate
         run: node _tools/uat/run-ci-gate.js
+
+      # ── گیت ۲-ب (v34.39.78): سوئیت اجراییِ بوت — «تایم‌اوت سینک واقعاً درخواست را
+      #    قطع می‌کند؟»، «نگهبان قفل واقعاً آزاد می‌کند؟»، «کورسور جلو‌زده اصلاح می‌شود؟»
+      #    تا پیش از این، استقرار فقط گیت‌های ساختاری را اجرا می‌کرد.
+      - name: Node test suite (jsdom boot)
+        run: |
+          set -o pipefail
+          npm install --prefix tests --no-audit --no-fund >/dev/null
+          node tests/run-all.js 2>&1 | tee "$RUNNER_TEMP/node-tests.log"
 
       # ── گیت ۳: سینتکس PHP
       - name: PHP syntax lint

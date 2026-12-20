@@ -1259,8 +1259,20 @@ function sync_finance_snapshot_signature($json) {
 }
 
 function sync_decode_archive($json) {
-    $a = json_decode((string)$json, true);
-    return is_array($a) ? $a : [];
+    /* v34.39.78 (ARCHIVE-DECODE-MEMO): در یک درخواست، همین رشتهٔ آرشیو ده‌ها بار
+       (یک بار به‌ازای هر کلید در data_pull/data_push) decode می‌شد؛ روی دیتاست
+       سنگین این تنها هزینهٔ CPU قابل‌توجه سرور بود و پاسخ را به مرز تایم‌اوت
+       می‌برد. کش فقط در طول همان درخواست است (کلید = هش رشته) و هیچ‌گاه از
+       دادهٔ تغییرکرده استفاده نمی‌کند. */
+    static $memo = [];
+    $raw = (string)$json;
+    if ($raw === '') return [];
+    $sig = 'h' . strlen($raw) . ':' . md5($raw);
+    if (array_key_exists($sig, $memo)) return $memo[$sig];
+    $a = json_decode($raw, true);
+    $memo[$sig] = is_array($a) ? $a : [];
+    if (count($memo) > 8) { $memo = [$sig => $memo[$sig]]; } /* سقف حافظهٔ درخواست */
+    return $memo[$sig];
 }
 /* ═══ v34.37.0 (TOMBSTONE-SCOPE — RCA «مشتری تازه پاک می‌شود») ═══
    سه ضعف سنگ‌قبرها که با هم یک باگ P0 از دست رفتن داده می‌ساختند:
@@ -1575,6 +1587,11 @@ function sync_payload_stats($json, $wantCanonical = true) {
         if (is_array($value)) {
             $isList = ($value === []) || array_keys($value) === range(0, count($value) - 1);
             $kind = $isList ? 'array' : 'object';
+            /* v34.39.78 (STATS-OBJECT-01): json_decode('{}', true) === []، پس رکورد
+               «آرایهٔ {}» به‌اشتباه kind=array/0 گزارش می‌شد و عیب‌یابی «کلید {}»
+               را از «آرایهٔ خالی سالم» جدا نمی‌کرد. شکل اصلی از متن مشخص است. */
+            $trimmed = ltrim($raw);
+            if ($kind === 'array' && $count === 0 && isset($trimmed[0]) && $trimmed[0] === '{') $kind = 'object';
             $count = count($value);
         } elseif (is_object($value)) {
             $kind = 'object'; $count = count((array)$value);
@@ -1768,22 +1785,64 @@ function ptf_is_password_hash($h) {
 /* v33: login rate limiting and controlled migration from legacy SHA-256 records.
    Legacy hashes remain only long enough to authenticate once over HTTPS and are
    immediately upgraded to PHP password_hash in the canonical crm_users store. */
-function login_rate_allowed($username) {
+/* v34.39.78 (LOGIN-RATE-ONLY-FAILURES): نسخهٔ قبلی هر تلاش را — حتی ورودِ موفق —
+   می‌شمرد. کاربری که چند بار پشت سر هم وارد می‌شد (چند دستگاه/رفرش/تست) بعد از
+   ۹ بار، ۱۵ دقیقه از ورود محروم می‌شد در حالی که UI می‌گفت «۶۰ ثانیه». حالا:
+     • login_rate_state()   فقط می‌خواند (هیچ شمارشی انجام نمی‌دهد)
+     • login_rate_note_failure()  فقط روی تلاش ناموفق شمرده می‌شود
+     • login_rate_reset()   پس از ورود موفق، شمارنده همان کاربر/IP صفر می‌شود
+   حساب‌های موفق هرگز به سقف نمی‌رسند؛ تلاش‌های ناموفق همان سقف قبلی را دارند.
+   login_rate_allowed() فقط برای سازگاری عقب‌رو نگه داشته شده و «فقط-خواندن» است. */
+function login_rate_key($username) {
+    return hash('sha256', strtolower((string)$username) . '|' . ($_SERVER['REMOTE_ADDR'] ?? ''));
+}
+function login_rate_file() {
     global $data_dir;
-    $file = $data_dir . '/login_ratelimit.json';
+    return $data_dir . '/login_ratelimit.json';
+}
+function login_rate_load() {
+    $file = login_rate_file();
     $now = time();
-    $key = hash('sha256', strtolower((string)$username) . '|' . ($_SERVER['REMOTE_ADDR'] ?? ''));
     $all = file_exists($file) ? (json_decode((string)file_get_contents($file), true) ?: []) : [];
+    if (!is_array($all)) $all = [];
     foreach ($all as $k => $row) if (($row['until'] ?? 0) < $now && ($row['t'] ?? 0) < $now - 900) unset($all[$k]);
+    return is_array($all) ? $all : [];
+}
+function login_rate_state($username) {
+    $now = time();
+    $all = login_rate_load();
+    $row = $all[login_rate_key($username)] ?? null;
+    if (!$row) return ['blocked' => false, 'retryAfter' => 0];
+    $until = (int)($row['until'] ?? 0);
+    if ($until > $now) return ['blocked' => true, 'retryAfter' => $until - $now];
+    return ['blocked' => false, 'retryAfter' => 0];
+}
+function login_rate_allowed($username) {
+    $st = login_rate_state($username);
+    return !$st['blocked'];
+}
+function login_rate_note_failure($username) {
+    $file = login_rate_file();
+    $now = time();
+    $all = login_rate_load();
+    $key = login_rate_key($username);
     $row = $all[$key] ?? ['n' => 0, 't' => $now, 'until' => 0];
-    if (($row['until'] ?? 0) > $now) return false;
-    if ($now - ($row['t'] ?? $now) > 300) $row = ['n' => 0, 't' => $now, 'until' => 0];
+    if ($now - (int)($row['t'] ?? $now) > 300) $row = ['n' => 0, 't' => $now, 'until' => 0];
     $row['n'] = (int)($row['n'] ?? 0) + 1;
     $row['t'] = $now;
-    if ($row['n'] > 8) $row['until'] = $now + 900;
+    if ((int)$row['n'] > 8) $row['until'] = $now + 900;
     $all[$key] = $row;
-    file_put_contents($file, json_encode($all), LOCK_EX);
-    return ($row['until'] ?? 0) <= $now;
+    @file_put_contents($file, json_encode($all), LOCK_EX);
+    return ['blocked' => ((int)($row['until'] ?? 0) > $now), 'retryAfter' => max(0, (int)($row['until'] ?? 0) - $now)];
+}
+function login_rate_reset($username) {
+    $file = login_rate_file();
+    if (!file_exists($file)) return true;
+    $all = login_rate_load();
+    $key = login_rate_key($username);
+    if (!isset($all[$key])) return true;
+    unset($all[$key]);
+    return @file_put_contents($file, json_encode($all), LOCK_EX) !== false;
 }
 
 function migrate_legacy_password_hash($user, $plainPassword) {
@@ -3079,6 +3138,11 @@ switch($action) {
         $skipped_keys = [];
         $dbWriteFailed = false; /* v33.22.0: شکست نوشتن DB در mode=mysql → کل پاسخ ناموفق + retry */
         $rejected = []; /* v14.7 US-382 */
+        /* v34.39.78 (REJECT-REASONS): دلیل دقیق هر رد/ردیف‌شدن به کلاینت برمی‌گردد تا
+           «تلاش مجدد» بتواند تصمیم درست بگیرد (تکرار بی‌پایان vs. تسلیم آگاهانه) و
+           کاربر در پنل عیب‌یابی ببیند چرا کلیدش تأیید نمی‌شود. */
+        $rejectReasons = [];
+        $skipReasons = [];
         $conflicts = []; $conflictData = []; $protectedConflicts = []; $krevs = []; /* v15.0 US-384 + v34.8.5 finance protection */
         $massBlocked = []; /* v34.38.12 MASS-DELETE-SHIELD: کلید ⇒ گزارش حذف انبوهِ مسدودشده */
         $staleKept = []; /* v34.39.62 STALE-PUSH: کلید ⇒ شناسه‌هایی که push بدون base می‌خواست بی‌سنگ‌قبر حذف کند */
@@ -3132,9 +3196,9 @@ switch($action) {
                 $offersBeforePush[(string)$bo['no']] = strtolower(trim((string)($bo['st'] ?? ''))) . '|' . strtolower(trim((string)($bo['tst'] ?? '')));
         }
         foreach ($j['data'] as $k => $v) {
-            if (!in_array($k, $allowed_keys, true)) { $skipped_keys[] = $k; continue; }
+            if (!in_array($k, $allowed_keys, true)) { $skipped_keys[] = $k; $skipReasons[$k] = 'not_syncable_key'; continue; }
             if (!in_array($k, $role_sync_keys, true)) { $forbidden_keys[] = $k; continue; }
-            if (!is_string($v) || strlen($v) > 8 * 1048576) { $skipped_keys[] = $k; continue; }
+            if (!is_string($v) || strlen($v) > 8 * 1048576) { $skipped_keys[] = $k; $skipReasons[$k] = (is_string($v) ? 'payload_too_large' : 'payload_not_string'); continue; }
             /* Restore تاییدشده باید snapshot انتخابی را authoritative کند؛ tombstone جدیدتر
                سرور نباید رکوردهای همان بک‌آپ را دوباره حذف کند. */
             $v = sync_apply_tombstones($k, $v, $restore ? '' : $serverArchiveJson, $incomingArchiveJson);
@@ -3169,6 +3233,7 @@ switch($action) {
                         sync_log_blocked_deletion($sdir, $k, $mdReport, $j['by'] ?? '');
                         $massBlocked[$k] = $mdReport;
                         $rejected[] = $k;
+                        $rejectReasons[$k] = 'mass_deletion_shield';
                         $conflicts[] = $k;
                         /* برای SF: conflict data = merge محفوظ server∪incoming تا پرداخت زنده نماند گم */
                         if ($k === 'ptf_crm_supplier_finance') {
@@ -3215,6 +3280,7 @@ switch($action) {
                 }
                 if (sync_offers_payload_introduces_duplicates($v, $serverOffersJson) || sync_offers_payload_has_unregistered_new($v, $serverOffersJson, $adoptedNos)) {
                     $rejected[] = $k;
+                    $rejectReasons[$k] = 'offers_integrity_conflict';
                     $conflicts[] = $k;
                     $conflictData[$k] = $serverOffersJson;
                     $krevs[$k] = (int)($meta[$k]['rev'] ?? 0);
@@ -3240,6 +3306,7 @@ switch($action) {
                     $protectedConflictJson = sync_merge_protected_finance_snapshot($k, $v, $cfVal === null ? '[]' : $cfVal);
                     if ($protectedConflictJson === null) {
                         $rejected[] = $k;
+                        $rejectReasons[$k] = 'protected_finance_merge';
                         $protectedConflictJson = $cfVal === null ? '[]' : $cfVal;
                     }
                     $conflictData[$k] = sync_apply_tombstones($k, $protectedConflictJson, $serverArchiveJson, $incomingArchiveJson);
@@ -3261,7 +3328,7 @@ switch($action) {
                 if ($serverFinanceJson === null) $serverFinanceJson = '[]';
                 $protectedFinanceJson = sync_merge_protected_finance_snapshot($k, $v, $serverFinanceJson);
                 if ($protectedFinanceJson === null) {
-                    $rejected[] = $k; $krevs[$k] = $curRev; continue;
+                    $rejected[] = $k; $rejectReasons[$k] = 'protected_finance_merge'; $krevs[$k] = $curRev; continue;
                 }
                 if (!hash_equals(sync_finance_snapshot_signature($v), sync_finance_snapshot_signature($protectedFinanceJson))) {
                     $conflicts[] = $k; $protectedConflicts[] = $k; $conflictData[$k] = $protectedFinanceJson; $krevs[$k] = $curRev; continue;
@@ -3306,7 +3373,7 @@ switch($action) {
                     $exVal = sync_key_read($sdir, $k);
                     if ($exVal !== null) {
                         $exArr = json_decode($exVal, true);
-                        if (is_array($exArr) && count($exArr) > 0) { $rejected[] = $k; continue; }
+                        if (is_array($exArr) && count($exArr) > 0) { $rejected[] = $k; $rejectReasons[$k] = 'empty_array_shield'; continue; }
                     }
                 }
             }
@@ -3455,6 +3522,8 @@ if (is_string($wfMergedJson)) $v = $wfMergedJson;
         echo json_encode(['ok' => true, 'saved' => $saved, 'savedKeys' => array_values(array_unique($saved_keys)), 'rev' => $reportedRev, 'rejected' => array_values(array_unique($rejected)),
             'skipped' => array_values(array_unique($skipped_keys)), 'forbidden' => array_values(array_unique($forbidden_keys)), 'role' => $client_role,
             'conflicts' => $conflicts, 'protectedConflicts' => array_values(array_unique($protectedConflicts)), 'serverData' => $conflictData, 'krevs' => $krevs,
+            'rejectedReasons' => (object)$rejectReasons,
+            'skippedReasons' => (object)$skipReasons,
             'massDeletionBlocked' => $massBlocked,
             'staleKept' => $staleKept,
             'offersAdopted' => $offersAdopted], JSON_UNESCAPED_UNICODE); /* v34.39.66: همراه‌های ریالی/ارزی که همین push مهر سرور گرفتند */ /* v34.39.62: ردیف‌های حفظ‌شده در برابر push کهنه */ /* v14.7 US-382 + v15.0 US-384 + per-key ACK + v34.38.12 سپر حذف انبوه */
@@ -3933,9 +4002,13 @@ if (is_string($wfMergedJson)) $v = $wfMergedJson;
             echo json_encode(['ok' => false, 'error' => 'invalid_credentials']);
             break;
         }
-        if (!login_rate_allowed($username)) {
+        /* v34.39.78: چک «فقط-خواندنی» + هدر Retry-After تا کلاینت بتواند دقیقاً
+           همان ثانیه‌ای را نشان دهد که سرور می‌گوید (پیش‌تر UI عدد ثابت ۶۰ می‌گفت). */
+        $rate = login_rate_state($username);
+        if (!empty($rate['blocked'])) {
             http_response_code(429);
-            echo json_encode(['ok' => false, 'error' => 'too_many_attempts']);
+            header('Retry-After: ' . (int)max(1, $rate['retryAfter']));
+            echo json_encode(['ok' => false, 'error' => 'too_many_attempts', 'retryAfter' => (int)max(1, $rate['retryAfter'])]);
             break;
         }
         $found = null;
@@ -3980,10 +4053,15 @@ if (is_string($wfMergedJson)) $v = $wfMergedJson;
             }
         }
         if (!$found) {
+            /* v34.39.78: فقط تلاش ناموفق شمرده می‌شود (قبلاً ورود موفق هم شمرده می‌شد). */
+            $rateAfter = login_rate_note_failure($username);
             http_response_code(401);
-            echo json_encode(['ok' => false, 'error' => 'invalid_credentials']);
+            echo json_encode(['ok' => false, 'error' => 'invalid_credentials', 'retryAfter' => (int)($rateAfter['retryAfter'] ?? 0)]);
             break;
         }
+        /* v34.39.78: رمز درست ⇒ شمارندهٔ ناموفق‌های همان کاربر/IP صفر می‌شود تا
+           کاربر عادی هرگز به سقف «۹ تلاش / ۱۵ دقیقه» نرسد. */
+        login_rate_reset($username);
         if ($legacy) migrate_legacy_password_hash($found, $password);
         $role = normalize_role($found['roleId'] ?? '', $found['role'] ?? '');
         /* v34.8.46 (R6/T7-ب — LOGIN-2FA): نقش مالی + SMS فعال → کد پیامکی قبل از صدور توکن */

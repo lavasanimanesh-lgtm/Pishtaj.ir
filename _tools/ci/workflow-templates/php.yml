@@ -19,6 +19,9 @@ on:
 
 permissions:
   contents: read
+  # انتشار خلاصهٔ خطا روی PR (گام «Publish gate failure summary») — گیت قرمز نباید
+  # بی‌توضیح بماند؛ لاگ اکشن‌ها از بیرون قابل خواندن نیست، کامنت PR هست.
+  pull-requests: write
 
 jobs:
   gate:
@@ -30,13 +33,72 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # v34.39.78: jsdom 31 (سوئیت بوت tests/) به Node 22 نیاز دارد؛ پیش از این
+          # گیت‌ها فقط ساختاری بودند و نسخهٔ Node اهمیتی نداشت.
+          node-version: '22'
 
       - name: Architecture guard
         run: node _tools/arch/arch-guard.js
 
       - name: CI gate
-        run: node _tools/uat/run-ci-gate.js
+        run: |
+          set -o pipefail
+          node _tools/uat/run-ci-gate.js 2>&1 | tee "$RUNNER_TEMP/ci-gate.log"
+
+      # v34.39.78 — سوئیت اجراییِ بوت (jsdom): همان index.html با همان ترتیب
+      # اسکریپت‌ها اجرا می‌شود و رفتار واقعی تایم‌اوت/نگهبان قفل/کورسور سینک
+      # سنجیده می‌شود. تسترهای ساختاری این‌ها را نمی‌بینند.
+      - name: Node test suite (jsdom boot)
+        run: |
+          set -o pipefail
+          npm install --prefix tests --no-audit --no-fund >/dev/null
+          node tests/run-all.js 2>&1 | tee "$RUNNER_TEMP/node-tests.log"
+
+      # اگر گیت قرمز شد، فهرست تسترهای شکست‌خورده + دنبالهٔ لاگ روی همان PR کامنت
+      # می‌شود تا تشخیص بدون دسترسی به لاگ اکشن‌ها ممکن باشد. برای PR از فورک، توکن
+      # فقط‌خواندنی است؛ continue-on-error مانع قرمز شدنِ بی‌دلیل می‌شود.
+      - name: Publish gate failure summary
+        if: failure() && github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          f="$RUNNER_TEMP/ci-gate.log"
+          [ -f "$f" ] || { echo "گیت لاگ تولید نکرد (شکست پیش از اجرای گیت)"; exit 0; }
+          {
+            echo '### ❌ Quality Gate — خلاصهٔ خطا'
+            echo ''
+            echo '```'
+            grep -nE '✘|→ FAIL|=== CI gate|^ *• ' "$f" | tail -80 || true
+            echo '```'
+            echo ''
+            echo '<details><summary>۳۰۰ خط آخر لاگ گیت</summary>'
+            echo ''
+            echo '```'
+            tail -300 "$f"
+            echo '```'
+            echo ''
+            echo '</details>'
+            n="$RUNNER_TEMP/node-tests.log"
+            if [ -f "$n" ]; then
+              echo ''
+              echo '### ❌ سوئیت اجرایی (Node/jsdom) — خلاصهٔ خطا'
+              echo ''
+              echo '```'
+              grep -nE '❌|↳|تست موفق' "$n" | tail -40 || true
+              echo '```'
+              echo ''
+              echo '<details><summary>۱۲۰ خط آخر سوئیت اجرایی</summary>'
+              echo ''
+              echo '```'
+              tail -120 "$n"
+              echo '```'
+              echo ''
+              echo '</details>'
+            fi
+          } > "$RUNNER_TEMP/gate-summary.md"
+          gh pr comment "$PR" --body-file "$RUNNER_TEMP/gate-summary.md"
 
       - name: PHP syntax lint (api + crm)
         run: |
@@ -58,3 +120,11 @@ jobs:
           done < <(find crm -name '*.js' -print0)
           [ "$fail" -eq 0 ] || exit 1
           echo "node --check: سالم"
+
+      # SEO-2026-09-19: تا امروز ۳۰۰ قاعدهٔ RewriteRule در .htaccess بدون هیچ
+      # بازبینیِ خودکار نوشته می‌شد؛ یک مقصدِ ناموجود یا زنجیرهٔ ۳۰۱ یعنی
+      # هدررفت اعتبار و خزش. این گام، مقصدها/زنجیره/حلقه، پوششِ سیاههٔ
+      # URLهای مرده (_tools/legacy-url-inventory.json) و یکپارچگیِ لینکِ
+      # داخلی را چک می‌کند و روی هر ایراد غیرصفر خارج می‌شود.
+      - name: SEO redirect audit (.htaccess)
+        run: python3 _tools/seo_redirect_audit.py --strict

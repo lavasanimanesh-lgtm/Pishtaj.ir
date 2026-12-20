@@ -57,6 +57,7 @@ var SUITE = [
   { g: 'مالی', f: 'tester165-v33.2.3-invoice-delete-fiscal-lock.js' },
   { g: 'مالی', f: 'tester166-v33.2.4-supplier-payment-company-cheque-gate.js' },
   { g: 'مالی', f: 'tester171-v33.2.9-sales-invoice-number-uniqueness.js' },
+  { g: 'سینک', f: '_tools/uat/tester724-v34.39.78-sync-resilience.js' },
   { g: 'مالی', f: '_tools/uat/tester151-v271-cheque-void.js' },
   { g: 'مالی', f: '_tools/uat/tester326-v34.4.25-printed-cheque-finance.js' },
   { g: 'مالی', f: '_tools/uat/tester381-v34.4.87-fiscal-call-credit.js' },

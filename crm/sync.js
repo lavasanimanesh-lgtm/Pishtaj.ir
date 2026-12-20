@@ -118,8 +118,119 @@
     lastUnavailableKeys: [],  /* v34.38.11: کلیدهایی که سرور ناخوانا اعلام کرده است */
     bootstrapAttempt: 0,      /* v34.38.11: شمارندهٔ تلاش bootstrap برای backoff پیام */
     lastBootstrapNotice: null,
-    projectionPreserved: {}
+    projectionPreserved: {},
+    /* v34.39.78 (SYNC-RESILIENCE-001): مهر شروع هر درخواست — پایهٔ نگهبان قفل.
+       بدون این دو مقدار، یک اتصال نیمه‌باز state.pushing/pullRequesting را برای
+       همیشه روشن نگه می‌داشت و «تلاش مجدد» هم کاری نمی‌کرد. */
+    pushStartedAt: 0,
+    pullStartedAt: 0,
+    latchResets: 0,
+    lastRejectReasons: {}     /* کلید ⇒ دلیل رد/ردیف‌شدن، برای نمایش در تشخیص */
   };
+
+  /* ── v34.39.78: دسترسی به هستهٔ خالصِ تاب‌آوری (crm/sync-resilience.js) ──
+     اگر آن فایل بارگذاری نشده باشد (استقرار ناقص/کش قدیمی) همه‌چیز به رفتار
+     پیشین برمی‌گردد؛ هیچ مسیر داده‌ای به وجود آن وابسته نیست. */
+  function rsl() { try { return window.PtfSyncResilience || null; } catch (e) { return null; } }
+  function rslLimits() {
+    var L = (rsl() || {}).LIMITS || {};
+    return {
+      pullMs: +L.pullMs || 25000,
+      pushMs: +L.pushMs || 20000,
+      latchMs: +L.latchMs || 60000,
+      slowRetryMs: +L.slowRetryMs || 300000,
+      netRetryBaseMs: +L.netRetryBaseMs || 5000,
+      netRetryCapMs: +L.netRetryCapMs || 120000
+    };
+  }
+  function classifyPush(d, keys) {
+    var R = rsl();
+    if (R && typeof R.classifyPushResult === 'function') {
+      try { return R.classifyPushResult(d, keys); } catch (eCls) {}
+    }
+    return { ack: [], benign: [], retryable: (keys || []).slice(), permanent: [], reasons: {} };
+  }
+  function retryDelayFor(attempt, kind) {
+    var R = rsl();
+    if (R && typeof R.retryDelay === 'function') { try { return R.retryDelay(attempt, kind); } catch (eRd) {} }
+    if (kind === 'permanent') return 300000;
+    return Math.min(120000, 5000 * Math.pow(2, Math.max(1, +attempt || 1) - 1));
+  }
+  function withoutKeys(map, skipKeys) {
+    if (!map || typeof map !== 'object') return map;
+    var skip = skipKeys || [];
+    if (!skip.length) return map;
+    var out = {};
+    Object.keys(map).forEach(function (k) { if (skip.indexOf(k) < 0) out[k] = map[k]; });
+    return out;
+  }
+  function needsFastRetry(cls) {
+    var R = rsl();
+    if (R && typeof R.needsFastRetry === 'function') { try { return !!R.needsFastRetry(cls); } catch (eNf) {} }
+    return !!(cls && cls.retryable && cls.retryable.length);
+  }
+  /* تلاش آرام: کلیدهای رد‌شدهٔ قطعی دادهٔ محلی دارند (fail-closed) ولی ارسال
+     دوبارهٔ سریع فقط بار سرور است. یک تلاش بعد از ۵ دقیقه (یا با اولین نوشتن
+     بعدی کاربر) کافی است. */
+  function scheduleSlowRetry(cls) {
+    try { clearTimeout(state.slowRetryTimer); } catch (eClr) {}
+    var delay = retryDelayFor(1, 'permanent');
+    state.slowRetryTimer = setTimeout(function () {
+      state.slowRetryTimer = null;
+      if (!Object.keys(state.dirty).length) return;
+      try { audit('سیستم', '🔁 تلاش دوبارهٔ آرام برای کلیدهای رد‌شده: ' + Object.keys(state.dirty).join('، '), 'SYNC'); } catch (eA) {}
+      schedulePush();
+    }, delay);
+    try {
+      var why = (cls && cls.reasons) ? Object.keys(cls.reasons).map(function (k) { return k + '(' + cls.reasons[k] + ')'; }) : [];
+      noteSyncError('push', 'permanent', 'ردِ قطعی سرور — ارسال به تلاش آرام موکول شد (دادهٔ محلی محفوظ)', why.join('، ') || 'permanent');
+    } catch (eNote2) {}
+    return delay;
+  }
+
+  /* ── creepGuard: تایم‌اوت درخواست ────────────────────────────────────
+     الگوی آزمون‌شدهٔ فاز B (client-server.js:491-493) این‌جا هم اعمال می‌شود.
+     خروجی: {signal, done} — done باید در هر دو مسیر موفق/خطا صدا زده شود. */
+  function creepGuard(ms) {
+    var controller = null, timer = null;
+    try { if (typeof AbortController === 'function') controller = new AbortController(); } catch (eAb) {}
+    if (controller) timer = setTimeout(function () { try { controller.abort(); } catch (eT) {} }, Math.max(1000, +ms || 20000));
+    return {
+      signal: controller ? controller.signal : null,
+      done: function () { if (timer) { try { clearTimeout(timer); } catch (eC) {} timer = null; } },
+      aborted: function () { return !!(controller && controller.signal && controller.signal.aborted); }
+    };
+  }
+
+  /* ── نگهبان قفل (LATCH-WATCHDOG-001) ────────────────────────────────
+     اگر یک درخواست بیش از سقفِ مجاز در جریان بماند، قفل آزاد می‌شود تا مسیر
+     داده دوباره باز شود. هیچ داده‌ای دور ریخته نمی‌شود: dirty/صف دست‌نخورده
+     است و ارسال بعدی همان محتوا را می‌فرستد. */
+  function syncLatchWatchdog(force) {
+    var L = rslLimits(), now = Date.now(), freed = [];
+    (function () {
+      var R = rsl();
+      var dPush = (R && typeof R.latchDecision === 'function')
+        ? R.latchDecision(now, state.pushStartedAt, state.pushing, L.latchMs)
+        : { stale: !!(state.pushing && state.pushStartedAt && (now - state.pushStartedAt) > L.latchMs) };
+      if (dPush.stale) { state.pushing = false; state.pushStartedAt = 0; freed.push('push'); }
+      var dPull = (R && typeof R.latchDecision === 'function')
+        ? R.latchDecision(now, state.pullStartedAt, state.pullRequesting, L.latchMs)
+        : { stale: !!(state.pullRequesting && state.pullStartedAt && (now - state.pullStartedAt) > L.latchMs) };
+      if (dPull.stale) { state.pullRequesting = false; state.pullStartedAt = 0; freed.push('pull'); }
+    })();
+    if (!freed.length) return false;
+    state.latchResets = (+state.latchResets || 0) + 1;
+    try {
+      noteSyncError('sync', 'latch-reset',
+        'درخواست گیرکرده آزاد شد (' + freed.join('، ') + ') — دادهٔ محلی محفوظ است و ارسال دوباره انجام می‌شود',
+        'latch:' + freed.join('|') + ':' + (force ? 'force' : 'auto'));
+    } catch (eNote) {}
+    try { setSyncBadge(Object.keys(state.dirty).length ? 'warn' : 'ok'); } catch (eBadge) {}
+    try { schedulePush(); } catch (eSched) {}
+    return true;
+  }
+  window.ptfSyncLatchWatchdog = syncLatchWatchdog;
 
   function setRev(r) { state.lastRev = r; localStorage.setItem('ptf_sync_rev', String(r)); }
   /* Apply the server's exact per-key watermark only when its global response is not
@@ -336,6 +447,8 @@
       localKeyRevisions: krevs(),
       lastPushResult: state.lastPushResult,
       lastPullResult: state.lastPullResult,
+      lastRejectReasons: Object.assign({}, state.lastRejectReasons || {}),
+      latchResets: +state.latchResets || 0,
       projectionPreserved: Object.assign({}, state.projectionPreserved),
       /* v34.38.11: وضعیت مسیر pull اتمیک برای «تشخیص همگام‌سازی» تنظیمات — چرا bootstrap
          کامل نشد و کدام کلیدها روی سرور ناخوانا بوده‌اند. */
@@ -783,12 +896,42 @@
           '<br><button class="bt bt-o" style="margin-top:4px" onclick="ptfSyncOfferIntegrityScan()">🔍 بررسی پیشنهادهای ثبت‌نشده</button></div>';
       }
     } catch (eOfferLine) {}
+    /* v34.39.78 (REJECT-TRANSPARENCY): دلیل دقیق «تأیید نشد» برای هر کلید.
+       پیش از این کاربر فقط «N تغییر تأیید نشده» می‌دید و نمی‌دانست کدام کلید و
+       چرا (حجم/نقش/سپر داده‌صفر/تعارض). */
+    var rejectLine = '';
+    try {
+      var _rr = state.lastRejectReasons || ((state.lastPushResult || {}).rejectReasons) || {};
+      var _rk = Object.keys(_rr);
+      if (_rk.length) {
+        var RL = {
+          empty_array_shield: 'کپی محلی خالی بود و سرور داده دارد → از سرور بازخوانی می‌شود',
+          payload_too_large: 'بزرگ‌تر از سقف ۸MB — نیاز به تخلیهٔ پیوست/بایگانی',
+          not_syncable_key: 'کلید در فهرست همگام‌سازی نیست',
+          payload_not_string: 'payload به‌صورت رشته ارسال نشد',
+          role_forbidden: 'خارج از allowlist نقش فعلی — با نقش مجاز وارد شوید',
+          rejected: 'رد شده توسط سپر داده/یکپارچگی سرور',
+          skipped: 'رد شده توسط سرور (قابل تلاش آرام)',
+          unacknowledged: 'سرور برای این کلید تأیید صریح نفرستاد'
+        };
+        var _rows = _rk.slice(0, 6).map(function (k) {
+          return '<div>• <b dir="ltr">' + escP(String(k).replace('ptf_crm_', '')) + '</b> — ' + escP(RL[_rr[k]] || _rr[k]) + '</div>';
+        }).join('');
+        rejectLine = '<div style="color:#b45309;border-top:1px dashed var(--brd);margin-top:6px;padding-top:6px">' +
+          '🔎 <b>دلیل تأییدنشدن کلیدها:</b>' + _rows +
+          (_rk.length > 6 ? '<div><small>و ' + (_rk.length - 6) + ' کلید دیگر…</small></div>' : '') +
+          '<small style="color:#64748b">کلیدهای «قطعی» با تلاش آرام (هر ۵ دقیقه) یا اولین ویرایش بعدی دوباره ارسال می‌شوند؛ دادهٔ محلی محفوظ است.</small></div>';
+      }
+      if (+state.latchResets > 0) {
+        rejectLine += '<div style="color:#0e7490"><small>♻️ ' + (+state.latchResets) + ' بار قفلِ درخواستِ بی‌پاسخ به‌صورت خودکار آزاد شد (بدون reload).</small></div>';
+      }
+    } catch (eRejLine) {}
     el.innerHTML = '<div>' + tokenLine + '</div>' +
       '<div>' + boot + '</div>' +
       '<div>' + dirtyLine + '</div>' +
       '<div>' + queueLine + '</div>' +
       '<div>' + writeLine + '</div>' +
-      offerLine +
+      offerLine + rejectLine +
       '<div style="border-top:1px dashed var(--brd);margin-top:6px;padding-top:6px">' + statusLine + '</div>';
   };
   window.ptfSyncRunDiagnostics = function () {
@@ -1196,14 +1339,8 @@
      showCrm, then retry the pending full/incremental pull. */
   /* v31.8 SEC-AUTH-SESSION-001: coalesce concurrent refresh requests in one
      browser tab. A transient 401 must not result in many parallel auth_login calls. */
-  function refreshAuthToken(cb) {
-    /* v33.0.1 SEC-AUTH-REAUTH: no silent passhash login. The raw password is not
-       available here and the server intentionally accepts only real login/refresh.
-       Stop 401 loops and force an explicit server-side login.
-       v34.8.6 (AUTH-TOKEN-RACE): token+role+session are cleared together, in one
-       synchronous block, in this single place — retryPullAfterAuth no longer deletes
-       the token by itself, so the inconsistent «session بدون token» zombie state
-       (source of the misleading «توکن معتبر وجود ندارد» screen) cannot appear. */
+  function authHardReload(reasonText) {
+    /* مسیر آخر: کوکی HttpOnly هم معتبر نیست ⇒ نشست باید از نو ساخته شود. */
     try { if (typeof window.ptfAuthClear === 'function') window.ptfAuthClear(); } catch (eAc) {}
     try {
       localStorage.removeItem('ptf_crm_token');
@@ -1211,11 +1348,35 @@
       localStorage.removeItem('ptf_crm_session');
     } catch (eClear) {}
     setSyncBadge('warn');
-    try { if (typeof ptfToast === 'function') ptfToast('نشست سرور منقضی شده است؛ لطفاً دوباره وارد شوید.', 'warn'); } catch (eT) {}
+    try { if (typeof ptfToast === 'function') ptfToast(reasonText || 'نشست سرور منقضی شده است؛ لطفاً دوباره وارد شوید.', 'warn'); } catch (eT) {}
     setTimeout(function () {
       try { location.href = 'index.html?reauth=' + Date.now(); } catch (eR) {}
     }, 800);
-    if (cb) cb(false);
+  }
+  /* v34.39.78 (SILENT-REFRESH-001): نسخهٔ قبلی حتی وقتی کوکی HttpOnly سالم بود
+     هم نشست را پاک می‌کرد و صفحه را reload می‌کرد (بازگشت به فرم ورود). نتیجه:
+     هر انقضای توکن ۲۴ساعته = ورود مجدد اجباری + دانلود دوبارهٔ کل اسکریپت‌ها.
+     حالا اول «بازسازی نشست از روی کوکی» (همان مسیر role_verify که در رفرش تبِ
+     تازه استفاده می‌شود) امتحان می‌شود؛ reload فقط اگر آن هم شکست بخورد.
+     هیچ رمزی این‌جا فرستاده نمی‌شود و هیچ نشستی بدون تأیید سرور ساخته نمی‌شود. */
+  function refreshAuthToken(cb) {
+    var finished = false;
+    function done(ok) { if (finished) return; finished = true; if (cb) { try { cb(!!ok); } catch (eCb) {} } }
+    function fallback() { authHardReload(); done(false); }
+    try {
+      if (typeof window.ptfAuthSessionRestore === 'function') {
+        setSyncBadge('warn');
+        try {
+          window.ptfAuthSessionRestore(function (ok) {
+            if (!ok) { fallback(); return; }
+            try { noteSyncError('sync', 'auth-restored', 'نشست از روی کوکی سرور بازسازی شد (بدون reload)', ''); } catch (eNr) {}
+            done(true);
+          });
+          return;
+        } catch (eRestore) { /* ادامه به مسیر آخر */ }
+      }
+    } catch (eTry) {}
+    fallback();
   }
   window.ptfSyncRefreshAuth = refreshAuthToken;
   function retryPullAfterAuth(done, forceFull, opts) {
@@ -1246,7 +1407,12 @@
       }
       var dirtyKeys = Object.keys(state.dirty);
       if (typeof window.ptfBEnqueueKeys === 'function' && !window.ptfBEnqueueKeys(dirtyKeys)) {
-        dirtyKeys.forEach(function (k) { noteWriteFailure(k, 'صف فاز B روی مرورگر پایدار نشد'); });
+        /* v34.39.78 (PHASE-B-LEGACY-FALLBACK): اگر صف روی IndexedDB پایدار نشود
+           (پنجرهٔ خصوصی، سهمیهٔ پر، IDB مسدود)، پیش از این هیچ چیز ارسال نمی‌شد و
+           کاربر فقط بنر قرمز می‌دید. حالا مسیر legacy جایگزین می‌شود (data_push
+           با همان base) تا تغییرات روی سرور بنشیند؛ dirty هم دست‌نخورده است. */
+        noteSyncError('sync', 'phase-b-queue', 'صف فاز B روی مرورگر پایدار نشد؛ ارسال از مسیر legacy انجام می‌شود', 'phase-b-queue-persist-failed');
+        if (dirtyKeys.length) return false; /* caller → مسیر legacy */
         if (typeof done === 'function') done(false, { reason: 'phase-b-queue-persist-failed' });
         return true;
       }
@@ -1255,8 +1421,10 @@
         return true;
       }
       state.pushing = true;
+      state.pushStartedAt = Date.now(); /* v34.39.78: پایهٔ نگهبان قفل در مسیر فاز B */
       window.ptfBFlushQueue(function (result) {
         state.pushing = false;
+        state.pushStartedAt = 0;
         state.lastPushResult = result || null;
         if (typeof done === 'function') { try { done(!!(result && result.ok), result || {}); } catch (eDone) {} }
       });
@@ -1350,6 +1518,7 @@
     }
     massDropCheck(); /* v14.7 US-382 AC3 */
     state.pushing = true;
+    state.pushStartedAt = Date.now();
     var data = {}, submittedLocal = {};
     keys.forEach(function (k) {
       var v = rd(k);
@@ -1365,20 +1534,34 @@
     var base = {};
     var km = krevs();
     keys.forEach(function (k) { base[k] = +km[k] || 0; });
-    fetch(API + '?action=data_push', {
+    /* v34.39.78 (PUSH-TIMEOUT-001): سقف زمانی برای push؛ بدون آن یک اتصال نیمه‌باز
+       state.pushing را برای همیشه true نگه می‌داشت و هیچ تغییری ارسال نمی‌شد. */
+    var _pushGuard = creepGuard(rslLimits().pushMs);
+    var _pushOpts = {
       method: 'POST',
       headers: authHeaders(true),
       body: JSON.stringify({ by: curSession().name, data: data, base: base })
-    }).then(function (r) { return r.json(); })
+    };
+    if (_pushGuard.signal) _pushOpts.signal = _pushGuard.signal;
+    fetch(API + '?action=data_push', _pushOpts).then(function (r) { return r.json(); })
       .then(function (d) {
+        _pushGuard.done();
         state.pushing = false;
+        state.pushStartedAt = 0;
         state.lastPushResult = d || null;
         if (d.ok) {
-          applyKrevs(d.krevs); /* v15.0 */
           var confl = d.conflicts || [];
           var rejected = d.rejected || [];
           var skipped = d.skipped || [];
           var forbidden = d.forbidden || [];
+          /* v34.39.78 (SYNC-RESILIENCE-001): کلاس‌بندی یک‌جای پاسخ.
+             `krevs` فقط برای کلیدهایی اعمال می‌شود که سرور واقعاً ذخیره کرده یا
+             نسخهٔ خودش را اعلام کرده است؛ کلید «رد‌شده» نباید watermark جلو ببرد،
+             وگرنه دلتای بعدی آن را نمی‌آورد و کپی محلی کهنه می‌ماند. */
+          var _cls = classifyPush(d, keys);
+          state.lastRejectReasons = _cls.reasons || {};
+          try { applyKrevs(withoutKeys(d.krevs, _cls.permanent.concat(_cls.benign))); } catch (eKrApply) {}
+
           /* v34.38.12: سپر سروریِ حذف انبوه فعال شده — کاربر باید بداند چه چیزی نجات
              یافت (کلید در همان پاسخ conflict هم هست، پس merge و ارسال دوباره خودکار
              انجام می‌شود و تغییرات واقعی کاربر گم نمی‌شوند). */
@@ -1423,6 +1606,7 @@
           if (!hasAckList) noteSyncError('push', 'ack', 'savedKeys_missing', d);
           saveDirty();
           state.lastPushResult = Object.assign({}, d, { unacknowledged: unacknowledged });
+          state.netFailAttempt = 0;
           if (+d.rev > (+state.lastRev || 0)) setRev(d.rev);
           pingTabs(); /* v33.21.1: پوش موفق → تب‌های دیگر همین مرورگر فوری دلتا-پول بزنند */
           /* v15.0 (US-384): تعارض = دستگاه دیگری زودتر نوشته → ادغام هوشمند با نسخه سرور و ارسال مجدد */
@@ -1447,15 +1631,46 @@
             refreshCurrentPanel();
             schedulePush();
           }
+          /* v34.39.78 (BENIGN-REJECT-HEAL): ردِ «بی‌ضرر» (کپی محلی آرایهٔ خالی و
+             سرور داده دارد) یعنی چیزی برای از دست دادن نیست: dirty پاک می‌شود و
+             pull بعدی همان مقدار سرور را برمی‌گرداند. پیش از این چنین کلیدی
+             برای همیشه dirty می‌ماند و هر ۴ ثانیه دوباره فرستاده می‌شد. */
+          var _benignHealed = 0;
+          if (_cls.benign.length) {
+            /* v34.39.78 (HEAL-NO-LOST-EDIT): فقط کلیدی پاک می‌شود که مقدار محلی‌اش
+               هنوز همان چیزی است که در همین درخواست فرستادیم؛ اگر کاربر بین ارسال
+               و پاسخ چیزی نوشته باشد، dirty می‌ماند و ادیت گم نمی‌شود. */
+            _cls.benign = _cls.benign.filter(function (k) {
+              try { return Object.prototype.hasOwnProperty.call(submittedLocal, k) && sameSyncJson(rd(k), submittedLocal[k]); } catch (eHealSafe) { return false; }
+            });
+            _cls.benign.forEach(function (k) { delete state.dirty[k]; });
+            try { saveDirty(); } catch (eSaveBenign) {}
+            try {
+              if (typeof window.ptfBEnqueueKeys === 'function') { /* صف فاز B هم پاک شود */ }
+              if (typeof window.ptfBClearQueueKeys === 'function') window.ptfBClearQueueKeys(_cls.benign);
+            } catch (eQBenign) {}
+            _benignHealed = _cls.benign.length;
+            try {
+              audit('سیستم', '♻️ ' + _benignHealed + ' کلید با کپی محلی خالی از سرور بازخوانی می‌شود (سپر داده‌صفر): ' + _cls.benign.join('، '), 'SYNC');
+            } catch (eAuditBenign) {}
+            try { if (typeof window.ptfSyncPullNow === 'function') window.ptfSyncPullNow(function () {}); } catch (ePullBenign) {}
+          }
+          /* کلیدهای بی‌ضرری که مقدارشان از لحظهٔ ارسال تغییر کرده، در مسیر عادی
+             «تأییدنشده» می‌مانند تا ادیت تازه هم ارسال شود. */
           if (forbidden.length) {
             setSyncBadge('forbidden');
             try { audit('سیستم', '⛔ سرور کلیدهای خارج از allowlist نقش را رد کرد: ' + forbidden.join('، '), 'SYNC-RBAC'); } catch (eF2) {}
           } else if (rejected.length || skipped.length || unacknowledged.length) {
             setSyncBadge('warn');
             try { if (typeof ptfToast === 'function') ptfToast('⚠️ ' + Math.max(rejected.length + skipped.length, unacknowledged.length) + ' تغییر هنوز روی سرور تأیید نشده است؛ تب را نبندید و وضعیت همگام‌سازی را بررسی کنید.', 'warn'); } catch (eAck) {}
-            schedulePush();
+            /* v34.39.78 (NO-PUSH-STORM): اگر تنها مانع، ردِ قطعی است (حجم/allowlist/
+               سپر داده)، تلاش دوبارهٔ ۴ثانیه‌ای فقط سرور را شلوغ می‌کرد و push
+               دستگاه‌های دیگر را با قفل/۵۰۳ می‌خواباند. حالا: تلاش آرام ۵دقیقه‌ای
+               + ثبت دلیل در تشخیص؛ دادهٔ محلی دست‌نخورده می‌ماند. */
+            if (needsFastRetry(_cls)) schedulePush();
+            else scheduleSlowRetry(_cls);
           } else setSyncBadge('ok');
-          notifyPushWaiters(!confl.length && !forbidden.length && !rejected.length && !skipped.length && !unacknowledged.length, { conflicts: confl, forbidden: forbidden, rejected: rejected, skipped: skipped, savedKeys: savedKeys, unacknowledged: unacknowledged });
+          notifyPushWaiters(!confl.length && !forbidden.length && !rejected.length && !skipped.length && !unacknowledged.length, { conflicts: confl, forbidden: forbidden, rejected: rejected, skipped: skipped, savedKeys: savedKeys, unacknowledged: unacknowledged, rejectReasons: _cls.reasons, benign: _cls.benign, classed: _cls });
         } else {
           setSyncBadge('warn');
           /* v34.7.91 (SYNC-DIAG-001): ثبت علت دقیق رد شدن push برای تشخیص/نمایش */
@@ -1470,18 +1685,30 @@
             try { if (typeof ptfToast === 'function') ptfToast('⚠️ ذخیره در سرور ناموفق — تغییرات محلی حفظ شده‌اند و بعداً تلاش مجدد می‌شود. خطا: ' + (d.error || ''), 'warn'); } catch (eT) {}
           }
           saveDirty(); // v33.2.1: dirty keys persisted for recovery after refresh
-          schedulePush(); // دوباره تلاش
+          /* v34.39.78 (503-BACKOFF): خطای موقتی سرور (قفل/بازیابی) تلاش بی‌فاصله
+             نمی‌گیرد؛ همان backoff نمایی مسیر شبکه اعمال می‌شود. */
+          if (d.needRetry || d.error === 'sync_lock_unavailable' || d.error === 'pending_sales_transaction_recovery') {
+            state.netFailAttempt = (+state.netFailAttempt || 0) + 1;
+            setTimeout(schedulePush, retryDelayFor(state.netFailAttempt, 'network'));
+          } else schedulePush(); // دوباره تلاش
           notifyPushWaiters(false, { reason: d.error || 'push-fail' });
         }
       })
       .catch(function (error) {
+        _pushGuard.done();
         state.pushing = false;
-        state.lastPushResult = { ok: false, reason: 'network', error: String(error || '') };
+        state.pushStartedAt = 0;
+        var _aborted = _pushGuard.aborted() || (error && error.name === 'AbortError');
+        state.lastPushResult = { ok: false, reason: _aborted ? 'timeout' : 'network', error: String(error || '') };
         state.online = false;
-        noteSyncError('push', 'network', '', error || '');
+        noteSyncError('push', _aborted ? 'timeout' : 'network',
+          _aborted ? ('درخواست ارسال در سقف ' + Math.round(rslLimits().pushMs / 1000) + ' ثانیه پاسخ نداد') : '', error || '');
         setSyncBadge('offline');
-        notifyPushWaiters(false, { reason: 'network' });
-        setTimeout(schedulePush, 15000); // آفلاین: تلاش مجدد
+        notifyPushWaiters(false, { reason: _aborted ? 'timeout' : 'network' });
+        /* v34.39.78: backoff نمایی به‌جای ۱۵ثانیهٔ ثابت — سرور گرفتار را بیشتر
+           شلوغ نمی‌کنیم و هر تلاش بعدی دیرتر می‌آید (۵ → ۱۰ → ۲۰ … تا ۱۲۰ ثانیه). */
+        state.netFailAttempt = (+state.netFailAttempt || 0) + 1;
+        setTimeout(schedulePush, retryDelayFor(state.netFailAttempt, 'network'));
       });
   }
 
@@ -1496,7 +1723,15 @@
       }
     } catch (ePhaseFlush) {}
     if (typeof cb === 'function') pushWaiters.push(cb);
-    if (!Object.keys(state.dirty).length) { notifyPushWaiters(true, { empty: true }); return; }
+    if (!Object.keys(state.dirty).length) {
+      /* v34.39.78 (HONEST-VERDICT): «هیچ dirty نیست» همیشه یعنی «همه‌چیز ارسال شد»
+         نیست؛ اگر صف فاز B هنوز ردیف دارد، سبزِ کاذب به کاربر می‌گفت تغییرات
+         تأیید شد. این‌جا صف صادقانه گزارش می‌شود. */
+      var _bq = [];
+      try { _bq = (typeof window.ptfBPendingKeys === 'function') ? (window.ptfBPendingKeys() || []) : []; } catch (eBq) { _bq = []; }
+      if (_bq.length) { notifyPushWaiters(false, { reason: 'queue-pending', pending: _bq }); return; }
+      notifyPushWaiters(true, { empty: true }); return;
+    }
     clearTimeout(state.pushTimer);
     pushDirty();
   };
@@ -1984,9 +2219,17 @@
       if (done) done(result);
     }
     var pullBefore = {};
-    fetch(pullUrl, { headers: authHeaders(false) })
+    /* v34.39.78 (PULL-TIMEOUT-001): درخواست pull سقف زمانی دارد؛ پیش از این یک
+       اتصال نیمه‌باز، pullRequesting را تا ابد true نگه می‌داشت و هر pull بعدی
+       (و دکمهٔ «تلاش مجدد») با پاسخ busy رد می‌شد. */
+    state.pullStartedAt = Date.now();
+    var _pullGuard = creepGuard(rslLimits().pullMs);
+    var _pullOpts = { headers: authHeaders(false) };
+    if (_pullGuard.signal) _pullOpts.signal = _pullGuard.signal;
+    fetch(pullUrl, _pullOpts)
       .then(function (r) { return r.json(); })
       .then(function (d) {
+        _pullGuard.done();
         state.online = true;
         if (!d.ok) {
           /* v34.8.6 (AUTH-TOKEN-RACE): فقط نشانه‌های قطعی auth پول را به مسیر needLogin
@@ -2026,8 +2269,25 @@
         }
         if (d.fresh) {
           applyServerMeta(d.meta, d.rev);
+          /* v34.39.78 (CURSOR-SANITY): اگر کورسور محلی از rev سرور جلو زده باشد،
+             سرور همیشه «fresh» خالی جواب می‌دهد و این دستگاه هیچ دلتایی نمی‌گیرد
+             (کامنت خودِ تیم در client-server.js:356-360 نمونهٔ واقعی را ثبت کرده:
+             sharetx محلی ۱۰۴۸۰ در برابر سرور ۱۰۲۰۹). این‌جا کورسور عقب کشیده
+             می‌شود تا دلتای بعدی دوباره جریان پیدا کند. */
+          var _R = rsl();
+          var _cur = (_R && typeof _R.cursorResetDecision === 'function')
+            ? _R.cursorResetDecision(true, state.lastRev, d.rev)
+            : { reset: false };
+          if (_cur.reset) {
+            setRev(_cur.to);
+            try {
+              noteSyncError('pull', 'cursor-reset',
+                'کورسور محلی از سرور جلوتر بود (' + _cur.from + ' > ' + _cur.to + ')؛ به مقدار سرور بازنشانی شد',
+                'cursor');
+            } catch (eCur) {}
+          }
           setSyncBadge('ok');
-          finishPull({ ok: true, fresh: true, rev: d.rev });
+          finishPull({ ok: true, fresh: true, rev: d.rev, cursorReset: !!_cur.reset });
           return;
         }
         // سرور جلوتر است → اعمال داده‌ها
@@ -2178,6 +2438,7 @@
         finishPull(_pullRes);
       })
       .catch(function (err) {
+        _pullGuard.done();
         state.pulling = false;
         /* اگر یکی از projection writeها شکست خورد، پاسخ فعال قبلی برگردانده می‌شود؛
            revision/krevs نیز پایین‌تر از این نقطه هرگز commit نشده‌اند. */
@@ -2188,9 +2449,13 @@
           } catch (eRollbackPull) {}
         });
         state.online = false;
-        noteSyncError('pull', 'network', '', err);
+        /* v34.39.78 (PULL-TIMEOUT-001): قطع/تایم‌اوت با علت دقیق ثبت می‌شود تا
+           «تشخیص همگام‌سازی» بین «سرور جواب نداد» و «خطای دیگر» فرق بگذارد. */
+        var _pullAborted = _pullGuard.aborted() || (err && err.name === 'AbortError');
+        noteSyncError('pull', _pullAborted ? 'timeout' : 'network',
+          _pullAborted ? ('درخواست pull در سقف ' + Math.round(rslLimits().pullMs / 1000) + ' ثانیه پاسخ نداد') : '', err);
         setSyncBadge('offline');
-        finishPull({ ok: false, reason: 'network', error: err });
+        finishPull({ ok: false, reason: _pullAborted ? 'timeout' : 'network', error: err });
       });
   }
 
@@ -2274,11 +2539,25 @@
   /* v34.38.17 (BOOT-SPLASH-001): «تلاش مجدد» پردهٔ آماده‌سازی — همان مسیر bootstrap را
      جلو می‌اندازد (FullResync به‌تنهایی bootstrapped را ست نمی‌کند). اگر pull در جریان
      باشد false می‌دهد تا دکمه فقط تایمرها را ریست کند و منتظر همان درخواست بماند. */
+  /* v34.39.78 (RETRY-BUTTON-REAL): نسخهٔ قبلی در هر سه حالت «bootstrapped» یا
+     «درخواست در جریان» فقط false برمی‌گرداند؛ کاربر هیچ کاری نمی‌دید جز بالا
+     رفتن دوبارهٔ تایمر ۴۵ثانیه‌ای. حالا:
+       'ready'   → داده آماده است؛ پرده باید بسته شود
+       'waiting' → درخواست جوانِ در جریان؛ دکمه منتظر می‌ماند (نه reload)
+       'started' → قفلِ گیرکرده آزاد و bootstrap از نو شروع شد
+     رشته‌ها عمداً برمی‌گردند تا boot-splash بتواند پیام درست را نشان دهد. */
   window.ptfSyncRetryBootstrap = function () {
     try {
-      if (state.bootstrapped || state.pushing || state.pullRequesting) return false;
+      if (state.bootstrapped) return 'ready';
+      if (syncLatchWatchdog(true)) {  /* قفل کهنه آزاد شد */
+        state.bootstrapAttempt = 0;
+        initialSync();
+        return 'started';
+      }
+      if (state.pushing || state.pullRequesting) return 'waiting';
+      state.bootstrapAttempt = 0;
       initialSync();
-      return true;
+      return 'started';
     } catch (e) { return false; }
   };
   /* v34.8.22 (T5-1): نوشتن بی‌صدا — فقط برای ترفندهای نمایش (مثل فیلتر کالاهای
@@ -2578,15 +2857,36 @@
         try { if (typeof window.ptfBootSplashReady === 'function') window.ptfBootSplashReady(res, degradedMsg); } catch (eSplashReady) {}
         announceSnapshotReady(res);
       }
+      /* v34.39.78 (AUTO-MIGRATE-BACKGROUND): «انتقال یک‌باره» دیگر پردهٔ ورود را
+         نگه ندارد. پیش از این، هر کاربر/دستگاهِ همگرانشده تا پایان آپلود کاملِ
+         ۶۶ کلید (۴ دستهٔ ۲۰تایی، هر کدام تا ۲۰ ثانیه) یا failsafe ۴۰ ثانیه در
+         پرده می‌ماند؛ اگر یک کلید پذیرفته نمی‌شد، همین چرخه در هر ورود تکرار
+         می‌شد. حالا ورود فوراً آماده اعلام می‌شود و مهاجرت با همان موتور و همان
+         گاردهای داده (ACK تک‌کلید، نجات تعارض، سپر داده‌صفر، سقف ۸MB، allowlist)
+         در پس‌زمینه اجرا می‌شود. هیچ داده‌ای دور ریخته نمی‌شود؛ صف پایدار است. */
+      finishReady();
       try {
-        if (typeof window.ptfBAutoMigrate === 'function' &&
-            typeof window.ptfBMigrationNeeded === 'function' &&
-            window.ptfBMigrationNeeded()) {
-          try { if (typeof window.ptfBootSplashStep === 'function') window.ptfBootSplashStep('migrate', {}); } catch (eMigStep) {}
-          setTimeout(function () { try { finishReady(); } catch (eFR2) {} }, 40000);
-          window.ptfBAutoMigrate({ source: 'login', cb: function () { try { finishReady(); } catch (eFR1) {} } });
-        } else finishReady();
-      } catch (eAutoMig) { finishReady(); }
+        var _gate = (function () {
+          var R = rsl();
+          var needed = (typeof window.ptfBMigrationNeeded === 'function') && window.ptfBMigrationNeeded();
+          var conv = (typeof window.ptfBDeviceConverged === 'function') ? window.ptfBDeviceConverged() : false;
+          if (R && typeof R.migrationGate === 'function') { try { return R.migrationGate({ needed: !!needed, deviceConverged: !!conv }); } catch (eG) {} }
+          return needed ? 'background' : 'none';
+        })();
+        if (_gate === 'background' && typeof window.ptfBAutoMigrate === 'function') {
+          setTimeout(function () {
+            try {
+              if (typeof window.ptfBAutoMigrate !== 'function') return;
+              window.ptfBAutoMigrate({ source: 'login-background', cb: function (err, info) {
+                try {
+                  if (err) audit('سیستم', '⚠️ انتقال یک‌بارهٔ پس‌زمینه ناتمام ماند (' + String((err && err.code) || 'blocked') + ') — راهنما در «وضعیت دستگاه»', 'SYNC');
+                  else if (info && info.migrated) audit('سیستم', '✅ انتقال یک‌بارهٔ پس‌زمینه کامل شد (' + (info.acked || 0) + ' کلید)', 'SYNC');
+                } catch (eAuditBg) {}
+              } });
+            } catch (eBgMig) {}
+          }, 1500);
+        }
+      } catch (eAutoMig) {}
       var serverEmpty = !!(res.fresh && !(+res.rev));
       if (serverEmpty) {
         var hasData = SYNC_KEYS.some(function (k) { return (rd(k) || '[]').length > 10; });
@@ -2634,6 +2934,11 @@
     initialSync();
     if (!window._ptfSyncPullT) {
       window._ptfSyncPullT = setInterval(pullCheck, 20000);
+    }
+    /* v34.39.78 (LATCH-WATCHDOG-001): هر ۱۵ ثانیه قفل‌های کهنه بررسی می‌شوند.
+       یک درخواست بی‌پاسخ نباید کل موتور همگام‌سازی را برای همیشه بخواباند. */
+    if (!window._ptfSyncLatchT) {
+      window._ptfSyncLatchT = setInterval(function () { try { syncLatchWatchdog(false); } catch (eWd) {} }, 15000);
     }
     /* v33.21.0: برگشت به تب (فوکوس یا خروج از حالت مخفی) → پول فوری برای جبران پول‌های ردشده */
     if (!window._ptfSyncFocusP) {

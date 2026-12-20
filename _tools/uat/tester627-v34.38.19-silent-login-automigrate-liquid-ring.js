@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-/* tester627 — v34.39.77 (SILENT-LOGIN + AUTO-MIGRATE-001 + LIQUID-RING)
+/* tester627 — v34.39.78 (SILENT-LOGIN + AUTO-MIGRATE-001 + LIQUID-RING)
    گزارش کارفرما (۲۰۲۶-۰۹-۱۰): «بعد از رفتن پردهٔ بوت، هشدارها در نوار زرد و
    سفید پایین باقی می‌مانند و با هر رفرش/هارد‌رفرش دوباره می‌آیند.
    ۱) هشدارها در زمان ورود نمایش داده نشوند؛
@@ -29,7 +29,7 @@
      و fallback زنجیره‌ای به نسخهٔ کامل و سپس ایموجی؛ مرحلهٔ «migrate» از
      تایمر «مشکل واقعی» مستثناست (failsafe خود sync.js)؛
    ⑥ نسخه‌ها هماهنگ‌اند (VERSION.json / manifest / sw.js / RELEASE / همهٔ
-     queryهای ?v=34.39.77 در index.html) و داراییِ برش لوگو موجود است. */
+     queryهای ?v=34.39.78 در index.html) و داراییِ برش لوگو موجود است. */
 var fs = require('fs'), path = require('path'), assert = require('assert');
 var ROOT = path.resolve(__dirname, '../..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
@@ -64,8 +64,8 @@ assert.ok(tick.indexOf('window.ptfBootQuiet === true') > -1,
   'index: نوار یادآورِ نیازمند-انسان حین سکوت بوت مخفی است');
 assert.ok(tick.indexOf("ptfBConfirmFlush") > -1,
   'index: دکمهٔ دستی «تکمیل انتقال» برای موردِ نیازمند-انسان حفظ شده است');
-assert.ok(idx.indexOf('window.PTF_CRM_RELEASE = \'v34.39.77\'') > -1, 'index: نسخهٔ ریلیز v34.39.77 است');
-assert.ok(idx.indexOf('SILENT-LOGIN') > -1, 'index: یادداشت تغییرِ v34.39.77 آمده است');
+assert.ok(idx.indexOf('window.PTF_CRM_RELEASE = \'v34.39.78\'') > -1, 'index: نسخهٔ ریلیز v34.39.78 است');
+assert.ok(idx.indexOf('SILENT-LOGIN') > -1, 'index: یادداشت تغییرِ v34.39.78 آمده است');
 
 /* ══ ③ مهاجرت خودکار در client-server.js — بی‌صدا ولی پُرگارد ══ */
 assert.ok(cs.indexOf('AUTO-MIGRATE-001') > -1, 'client-server: مهر AUTO-MIGRATE-001 موجود است');
@@ -97,14 +97,27 @@ assert.ok(conv.indexOf('convergeMigration(nextPayload, st, round + 1, ctl);') > 
 assert.ok(sync.indexOf("function finishReady()") > -1
   && sync.indexOf("readyDone = true;") > -1,
   'sync: finishReady یک‌باره و idempotent تعریف شده است');
-assert.ok(sync.indexOf("ptfBAutoMigrate({ source: 'login', cb: function") > -1,
-  'sync: پس از snapshot سالم، مهاجرت خودکار با منشأ login شروع می‌شود');
-assert.ok(sync.indexOf("ptfBootSplashStep('migrate', {})") > -1,
-  'sync: پردهٔ بوت مرحلهٔ migrate را نشان می‌دهد');
-assert.ok(sync.indexOf('}, 40000);') > -1,
-  'sync: failsafe چهل‌ثانیهٔ fail-open برای آماده‌شدن ورود هست');
+/* v34.39.78 (LOGIN-SPEED — بازنگری قرارداد عمدی): تا v34.39.77 پردهٔ آماده‌سازی
+   تا پایان مهاجرت (یا failsafe ۴۰ ثانیه) بسته نمی‌شد؛ همان چیزی که شکایت «ورود بعد
+   از رمز کند است» را می‌ساخت. قرارداد جدید (همان AUTOMATE، اجرای پس‌زمینه):
+     • آمادگی ورود فوراً اعلام می‌شود (finishReady پیش از دروازهٔ مهاجرت)
+     • مهاجرت با منشأ 'login-background' و در setTimeout پس از بسته‌شدن پرده
+     • دروازه: migrationGate + نشانگر همگرایی دستگاه
+   هیچ گارد داده‌ای (confirm مسیر دستی، guard اجرای هم‌زمان، نشانگرهای موفقیت)
+   حذف نشده است — همان بخش‌های ③ بالا هنوز سنجیده می‌شوند. */
+var autoIdx = sync.indexOf("window.ptfBAutoMigrate({ source: 'login-background', cb: function");
+assert.ok(autoIdx > -1,
+  'sync: مهاجرت خودکار با منشأ login-background (پس‌زمینه) شروع می‌شود');
+assert.ok(sync.indexOf('finishReady();') > -1 && sync.indexOf('finishReady();') < autoIdx,
+  'sync: آمادگی ورود پیش از اجرای مهاجرت اعلام می‌شود (ورود منتظر آپلود نمی‌ماند)');
+assert.ok(sync.indexOf("'login-background'") > -1 && /\}, 1500\);/.test(sync.slice(autoIdx - 400, autoIdx + 900)),
+  'sync: مهاجرت پس‌زمینه با تأخیر کوتاه و بدون بستن پرده اجرا می‌شود');
+assert.ok(sync.indexOf('migrationGate(') > -1 && sync.indexOf('ptfBDeviceConverged()') > -1,
+  'sync: دروازهٔ مهاجرت + نشانگر همگرایی دستگاه (کاربر دوم آپلود کامل را تکرار نمی‌کند)');
 assert.ok(sync.indexOf('ptfBMigrationNeeded()') > -1,
   'sync: مهاجرت خودکار فقط وقتی واقعاً لازم است راه می‌افتد');
+assert.ok(boot.indexOf("name === 'migrate'") > -1,
+  'boot-splash: مرحلهٔ migrate هنوز تعریف‌شده است (سازگاری با فراخواننده‌های دیگر)');
 
 /* ══ ⑤ حلقهٔ مایع جاذبه‌دار (boot-splash.js) ══ */
 assert.ok(boot.indexOf('v34.38.19 (LIQUID-RING') > -1, 'boot-splash: مهر LIQUID-RING موجود است');
@@ -148,14 +161,14 @@ assert.ok(boot.indexOf('liquid: !!LIQ.ok') > -1,
 
 /* ══ ⑥ هماهنگی نسخه‌ها + داراییِ لوگو ══ */
 var vj = JSON.parse(read('VERSION.json'));
-assert.ok(vj.crm_version === 'v34.39.77', 'VERSION.json با v34.39.77 هماهنگ است');
-assert.ok(read('crm/manifest.json').indexOf('"version": "34.39.77"') > -1, 'manifest.json با نسخهٔ جدید هماهنگ است');
-assert.ok(sw.indexOf("var RELEASE = 'v34.39.77';") > -1 && sw.indexOf("var ASSET_VERSION = '34.39.77';")
-  > -1 && sw.indexOf("var CACHE = 'ptf-crm-v34.39.77';") > -1,
-  'sw.js: RELEASE/ASSET_VERSION/CACHE هر سه v34.39.77 هستند');
+assert.ok(vj.crm_version === 'v34.39.78', 'VERSION.json با v34.39.78 هماهنگ است');
+assert.ok(read('crm/manifest.json').indexOf('"version": "34.39.78"') > -1, 'manifest.json با نسخهٔ جدید هماهنگ است');
+assert.ok(sw.indexOf("var RELEASE = 'v34.39.78';") > -1 && sw.indexOf("var ASSET_VERSION = '34.39.78';")
+  > -1 && sw.indexOf("var CACHE = 'ptf-crm-v34.39.78';") > -1,
+  'sw.js: RELEASE/ASSET_VERSION/CACHE هر سه v34.39.78 هستند');
 assert.ok(idx.indexOf('?v=34.38.16') === -1, 'index: هیچ query نسخهٔ قدیمی باقی نمانده است');
-assert.ok(idx.indexOf('boot-splash.js?v=34.39.77') > -1 && idx.indexOf('sync.js?v=34.39.77') > -1
-  && idx.indexOf('client-server.js?v=34.39.77') > -1,
+assert.ok(idx.indexOf('boot-splash.js?v=34.39.78') > -1 && idx.indexOf('sync.js?v=34.39.78') > -1
+  && idx.indexOf('client-server.js?v=34.39.78') > -1,
   'index: هر سه فایلِ تغییرکرده با query نسخهٔ جدید بارگذاری می‌شوند (شکستن کش کهنه)');
 /* داراییِ بریده‌شدهٔ لوگو: PNG واقعی و کوچک‌تر از نسخهٔ کامل (برش متن PTF) */
 var mark = fs.readFileSync(path.join(ROOT, 'assets/images/ptf-logo-mark.png'));
@@ -170,4 +183,4 @@ assert.ok(dm.h < df.h, 'دارایی: ptf-logo-mark.png کوتاه‌تر از �
 assert.ok(dm.h >= df.h * 0.72 && dm.h <= df.h * 0.78,
   'دارایی: برش دقیقاً در ناحیهٔ انتظار است (نشان کامل + بدون کپشن PTF، ~%۷۵ ارتفاع اصلی)');
 
-console.log('PASS tester627-v34.39.77 SILENT-LOGIN + AUTO-MIGRATE-001 + LIQUID-RING');
+console.log('PASS tester627-v34.39.78 SILENT-LOGIN + AUTO-MIGRATE-001 + LIQUID-RING');
