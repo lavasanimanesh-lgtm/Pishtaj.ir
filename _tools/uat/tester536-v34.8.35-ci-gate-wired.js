@@ -57,8 +57,10 @@ function contract(st, pr, lint, existsFn) {
     C('T0-3 ' + name + ': گیت «قبل از» FTP است — شکست یعنی توقف استقرار',
       gateAt > -1 && ftpAt > -1 && gateAt < ftpAt, 'gate@' + gateAt + ' ftp@' + ftpAt);
     C('T0-3 ' + name + ': نگهبان معماری هم قبل از FTP است', archAt > -1 && ftpAt > -1 && archAt < ftpAt);
+    /* v34.39.78: نسخهٔ صریح لازم است (نه پیش‌فرض runner)؛ عدد دقیق آزاد است —
+       با آمدن سوئیت jsdom (jsdom 31 → Node 22) نسخه به ۲۲ رفت. */
     C('T0-3 ' + name + ': نود صریحاً نصب می‌شود (نسخهٔ runner مفروض نیست)',
-      /setup-node@v4/.test(yml) && /node-version:\s*'20'/.test(yml));
+      /setup-node@v4/.test(yml) && /node-version:\s*'\d+'/.test(yml));
   });
 
   /* ---------- T0-4: تایید پس از استقرار ---------- */

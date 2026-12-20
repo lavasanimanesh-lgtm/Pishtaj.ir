@@ -33,7 +33,9 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # v34.39.78: jsdom 31 (سوئیت بوت tests/) به Node 22 نیاز دارد؛ پیش از این
+          # گیت‌ها فقط ساختاری بودند و نسخهٔ Node اهمیتی نداشت.
+          node-version: '22'
 
       - name: Architecture guard
         run: node _tools/arch/arch-guard.js
@@ -42,6 +44,14 @@ jobs:
         run: |
           set -o pipefail
           node _tools/uat/run-ci-gate.js 2>&1 | tee "$RUNNER_TEMP/ci-gate.log"
+
+      # v34.39.78 — سوئیت اجراییِ بوت (jsdom): همان index.html با همان ترتیب
+      # اسکریپت‌ها اجرا می‌شود و رفتار واقعی تایم‌اوت/نگهبان قفل/کورسور سینک
+      # سنجیده می‌شود. تسترهای ساختاری این‌ها را نمی‌بینند.
+      - name: Node test suite (jsdom boot)
+        run: |
+          npm install --prefix tests --no-audit --no-fund >/dev/null
+          node tests/run-all.js
 
       # اگر گیت قرمز شد، فهرست تسترهای شکست‌خورده + دنبالهٔ لاگ روی همان PR کامنت
       # می‌شود تا تشخیص بدون دسترسی به لاگ اکشن‌ها ممکن باشد. برای PR از فورک، توکن

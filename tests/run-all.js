@@ -13,7 +13,8 @@ const ALL = [
   'test-rfq-ui',            // گام ۶: مسیرهای کاربری (ویرایش/مشاهده/کانبان/خروجی)
   'test-offer-vat',         // گام ۷: بند ارزش افزوده ۱۰٪ — بند متنی یا ردیف جداگانه
   'test-offer-vat-boot',    // گام ۷ (بوت کامل): ترتیب واقعی اسکریپت‌ها — تداخل نام سراسری
-  'test-offer-freight'      // گام ۸: هزینهٔ حمل (Shipping & Handling) + بند ارز سند
+  'test-offer-freight',     // گام ۸: هزینهٔ حمل (Shipping & Handling) + بند ارز سند
+  'test-sync-resilience-boot' // گام ۹ (v34.39.78): تاب‌آوری سینک در بوت واقعی — تایم‌اوت/نگهبان قفل/کورسور
 ];
 const suites = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 
