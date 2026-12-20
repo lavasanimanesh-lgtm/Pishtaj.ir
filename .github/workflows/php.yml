@@ -50,8 +50,9 @@ jobs:
       # سنجیده می‌شود. تسترهای ساختاری این‌ها را نمی‌بینند.
       - name: Node test suite (jsdom boot)
         run: |
+          set -o pipefail
           npm install --prefix tests --no-audit --no-fund >/dev/null
-          node tests/run-all.js
+          node tests/run-all.js 2>&1 | tee "$RUNNER_TEMP/node-tests.log"
 
       # اگر گیت قرمز شد، فهرست تسترهای شکست‌خورده + دنبالهٔ لاگ روی همان PR کامنت
       # می‌شود تا تشخیص بدون دسترسی به لاگ اکشن‌ها ممکن باشد. برای PR از فورک، توکن
@@ -79,6 +80,23 @@ jobs:
             echo '```'
             echo ''
             echo '</details>'
+            n="$RUNNER_TEMP/node-tests.log"
+            if [ -f "$n" ]; then
+              echo ''
+              echo '### ❌ سوئیت اجرایی (Node/jsdom) — خلاصهٔ خطا'
+              echo ''
+              echo '```'
+              grep -nE '❌|↳|تست موفق' "$n" | tail -40 || true
+              echo '```'
+              echo ''
+              echo '<details><summary>۱۲۰ خط آخر سوئیت اجرایی</summary>'
+              echo ''
+              echo '```'
+              tail -120 "$n"
+              echo '```'
+              echo ''
+              echo '</details>'
+            fi
           } > "$RUNNER_TEMP/gate-summary.md"
           gh pr comment "$PR" --body-file "$RUNNER_TEMP/gate-summary.md"
 

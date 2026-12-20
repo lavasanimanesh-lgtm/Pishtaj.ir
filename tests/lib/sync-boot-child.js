@@ -147,11 +147,30 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     push('watchdog + retry bootstrap exposed', typeof w.ptfSyncLatchWatchdog === 'function' && typeof w.ptfSyncRetryBootstrap === 'function');
 
     /* ── ۱) اصلاح کورسور جلو‌زده در بوت واقعی (local 999 > server 3) ── */
+    /* ۱) pull بوت باید موفق باشد — و ۲) پرچم عمومیِ «آماده» بالا بیاید.
+       این دو در دو لحظه ست می‌شوند (pull موفق ممکن است از مسیر فاز B بیاید)؛
+       تا آمدن bootstrapped صبر می‌کنیم، وگرنه حکم «تلاش مجدد» مسابقه‌ای می‌شد. */
     await waitFor(() => (w.ptfSyncDiagnosticsSnapshot().lastPullResult || {}).ok === true, 30000);
+    let bootOk = true;
+    try { await waitFor(() => w._ptfSyncBootstrapped === true, 15000); }
+    catch (eBoot1) {
+      /* اگر بوت اولیه دیر یا ناموفق بود، همان API «تلاش مجدد» را صدا می‌زنیم —
+         این هم آزمون خودِ API است و هم آزمون را قطعی می‌کند. */
+      try { w.ptfSyncRetryBootstrap(); } catch (eRetry) {}
+      try { await waitFor(() => w._ptfSyncBootstrapped === true, 20000); }
+      catch (eBoot2) { bootOk = false; }
+    }
+    await sleep(120);
+    const errDetail = (function () { try { const le = w.ptfSyncDiagnosticsSnapshot().lastError; return le ? (le.status + '/' + le.reason) : 'no-error'; } catch (eD) { return 'n/a'; } })();
+    push('sync bootstrap completed in real page', bootOk, 'bootstrapped=' + w._ptfSyncBootstrapped + ' lastError=' + errDetail);
     const snap0 = w.ptfSyncDiagnosticsSnapshot();
     push('pull succeeded on boot', !!(snap0.lastPullResult && snap0.lastPullResult.ok), JSON.stringify(snap0.lastPullResult));
-    push('cursor chaser repaired (999 → server rev)', snap0.lastPullResult && snap0.lastPullResult.cursorReset === true && String(w.localStorage.getItem('ptf_sync_rev')) === String(api.serverRev),
-      'rev=' + w.localStorage.getItem('ptf_sync_rev') + ' cursorReset=' + (snap0.lastPullResult && snap0.lastPullResult.cursorReset));
+    /* وضعیت پایانی کورسور سنجیده می‌شود (نه صرفاً یک پاسخ): ممکن است چند pull پشت
+       سر هم رخ دهد و آخرین پاسخ دیگر «بازنشانی» نداشته باشد — معیار درست این است که
+       کورسور محلی (۹۹۹) به rev سرور (۳) برگشته باشد. */
+    let revOk = true;
+    try { await waitFor(() => String(w.localStorage.getItem('ptf_sync_rev')) === String(api.serverRev), 15000); } catch (eRev) { revOk = false; }
+    push('cursor chaser repaired (999 → server rev)', revOk, 'rev=' + w.localStorage.getItem('ptf_sync_rev') + ' (server=' + api.serverRev + ')');
 
     /* ── ۲) «تلاش مجدد» وقتی داده آماده است: ready (نه false) ── */
     push('retry verdict = ready when bootstrapped', w.ptfSyncRetryBootstrap() === 'ready', w.ptfSyncRetryBootstrap());

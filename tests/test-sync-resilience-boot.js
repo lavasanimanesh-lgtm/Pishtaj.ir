@@ -44,7 +44,8 @@ test('۹-الف) تایم‌اوت، نگهبان قفل و کورسور در ب
   ok(has('cursor chaser repaired (999 → server rev)'), 'کورسور جلو‌زده اصلاح شد: ' + get('cursor chaser repaired (999 → server rev)').detail);
 
   /* «تلاش مجدد» حکم واقعی می‌دهد (باگ قبلی: false همیشگی) */
-  ok(has('retry verdict = ready when bootstrapped'), 'حکم آمادگی «ready» است');
+  ok(has('sync bootstrap completed in real page'), 'بوت سینک در صفحهٔ واقعی کامل شد: ' + get('sync bootstrap completed in real page').detail);
+  ok(has('retry verdict = ready when bootstrapped'), 'حکم آمادگی «ready» است: ' + get('retry verdict = ready when bootstrapped').detail);
   ok(has('retry verdict is always a real verdict (never false)'), '«تلاش مجدد» هرگز «هیچ» برنمی‌گرداند');
 
   /* تایم‌اوت واقعی: سرور پاسخ نمی‌دهد ⇒ درخواست قطع و قفل آزاد می‌شود */

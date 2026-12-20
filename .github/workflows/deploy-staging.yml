@@ -77,8 +77,9 @@ jobs:
       #    سینک با اجرای واقعی همان index.html سنجیده می‌شود.
       - name: Node test suite (jsdom boot)
         run: |
+          set -o pipefail
           npm install --prefix tests --no-audit --no-fund >/dev/null
-          node tests/run-all.js
+          node tests/run-all.js 2>&1 | tee "$RUNNER_TEMP/node-tests.log"
 
       # ── گیت ۳: سینتکس PHP (v34.8.40: php پیش‌نصب رانر؛ apt فقط به‌عنوان fallback)
       - name: PHP syntax lint
