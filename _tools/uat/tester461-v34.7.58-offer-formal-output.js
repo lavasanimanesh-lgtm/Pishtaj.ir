@@ -21,10 +21,10 @@ var sw = read('crm/sw.js');
 var gate = read('_tools/uat/run-ci-gate.js');
 
 /* ---------- نسخه ---------- */
-T('VERSION.json = v34.39.76', ver.crm_version === 'v34.39.76', ver.crm_version);
-T('index PTF_CRM_RELEASE = v34.39.76', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.76'") > -1);
-T('sw RELEASE = v34.39.76', sw.indexOf("RELEASE = 'v34.39.76'") > -1);
-T('offers-pro.js cache-bust 34.39.76', idx.indexOf('offers-pro.js?v=34.39.76') > -1);
+T('VERSION.json = v34.39.77', ver.crm_version === 'v34.39.77', ver.crm_version);
+T('index PTF_CRM_RELEASE = v34.39.77', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.77'") > -1);
+T('sw RELEASE = v34.39.77', sw.indexOf("RELEASE = 'v34.39.77'") > -1);
+T('offers-pro.js cache-bust 34.39.77', idx.indexOf('offers-pro.js?v=34.39.77') > -1);
 
 /* ---------- فرم: materialize مشترک + دکمه رسمی ---------- */
 T('offMaterializeCurrentDocument تعریف شده', off.indexOf('function offMaterializeCurrentDocument()') > -1);

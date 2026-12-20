@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-/* tester721 — v34.39.76 (OFFER-FREIGHT + CURRENCY-CLAUSE)
+/* tester721 — v34.39.77 (OFFER-FREIGHT + CURRENCY-CLAUSE)
    درخواست کارفرما (دو بند):
      ① «برخی مشتریان تحویل در انبار خودشان را می‌خواهند؛ هزینهٔ حمل به‌عنوان ردیف مستقل
         زیر سابتوتال و قبل از ارزش افزوده بیاید» ⇒ تیک در فرم پیشنهاد + فیلد مبلغ و
@@ -120,5 +120,5 @@ T('R18 برگرداندن جملهٔ مبنا فقط برای اسناد ریا�
 T('R19 دیالوگ VAT هزینهٔ حمل و پایهٔ محاسبه را نشان می‌دهد',
   /هزینهٔ حمل \(مشمول ارزش افزوده\)/.test(offersSrc) && /پایهٔ محاسبهٔ ۱۰٪/.test(offersSrc));
 
-console.log('\n=== tester721-v34.39.76-offer-freight-shipping: ' + P + ' PASS / ' + F + ' FAIL ===');
+console.log('\n=== tester721-v34.39.77-offer-freight-shipping: ' + P + ' PASS / ' + F + ' FAIL ===');
 process.exit(F ? 1 : 0);

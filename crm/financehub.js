@@ -10,7 +10,13 @@
       'body.ptf-dark #slLiquidity .sc{background:#0f172a;border-color:#334155}' +
       'body.ptf-dark #ptfTaxPlannerBox{background:#0f172a !important;border-color:#334155 !important;color:#e2e8f0}' +
       'body.ptf-dark #ptfTaxPlannerBox h4,body.ptf-dark #ptfTaxPlannerBox label{color:#f1f5f9}' +
-      'body.ptf-dark #ptfTaxPlannerBox input,body.ptf-dark #ptfTaxPlannerBox select{background:#1e293b;color:#e2e8f0;border-color:#334155}';
+      'body.ptf-dark #ptfTaxPlannerBox input,body.ptf-dark #ptfTaxPlannerBox select{background:#1e293b;color:#e2e8f0;border-color:#334155}' +
+      /* v34.39.77 (FIN-HUB-SEARCH): باکس جستجو پس‌زمینهٔ روشن ثابت داشت و در نمای شب می‌درخشید. */
+      'body.ptf-dark #finHubSearchWrap{background:#0f172a !important;border-color:#334155 !important}' +
+      'body.ptf-dark #finHubSearchWrap input,body.ptf-dark #finHubSearchWrap select{background:#1e293b !important;color:#e2e8f0 !important;border-color:#334155 !important}' +
+      'body.ptf-dark #finHubSearchWrap label{color:#cbd5e1 !important}' +
+      'body.ptf-dark #finHubSearchRes{color:#e2e8f0}' +
+      'body.ptf-dark #finHubSearchRes small{color:#94a3b8 !important}';
     try { document.head.appendChild(css); } catch (e) {}
   })();
 
@@ -53,12 +59,160 @@
        با عرض محتوا که ردیف‌ها را نامتقارن/خارج از صفحه می‌کند. */
     return '<button type="button" class="fin-hub-tab' + (on ? ' active' : '') + '" data-fin-hub-tab="' + id + '" title="' + lb + '" aria-label="' + lb + '" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="finHubSet(\'' + id + '\')">' + finIcon(icon) + '<span class="fin-hub-tab-label">' + lb + '</span></button>';
   }
+  /* ═══ v34.39.77 (FIN-HUB-SEARCH · فاز ۲): باکس جستجوی مالی در نوار هاب ═══
+     «پیدا کردن یک هزینه‌کرد خاص» (قبض برق، پرداخت به یک تأمین‌کننده، چک با شماره
+     صیاد) تا امروز فقط با گشتن در تب‌ها ممکن بود. این باکس روی ایندکس مشترک
+     fin-search.js جستجو می‌کند و در همهٔ تب‌ها بالای محتوا می‌ماند. */
+  function escA(s) {
+    if (typeof window.escP === 'function') return window.escP(s);
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function finSearchState() {
+    var s = window._finHubSearch;
+    if (!s || typeof s !== 'object') s = window._finHubSearch = { q: '', type: 'all', from: '', to: '', min: '', max: '', open: false };
+    return s;
+  }
+  function finSearchRow() {
+    var s = finSearchState();
+    var types = (window.PTF_FIN_SEARCH_TYPES || []);
+    var typeOpts = '<option value="all"' + (s.type === 'all' ? ' selected' : '') + '>همهٔ انواع</option>' + types.map(function (t) {
+      return '<option value="' + escA(t.k) + '"' + (s.type === t.k ? ' selected' : '') + '>' + escA(t.ic + ' ' + t.lb) + '</option>';
+    }).join('');
+    var inputStyle = 'padding:7px 9px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;font-size:12px;background:#fff;color:#0f172a;min-width:0';
+    return '<div id="finHubSearchWrap" style="margin-top:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:9px 10px">' +
+      '<div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">' +
+      '<input id="finHubSearch" type="text" autocomplete="off" value="' + escA(s.q) + '" oninput="ptfFinHubSearchType(this.value)" placeholder="🔍 جستجوی مالی: شرح، طرف حساب، شماره سند، مبلغ (45000000) یا ماه (1405/09)" style="' + inputStyle + ';flex:1 1 320px" aria-label="جستجوی مالی">' +
+      '<select id="finHubType" onchange="ptfFinHubSearchApply()" style="' + inputStyle + ';max-width:190px" aria-label="نوع رکورد">' + typeOpts + '</select>' +
+      '<input id="finHubFrom" type="text" value="' + escA(s.from) + '" onchange="ptfFinHubSearchApply()" placeholder="از تاریخ 1405/07/01" style="' + inputStyle + ';max-width:150px;direction:ltr">' +
+      '<input id="finHubTo" type="text" value="' + escA(s.to) + '" onchange="ptfFinHubSearchApply()" placeholder="تا تاریخ" style="' + inputStyle + ';max-width:130px;direction:ltr">' +
+      '<input id="finHubMin" type="text" value="' + escA(s.min) + '" onchange="ptfFinHubSearchApply()" placeholder="از مبلغ" style="' + inputStyle + ';max-width:120px;direction:ltr">' +
+      '<input id="finHubMax" type="text" value="' + escA(s.max) + '" onchange="ptfFinHubSearchApply()" placeholder="تا مبلغ" style="' + inputStyle + ';max-width:120px;direction:ltr">' +
+      '<label style="display:flex;align-items:center;gap:5px;font-size:12px;color:#334155"><input type="checkbox" id="finHubOpen" onchange="ptfFinHubSearchApply()"' + (s.open ? ' checked' : '') + '> فقط تسویه‌نشده</label>' +
+      '<button type="button" class="bt" style="padding:6px 12px;font-size:12px" onclick="ptfFinHubSearchApply()">جستجو</button>' +
+      '<button type="button" class="bt bt-o" style="padding:6px 12px;font-size:12px" onclick="ptfFinHubSearchReset()">پاک کردن</button>' +
+      '<button type="button" class="bt bt-o" style="padding:6px 12px;font-size:12px" onclick="ptfFinHubSearchCsv()">⬇ CSV نتیجه</button>' +
+      '</div>' +
+      '<div id="finHubSearchRes" style="margin-top:8px"></div>' +
+      '</div>';
+  }
+  function finSearchFilters() {
+    var s = finSearchState();
+    return { type: s.type, from: s.from, to: s.to, min: s.min, max: s.max, onlyOpen: !!s.open };
+  }
+  function finSearchMoney(v) { return Math.round(+v || 0).toLocaleString('fa-IR'); }
+  window.ptfFinHubSearchRender = function () {
+    var box = document.getElementById('finHubSearchRes');
+    if (!box) return;
+    var s = finSearchState();
+    if (typeof window.ptfFinSearch !== 'function') {
+      box.innerHTML = '<div style="font-size:12px;color:#b91c1c">⛔ موتور جستجوی مالی (fin-search.js) بارگذاری نشده است.</div>';
+      return;
+    }
+    var active = !!(String(s.q || '').trim() || s.type !== 'all' || s.from || s.to || s.min || s.max || s.open);
+    if (!active) {
+      var st = window.ptfFinSearchStats ? window.ptfFinSearchStats() : { total: 0 };
+      box.innerHTML = '<div style="font-size:12px;color:#475569;line-height:1.9">جستجو در <b>' + finSearchMoney(st.total) + ' رکورد مالی</b> (تنخواه، هزینه جاری، فاکتور و پرداخت تأمین‌کننده، فاکتور و وصول مشتری، چک صادره/وارده).<br>مثال: «برق»، «اجاره»، نام تأمین‌کننده، شماره صیاد، <b dir="ltr">45000000</b> یا <b dir="ltr">1405/09</b>.</div>';
+      return;
+    }
+    var r = window.ptfFinSearch(s.q, finSearchFilters());
+    window._finHubRes = r.items;
+    if (!r.count) {
+      box.innerHTML = '<div style="font-size:12.5px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:9px;padding:8px 10px">موردی یافت نشد — بازه/مبلغ را گسترده‌تر کنید یا بخشی از شرح را جستجو کنید.</div>';
+      return;
+    }
+    var chips = (window.PTF_FIN_SEARCH_TYPES || []).filter(function (t) { return r.byType[t.k]; }).map(function (t) {
+      return '<button type="button" onclick="ptfFinHubSearchByType(\'' + t.k + '\')" title="فیلتر روی همین نوع" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:11.5px;cursor:pointer">' +
+        escA(t.ic + ' ' + t.lb) + ': <b>' + finSearchMoney(r.byType[t.k]) + '</b> مورد — <b>' + finSearchMoney(r.totals[t.k]) + '</b> ریال</button>';
+    }).join(' ');
+    var rows = r.items.map(function (it, i) {
+      return '<tr>' +
+        '<td style="white-space:nowrap;font-size:11.5px">' + escA(it.ic + ' ' + it.tl) + '</td>' +
+        '<td style="white-space:nowrap;font-size:11.5px;direction:ltr">' + escA(it.dateFa || '—') + '</td>' +
+        '<td style="white-space:nowrap;font-size:11.5px;direction:ltr"><b>' + finSearchMoney(it.amount) + '</b></td>' +
+        '<td style="font-size:11.5px">' + escA(it.party || '—') + '</td>' +
+        '<td style="font-size:12px">' + escA(it.title) + (it.sub ? '<br><small style="color:#64748b">' + escA(it.sub) + '</small>' : '') + '</td>' +
+        '<td style="white-space:nowrap"><button type="button" class="bt bt-o" style="padding:3px 9px;font-size:11px" onclick="ptfFinHubSearchGo(' + i + ')">برو →</button></td>' +
+        '</tr>';
+    }).join('');
+    box.innerHTML =
+      '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;margin-bottom:6px">' +
+      '<span><b>' + finSearchMoney(r.count) + '</b> نتیجه — جمع <b style="color:#b45309">' + finSearchMoney(r.total) + '</b> ریال' + (r.truncated ? ' <small style="color:#b45309">(نمایش ' + r.items.length + ' ردیف اول؛ برای همه، فیلتر را محدود یا CSV بگیرید)</small>' : '') + '</span>' +
+      '<small style="color:#64748b">کلیک روی «برو» به همان تب/رکورد می‌برد.</small></div>' +
+      (chips ? '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px">' + chips + '</div>' : '') +
+      '<div class="tb2" style="max-height:340px;overflow:auto"><table><thead><tr><th>نوع</th><th>تاریخ</th><th>مبلغ (ریال)</th><th>طرف حساب</th><th>عنوان / شرح</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  };
+  var finSearchTimer = null;
+  window.ptfFinHubSearchType = function (v) {
+    finSearchState().q = String(v == null ? '' : v);
+    if (finSearchTimer) clearTimeout(finSearchTimer);
+    finSearchTimer = setTimeout(function () { finSearchTimer = null; window.ptfFinHubSearchRender(); }, 180);
+  };
+  window.ptfFinHubSearchApply = function () {
+    var s = finSearchState();
+    function val(id, dflt) { var el = document.getElementById(id); return el ? String(el.value == null ? '' : el.value) : dflt; }
+    var qEl = document.getElementById('finHubSearch');
+    if (qEl) s.q = String(qEl.value || '');
+    s.type = val('finHubType', s.type) || 'all';
+    s.from = val('finHubFrom', s.from).trim();
+    s.to = val('finHubTo', s.to).trim();
+    s.min = val('finHubMin', s.min).trim();
+    s.max = val('finHubMax', s.max).trim();
+    var oEl = document.getElementById('finHubOpen');
+    s.open = !!(oEl && oEl.checked);
+    window.ptfFinHubSearchRender();
+  };
+  window.ptfFinHubSearchByType = function (k) {
+    finSearchState().type = k || 'all';
+    var sel = document.getElementById('finHubType');
+    if (sel) sel.value = finSearchState().type;
+    window.ptfFinHubSearchRender();
+  };
+  window.ptfFinHubSearchReset = function () {
+    window._finHubSearch = { q: '', type: 'all', from: '', to: '', min: '', max: '', open: false };
+    window._finHubRes = [];
+    ['finHubSearch', 'finHubFrom', 'finHubTo', 'finHubMin', 'finHubMax'].forEach(function (id) {
+      var el = document.getElementById(id); if (el) el.value = '';
+    });
+    var sel = document.getElementById('finHubType'); if (sel) sel.value = 'all';
+    var chk = document.getElementById('finHubOpen'); if (chk) chk.checked = false;
+    window.ptfFinHubSearchRender();
+  };
+  window.ptfFinHubSearchGo = function (i) {
+    var it = (window._finHubRes || [])[i];
+    if (!it) {
+      if (typeof window.ptfToast === 'function') window.ptfToast('⛔ رکورد در فهرست نتایج نیست؛ دوباره جستجو کنید', 'e');
+      return;
+    }
+    window.ptfFinSearchGo(it);
+  };
+  window.ptfFinHubSearchCsv = function () {
+    var s = finSearchState();
+    if (typeof window.ptfFinSearch !== 'function') {
+      if (typeof window.ptfToast === 'function') window.ptfToast('⛔ موتور جستجو بارگذاری نشده است', 'e');
+      return;
+    }
+    var f = finSearchFilters(); f.limit = 5000;
+    var r = window.ptfFinSearch(s.q, f);
+    if (!r.count) {
+      if (typeof window.ptfToast === 'function') window.ptfToast('⚠️ نتیجه‌ای برای خروجی نیست', 'info');
+      return;
+    }
+    window.ptfFinSearchDownloadCsv(r.items, 'fin-search');
+  };
+  /* بارگذاری مجدد نوار هاب (outerHTML) محتوای نتایج را پاک می‌کند؛ این تابع وضعیت را برمی‌گرداند. */
+  window.ptfFinHubSearchRestore = function () {
+    var s = finSearchState();
+    var active = !!(String(s.q || '').trim() || s.type !== 'all' || s.from || s.to || s.min || s.max || s.open);
+    if (active) window.ptfFinHubSearchRender();
+  };
+
   function bar() {
     if (!canHub()) { window._ptfFinHubOn = false; return ''; }
     window._ptfFinHubOn = true; /* v34.39.46 (FINHUB-PERF): مبنای دروازهٔ رندر تنبل */
     return '<div id="finHubBar" class="fin-hub-bar">' +
       '<div class="fin-hub-layout"><div class="fin-hub-heading"><b class="fin-hub-title">' + finIcon('hub') + '<span>هاب مالی مدیریتی</span></b><small>تنخواه، هزینه جاری، سهامداران، سال مالی، گزارش تجمیعی و تراز رسمی/غیررسمی — تب‌بندی شده برای کاهش شلوغی پنل</small></div>' +
-      '<div class="fin-hub-tabs">' + btn('petty', 'تنخواه', 'petty') + btn('opex', 'هزینه جاری', 'opex') + btn('share', 'سهامداران', 'share') + btn('fiscal', 'سال مالی', 'fiscal') + btn('vat', 'ارزش افزوده', 'report') + btn('supacc', 'حساب تأمین‌کنندگان', 'supplier') + btn('custacc', 'حساب مشتریان', 'customer') + btn('workcap', 'گزارش تجمیعی مالی', 'report') + btn('ledger', 'تراز رسمی/غیررسمی', 'ledger') + btn('treasury', 'خزانه/بانک', 'treasury') + btn('commission', 'پورسانت فروش', 'report') + btn('quality', 'کیفیت داده', 'quality') + btn('cheque', '🧾 چک‌ها', 'cheque') + '</div></div></div>';
+      '<div class="fin-hub-tabs">' + btn('petty', 'تنخواه', 'petty') + btn('opex', 'هزینه جاری', 'opex') + btn('share', 'سهامداران', 'share') + btn('fiscal', 'سال مالی', 'fiscal') + btn('vat', 'ارزش افزوده', 'report') + btn('supacc', 'حساب تأمین‌کنندگان', 'supplier') + btn('custacc', 'حساب مشتریان', 'customer') + btn('workcap', 'گزارش تجمیعی مالی', 'report') + btn('ledger', 'تراز رسمی/غیررسمی', 'ledger') + btn('treasury', 'خزانه/بانک', 'treasury') + btn('commission', 'پورسانت فروش', 'report') + btn('quality', 'کیفیت داده', 'quality') + btn('cheque', '🧾 چک‌ها', 'cheque') + '</div></div>' +
+      finSearchRow() + '</div>';
   }
   window.finHubSet = function (id) { window._finHubTab = id || 'petty'; finHubApply(); };
 
@@ -137,6 +291,8 @@
     var old = document.getElementById('finHubBar');
     if (old) old.outerHTML = bar();
     window.finHubOrder();
+    /* v34.39.77: نوار هاب با outerHTML بازسازی می‌شود؛ نتایج جستجو باید برگردند. */
+    try { window.ptfFinHubSearchRestore(); } catch (eFS) {}
   };
   /* v33.11.0 (بازخورد کارفرما — «هاب مالی وسط صفحه دیده می‌شود»):
      باکس‌های opexBox/slLiquidity توسط hook های قبلی قبل از نوار هاب چیده می‌شدند.

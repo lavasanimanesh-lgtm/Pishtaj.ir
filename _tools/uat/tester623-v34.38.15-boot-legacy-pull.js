@@ -21,7 +21,7 @@
       (برگشتِ قابل-اطمینان، نه جراحی کور).
    ۳) سپرهای حذف انبوه v34.38.12 (که برای بدترین عارضهٔ همین ریشه ساخته شدند)
       سرِ کار می‌مانند.
-   ۴) قرارداد انتشار v34.39.76 (VERSION/index/sw/manifest/SD) هم‌تراز است.
+   ۴) قرارداد انتشار v34.39.77 (VERSION/index/sw/manifest/SD) هم‌تراز است.
 
    اجرا: node _tools/uat/tester623-v34.38.15-boot-legacy-pull.js
    ───────────────────────────────────────────────────────────────────────────── */
@@ -58,10 +58,10 @@ test('endpointهای اتمیک سرور حذف نشده‌اند (فعال‌س
   api.indexOf("case 'data_manifest':") > -1 && api.indexOf("case 'data_chunk':") > -1);
 test('سپر حذف انبوه v34.38.12 سرِ کار مانده (data_push + قرنطینهٔ بک‌آپ)',
   api.indexOf('mass_deletion_blocked') > -1);
-test('قرارداد انتشار هم‌تراز v34.39.76 است',
-  version === 'v34.39.76' && /window\.PTF_CRM_RELEASE = 'v34\.39\.76'/.test(idx) &&
-  sw.indexOf("RELEASE = 'v34.39.76'") > -1 && manifest.version === '34.39.76' &&
-  sd.indexOf("SD_SERVICE_VERSION = '34.39.76'") > -1);
+test('قرارداد انتشار هم‌تراز v34.39.77 است',
+  version === 'v34.39.77' && /window\.PTF_CRM_RELEASE = 'v34\.39\.77'/.test(idx) &&
+  sw.indexOf("RELEASE = 'v34.39.77'") > -1 && manifest.version === '34.39.77' &&
+  sd.indexOf("SD_SERVICE_VERSION = '34.39.77'") > -1);
 
 /* ===========================================================================
    بخش ۲ — شبیه‌سازی رفتاری: بوت با پرچمِ index.html (خاموش)
