@@ -186,7 +186,7 @@ jobs:
           echo "حالت استقرار: $MODE"
 
           # فیلتر exclude — هم‌ارز فهرست FTP-Deploy-Action (یک منبع برای هر دو مسیر)
-          EX_RE='(^|/)(\.git[^/]*|node_modules|\.ftp-state[^/]*|_audit|_human_test|_personas|_tools|ptf-all-photos|service-photos|ptf-snapshots|docs-deploy)(/|$)|\.md$|\.zip$|(^|/)tester[^/]*\.js$|^FILES-CHANGED-[^/]*\.txt$'
+          EX_RE='(^|/)(\.git[^/]*|node_modules|\.ftp-state[^/]*|_audit|_human_test|_personas|_tools|ptf-all-photos|service-photos|ptf-snapshots|docs-deploy|tests)(/|$)|\.md$|\.zip$|(^|/)tester[^/]*\.js$|^FILES-CHANGED-[^/]*\.txt$'
           ASCII_RE='[^A-Za-z0-9._/-]'
 
           rm -f /tmp/upload.txt /tmp/delete.txt
@@ -303,6 +303,7 @@ jobs:
             service-photos/**
             ptf-snapshots/**
             docs-deploy/**
+            tests/**
             tester*.js
             FILES-CHANGED-*.txt
 
