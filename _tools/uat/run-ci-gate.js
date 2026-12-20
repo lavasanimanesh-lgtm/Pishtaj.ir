@@ -205,6 +205,7 @@ var SUITE = [
   { g: 'سینک/برابری ماتریس RBAC کلاینت↔سرور', f: '_tools/uat/tester537-v34.8.37-sync-rbac-matrix-parity.js' },
   { g: 'سینک/PULL-EQUAL-ACK + پنجرهٔ گیت استقرار', f: '_tools/uat/tester538-v34.8.37-pull-equal-ack.js' },
   { g: 'نازک‌سازی/T5-2b تشخیصی‌های فرمان در IDB', f: '_tools/uat/tester539-v34.8.39-devkv-idb-diagnostics.js' },
+  { g: 'استقرار/دروازهٔ تأیید پروداکشن (39.78): DEPLOY-CONFIRM-ROBUST — ران 50638592948 (استقرار v34.39.78) در همان گام اول قرمز شد (annotation: «باید عبارت DEPLOY وارد شود») و هیچ فایلی منتقل نشد؛ علت یک باگ واقعی در خودِ دروازه بود: مقایسهٔ خام و حساس به حروف بزرگ/کوچک، فاصله و CRLF، درجِ مستقیم ورودی در بدنهٔ shell، و پیامِ بی‌راهنما. حالا ورودی از env می‌آید، نرمال می‌شود (DEPLOY/deploy/« DEPLOY »/DEPLOY\r همه پذیرفته)، و در صورت رد، پیام دقیقاً می‌گوید کدام فیلد را پر کنید + فرمان gh را چاپ می‌کند. تستر بلوکِ واقعی run را با bash اجرا می‌کند. ۲۰ چک.', f: '_tools/uat/tester725-v34.39.78-deploy-confirm-robust.js' },
   { g: 'استقرار/DEPLOY-SPEEDUP + TRUTHFUL-GREEN استیجینگ', f: '_tools/uat/tester540-v34.8.40-deploy-speedup-staging.js' },
   { g: 'نازک‌سازی/R2 پیش‌نویس‌ها و صف کدینگ در IDB', f: '_tools/uat/tester541-v34.8.40-r2-devkv-drafts-codegen.js' },
   { g: 'نازک‌سازی/R3 کش read-through با TTL در IDB', f: '_tools/uat/tester542-v34.8.41-r3-cache-ttl-idb.js' },
