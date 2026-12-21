@@ -1714,6 +1714,90 @@ function ptf_rotate_backup($bdir, $raw, $j) {
     return ['ok' => true, 'mode' => $arvan, 't' => date('Y-m-d H:i:s')];
 }
 
+/* ═══ v34.39.79 (USER-DELETE-GHOST-001 — «کاربر حذف‌شده بازمی‌گردد») ═══
+   گزارش کارفرما: «یک کاربر حسابدار تعریف کردیم، حذفش کردم، ولی هر بار ورود پیامی
+   می‌آید که این کاربر همگام نیست و همین‌طور تکرار می‌شود».
+
+   ریشهٔ اثبات‌شده: مرجع کاربران روی سرور «اتحاد سه مخزن» است
+   (crm_users.json + users.json + sync/ptf_crm_users.json) و auth_login هم از همین
+   اتحاد می‌خواند؛ ولی حذف کاربر (delUser2 → action=users_sync) فقط crm_users.json را
+   بازنویسی می‌کرد. پس رکوردِ حذف‌شده در هر مخزن کهنه‌ای که مانده باشد برای همیشه
+   زنده می‌ماند:
+     ① users_get (اکشن عمومی، همان چیزی که صفحهٔ ورود صدا می‌زند) او را برمی‌گرداند،
+     ② کلاینت طبق قرارداد «کاربران فقط-محلی حفظ شوند» او را در ptf_crm_users محلی
+        دوباره می‌سازد،
+     ③ seed خودکار همان فهرست را به users_sync برمی‌گرداند و چون آن رکوردِ واردشده
+        passhash ندارد، سرور او را در dropped می‌گذارد ⇒ هر ورود یک پیام
+        «کاربر بدون رمز قابل همگام‌سازی نبود» با همان نام، برای همیشه.
+   (بدتر: اگر هشش در یکی از مخزن‌ها مانده باشد، آن کاربر حذف‌شده هنوز می‌تواند وارد شود.)
+
+   رفع: «سنگ‌قبر» سروری. حذف‌شدن یک نام در users_sync ثبت می‌شود و از آن پس
+   load_all_crm_users_sources (و در نتیجه users_get/auth_login/اعلان‌ها) آن نام را
+   فیلتر می‌کند؛ seed دستگاهِ کهنه هم نمی‌تواند زنده‌اش کند. تعریف مجددِ آگاهانهٔ همان
+   نام با پارامتر resurrect انجام می‌شود (فرم «تعریف کاربر» آن را می‌فرستد).
+   سپر حذف انبوه: فهرست تهی یا حذف بیش از نیمی از کاربران (وقتی ≥۳ کاربر هست) رد
+   می‌شود تا یک لیست ناقص/خراب همه را سنگ‌قبر نکند. 'admin' هرگز سنگ‌قبر نمی‌شود. */
+function ptf_users_tombstones_file() {
+    global $data_dir;
+    return $data_dir . '/crm_users_tombstones.json';
+}
+function ptf_users_tombstones() {
+    $out = [];
+    $f = ptf_users_tombstones_file();
+    if (is_file($f)) {
+        $j = json_decode((string)file_get_contents($f), true);
+        if (is_array($j)) {
+            foreach ($j as $row) {
+                $name = is_array($row) ? ($row['username'] ?? '') : $row;
+                $name = strtolower(trim((string)$name));
+                if ($name === '') continue;
+                $out[$name] = is_array($row) ? $row : ['username' => $name];
+            }
+        }
+    }
+    return $out;
+}
+function ptf_users_tombstone_write(array $map) {
+    $f = ptf_users_tombstones_file();
+    $rows = [];
+    foreach ($map as $name => $row) {
+        $name = strtolower(trim((string)$name));
+        if ($name === '' || $name === 'admin') continue;
+        $rows[] = ['username' => $name, 'deletedAt' => (string)($row['deletedAt'] ?? date('Y-m-d H:i:s')), 'deletedBy' => (string)($row['deletedBy'] ?? '')];
+    }
+    $json = json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    if ($json === false) return false;
+    return file_put_contents($f, $json, LOCK_EX) !== false;
+}
+function ptf_users_tombstone_add(array $names, $by = '') {
+    $map = ptf_users_tombstones();
+    $changed = false;
+    foreach ($names as $n) {
+        $n = strtolower(trim((string)$n));
+        if ($n === '' || $n === 'admin') continue;
+        if (!isset($map[$n])) { $map[$n] = ['username' => $n, 'deletedAt' => date('Y-m-d H:i:s'), 'deletedBy' => (string)$by]; $changed = true; }
+    }
+    if (!$changed) return 0;
+    ptf_users_tombstone_write($map);
+    return count($names);
+}
+function ptf_users_tombstone_remove(array $names) {
+    $map = ptf_users_tombstones();
+    $changed = false;
+    foreach ($names as $n) {
+        $n = strtolower(trim((string)$n));
+        if ($n !== '' && isset($map[$n])) { unset($map[$n]); $changed = true; }
+    }
+    if ($changed) ptf_users_tombstone_write($map);
+    return $changed;
+}
+function ptf_user_is_tombstoned($name) {
+    $name = strtolower(trim((string)$name));
+    if ($name === '') return false;
+    $t = ptf_users_tombstones();
+    return isset($t[$name]);
+}
+
 // v31.7.68 BUG-AUTH-MOBILE-USER-001: merge all possible user stores.
 // Root cause: mobile login relied on users_get, but users_get/auth_login used the
 // first non-empty source only (users OR crm_users OR sync). If one source was stale,
@@ -1746,6 +1830,11 @@ function load_all_crm_users_sources() {
             if (!$isPersian && !empty($next['roleId'])) $next['role'] = role_persian_label($next['roleId']);
             $by[$key] = $next;
         }
+    }
+    /* v34.39.79: سنگ‌قبر حذف، برندهٔ نهایی است — نامِ حذف‌شده از هیچ مخزن کهنه‌ای زنده نمی‌شود */
+    $tomb = ptf_users_tombstones();
+    if ($tomb) {
+        foreach ($tomb as $tn => $_) { if (isset($by[$tn])) unset($by[$tn]); }
     }
     return array_values($by);
 }
@@ -3900,6 +3989,24 @@ if (is_string($wfMergedJson)) $v = $wfMergedJson;
         $users = json_decode($_POST['users'] ?? '[]', true);
         if (!is_array($users)) { echo json_encode(['ok' => false, 'error' => 'ساختار نامعتبر']); break; }
         if (count($users) > 100) { echo json_encode(['ok' => false, 'error' => 'حداکثر ۱۰۰ کاربر']); break; }
+        /* v34.39.79 (USER-DELETE-GHOST-001): فهرست ورودی، «مرجع کامل» است — هر نامی که
+           نباشد حذف شده حساب می‌شود (سنگ‌قبر)، و هر نام سنگ‌قبری فقط با resurrect
+           آگاهانه برمی‌گردد. سپر حذف انبوه پایین‌تر جلوی لیست ناقص را می‌گیرد. */
+        $incoming_names = [];
+        foreach ($users as $iu) {
+            if (is_array($iu) && !empty($iu['username'])) $incoming_names[strtolower(trim((string)$iu['username']))] = true;
+        }
+        $resurrect = [];
+        foreach (explode(',', (string)($_POST['resurrect'] ?? '')) as $rs) {
+            $rs = strtolower(trim($rs));
+            if ($rs !== '') $resurrect[$rs] = true;
+        }
+        if ($resurrect) ptf_users_tombstone_remove(array_keys($resurrect));
+        $blocked_tombstoned = [];
+        if (count($incoming_names) === 0 && count(load_all_crm_users_sources()) > 0) {
+            echo json_encode(['ok' => false, 'error' => 'لیست کاربران خالی است — برای جلوگیری از حذف همهٔ کاربران، همگام‌سازی رد شد'], JSON_UNESCAPED_UNICODE);
+            break;
+        }
         $clean = [];
         /* v31.7.14 BUG-USERS-VANISH-001: users_get از v31.7.4 دیگر passhash نمی‌دهد؛
            مرورگر همان لیست بدون passhash را در auto-seed به users_sync برمی‌گرداند و
@@ -3943,8 +4050,38 @@ if (is_string($wfMergedJson)) $v = $wfMergedJson;
             if ($pwh !== '') $row['password_hash'] = $pwh;
             $clean[] = $row;
         }
+        /* سنگ‌قبری که با resurrect نیامده، در ورودی نادیده گرفته می‌شود */
+        $kept = [];
+        foreach ($clean as $cu) {
+            $cn = strtolower(trim((string)$cu['username']));
+            if (ptf_user_is_tombstoned($cn) && !isset($resurrect[$cn])) { $blocked_tombstoned[] = $cn; continue; }
+            $kept[] = $cu;
+        }
+        $clean = $kept;
+        /* حذف‌ها: نام‌هایی که روی سرور بودند ولی در فهرست ورودی نیستند ⇒ سنگ‌قبر */
+        $removed = [];
+        foreach (array_keys($existing_by_name) as $en) {
+            $en = strtolower(trim((string)$en));
+            if ($en === '' || $en === 'admin') continue;
+            if (!isset($incoming_names[$en])) $removed[] = $en;
+        }
+        /* سپر حذف انبوه: لیست ناقص نباید همه را سنگ‌قبر کند */
+        $tomb_shield = false;
+        $existingCount = count($existing_by_name);
+        if (count($removed) > 0 && $existingCount >= 3 && count($removed) * 2 > $existingCount) {
+            $tomb_shield = true;
+            $removed = [];
+        }
+        $deleted_now = [];
+        if ($removed) {
+            $by = (string)($auth_info['user'] ?? '');
+            ptf_users_tombstone_add($removed, $by);
+            $deleted_now = $removed;
+        }
         save_data('crm_users', $clean);
-        echo json_encode(['ok' => true, 'count' => count($clean), 'dropped' => $dropped]);
+        echo json_encode(['ok' => true, 'count' => count($clean), 'dropped' => $dropped,
+            'deleted' => $deleted_now, 'blocked' => $blocked_tombstoned, 'tombstoneShield' => $tomb_shield,
+            'tombstones' => array_keys(ptf_users_tombstones())], JSON_UNESCAPED_UNICODE);
         break;
 
 
@@ -4216,7 +4353,7 @@ if (is_string($wfMergedJson)) $v = $wfMergedJson;
             }
             return $row;
         }, $all_users);
-        echo json_encode(['ok' => true, 'users' => $safe_users], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => true, 'users' => $safe_users, 'deleted' => array_keys(ptf_users_tombstones())], JSON_UNESCAPED_UNICODE);
         break;
 
     // v33.2.1: کلاینت نقش معتبر سرور را بپرسد — جلوگیری از ورود با نقش منقضی/اشتباه

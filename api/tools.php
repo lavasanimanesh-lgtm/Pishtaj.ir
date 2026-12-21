@@ -146,6 +146,16 @@ function tools_admin_require() {
             $dataDir = __DIR__ . '/../crm/data';
             $candidates = [$dataDir . '/users.json', $dataDir . '/crm_users.json', $dataDir . '/sync/ptf_crm_users.json'];
             $u = strtolower(trim((string)($info['user'] ?? '')));
+            /* v34.39.79 (USER-DELETE-GHOST-001): نامِ سنگ‌قبرشده (کاربر حذف‌شده) در
+               تشخیص «توکن کهنه» هم دیده نمی‌شود — وگرنه نقشِ قدیمی‌اش به توکن کهنه
+               اعتبار می‌داد. */
+            $tombFile = $dataDir . '/crm_users_tombstones.json';
+            $tomb = [];
+            if (is_file($tombFile)) {
+                $tj = json_decode((string)file_get_contents($tombFile), true);
+                if (is_array($tj)) foreach ($tj as $tr) { $tn = strtolower(trim((string)(is_array($tr) ? ($tr['username'] ?? '') : $tr))); if ($tn !== '') $tomb[$tn] = true; }
+            }
+            if (isset($tomb[$u])) { $u = '__user_deleted__'; }
             foreach ($candidates as $cf) {
                 if (!is_file($cf)) continue;
                 $list = json_decode((string)file_get_contents($cf), true);
