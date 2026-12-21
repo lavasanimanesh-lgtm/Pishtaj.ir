@@ -751,7 +751,11 @@ function saveUser2() {
       audit('کاربران', 'تعریف کاربر ' + nm + ' با نقش ' + ROLES[rl].lb, u);
       // US-150 AC7: پیامک خودکار اطلاعات ورود به کاربر جدید
       if (typeof smsWelcomeUser === 'function') smsWelcomeUser(nm, ROLES[rl].lb, u, p, mob);
-      if (d && d.ok) {
+      if (d && d.blocked && d.blocked.length) {
+        /* سرور نام را «سنگ‌قبرشده» دید و قبول نکرد — باید صریح گفته شود */
+        try { ptfUsersSaveLocal(getData('ptf_crm_users').filter(function (x) { return d.blocked.indexOf(x.username) < 0; }), 'user-delete-blocked'); } catch (eBlk) {}
+        alert('⛔ نام کاربری «' + d.blocked.join('، ') + '» قبلاً حذف شده و سرور آن را بازنمی‌گرداند؛ تعریف انجام نشد.');
+      } else if (d && d.ok) {
         alert('✅ کاربر ' + nm + ' (' + ROLES[rl].lb + ') تعریف و با سرور همگام شد' + (typeof smsWelcomeUser === 'function' ? '\n📱 پیامک اطلاعات ورود به ' + mob + ' ارسال شد' : ''));
       } else {
         alert('⚠️ کاربر در این مرورگر تعریف شد اما همگام‌سازی با سرور ناموفق بود.\nاین کاربر فقط از همین مرورگر قابل ورود است (موبایل/مرورگر دیگر وارد نمی‌شود).\n\nخطا: ' + ((d && d.error) || 'سرور در دسترس نیست') + '\n\nبعداً از پنل «کاربران» دکمهٔ «🔄 همگام‌سازی کاربران» را بزنید.');
@@ -764,9 +768,9 @@ function saveUser2() {
           if (d && d.ok) { afterSync(d); return; }
           // یک retry کوتاه برای خطای لحظه‌ای شبکه/توکن
           setTimeout(function () {
-            usersSyncToServer(function (d2) { afterSync(d2); });
+            usersSyncToServer(function (d2) { afterSync(d2); }, { resurrect: u });
           }, 1200);
-        });
+        }, { resurrect: u });
       });
   });
 }
@@ -864,7 +868,7 @@ window.ptfTransferOwnershipFromUser = ptfTransferOwnershipFromUser;
 
 function delUser2(u) {
   if (!roleDef().users) { alert('دسترسی ندارید'); return; }
-  if (!confirm('کاربر ' + u + ' حذف شود؟\n\n️ تمام فاکتورها، مشتریان، لیدها و RFQهای متعلق به این کاربر به مدیر (admin) منتقل می‌شوند.')) return;
+  if (!confirm('کاربر ' + u + ' حذف شود؟\n\n️ تمام فاکتورها، مشتریان، لیدها و RFQهای متعلق به این کاربر به مدیر (admin) منتقل می‌شوند.\n\n🗑️ این حذف قطعی است: نام کاربری روی سرور نشان‌دار می‌شود و از هیچ دستگاهی برنمی‌گردد (برای بازگرداندن، همان نام را دوباره تعریف کنید).')) return;
   /* v34.39.51: انتقال مالکیت پیش از حذف */
   var transferred = ptfTransferOwnershipFromUser(u, 'admin');
   var summary = '';
@@ -877,7 +881,36 @@ function delUser2(u) {
     if (typeof ptfToast === 'function') ptfToast('✅ ' + summary + ' به مدیر منتقل شد', 'info');
   }
   if (window.ptfEntitySaveCollection) window.ptfEntitySaveCollection('ptf_crm_users', getData('ptf_crm_users').filter(function (x) { return x.username !== u; }), { reason: 'w4' }); else setData('ptf_crm_users', getData('ptf_crm_users').filter(function (x) { return x.username !== u; }));
-  usersSyncToServer(); // US-151: حذف در همه دستگاه‌ها اثر کند
+  /* v34.39.79 (USER-DELETE-GHOST-001): حذف «کامل» — ردیف‌های وابستهٔ همان نام هم
+     پاک می‌شوند (پروفایل امضا، آواتار، تنظیم اعلان). پیش‌تر این‌ها می‌ماندند و
+     نامِ کاربر حذف‌شده در رابط‌ها و پیام‌ها تکرار می‌شد. */
+  try {
+    var sig = getData('ptf_crm_sigprofiles');
+    if (sig && typeof sig === 'object' && !Array.isArray(sig) && sig[u]) {
+      delete sig[u];
+      if (window.ptfEntitySaveCollection) window.ptfEntitySaveCollection('ptf_crm_sigprofiles', sig, { reason: 'user-delete-purge' }); else setData('ptf_crm_sigprofiles', sig);
+    }
+    var av = getData('ptf_crm_avatars');
+    if (av && typeof av === 'object' && av[u]) {
+      delete av[u];
+      if (window.ptfEntitySaveCollection) window.ptfEntitySaveCollection('ptf_crm_avatars', av, { reason: 'user-delete-purge' }); else setData('ptf_crm_avatars', av);
+    }
+    var np = getData('ptf_crm_notifprefs');
+    if (np && typeof np === 'object' && np[u]) {
+      delete np[u];
+      if (window.ptfEntitySaveCollection) window.ptfEntitySaveCollection('ptf_crm_notifprefs', np, { reason: 'user-delete-purge' }); else setData('ptf_crm_notifprefs', np);
+    }
+  } catch (ePurge) { try { console.warn('user-delete purge:', ePurge); } catch (ePW) {} }
+  window._ptfUsersDeleted = (window._ptfUsersDeleted || []).concat([u]);
+  /* v34.39.79: سرور «سنگ‌قبر» می‌گذارد؛ اگر همگام‌سازی شکست بخورد صریح گفته می‌شود
+     تا کاربر فکر نکند حذف انجام شده. */
+  usersSyncToServer(function (d) {
+    if (d && d.ok) {
+      if (typeof ptfToast === 'function') ptfToast('🗑️ کاربر «' + u + '» کامل حذف شد و دیگر بازنمی‌گردد', 'ok');
+    } else if (typeof ptfToast === 'function') {
+      ptfToast('⚠️ حذف روی این دستگاه انجام شد اما ثبت حذف روی سرور ناموفق بود — «همگام‌سازی کاربران» را بزنید', 'warn');
+    }
+  });
   audit('کاربران', 'حذف کاربر و انتقال مالکیت‌ها: ' + summary, u);
   renderUsers();
 }
@@ -891,17 +924,62 @@ function ptfRbacAuthHeaders(json) {
 /* ============ US-151 فاز ۱: سینک کاربران با سرور ============ */
 // رفع باگ گزارش‌شده: کاربرِ تعریف‌شده در کروم، از فایرفاکس/موبایل خطای «یوزر اشتباه» می‌گرفت
 // چون کاربران فقط در localStorage همان مرورگر بودند. حالا سرور مرجع است.
-function usersSyncToServer(cb) {
+/* v34.39.79: ذخیرهٔ فهرست کاربران از یک مسیر (پرهیز از setData خام — قانون W2) */
+function ptfUsersSaveLocal(list, reason) {
+  if (window.ptfEntitySaveCollection) window.ptfEntitySaveCollection('ptf_crm_users', list, { reason: reason || 'w4' });
+  else setData('ptf_crm_users', list);
+  return list;
+}
+function usersSyncToServer(cb, opts) {
+  opts = opts || {};
   var users = getData('ptf_crm_users');
+  /* v34.39.79 (USER-DELETE-GHOST-001): اگر سرور نامی را حذف‌شده اعلام کرده باشد،
+     همان‌جا از فهرست محلی حذف می‌شود؛ وگرنه همان کاربرِ حذف‌شده در هر همگام‌سازی
+     دوباره فرستاده می‌شد و پیام تکراری می‌ساخت. */
+  var tomb = (window._ptfUsersDeleted && window._ptfUsersDeleted.length) ? window._ptfUsersDeleted : [];
+  if (tomb.length) {
+    var seenT = {}; tomb.forEach(function (t) { seenT[String(t).toLowerCase()] = true; });
+    var kept = users.filter(function (u) { return !u || !seenT[String(u.username || '').toLowerCase()]; });
+    if (kept.length !== users.length) { users = kept; ptfUsersSaveLocal(users, 'user-delete-prune'); }
+  }
   var fd = new FormData();
   fd.append('users', JSON.stringify(users));
+  if (opts.resurrect) fd.append('resurrect', opts.resurrect);
   fetch('../api/crm.php?action=users_sync', { method: 'POST', headers: ptfRbacAuthHeaders(false), body: fd })
     .then(function (r) { return r.json(); })
     .then(function (d) {
       if (d.ok) {
         if (typeof addLog === 'function') addLog('کاربران با سرور همگام شدند (' + d.count + ')');
-        /* v31.7.14: اگر سرور کاربری را کنار گذاشت، بی‌صدا نماند */
-        if (d.dropped && d.dropped.length && typeof ptfToast === 'function') ptfToast('⚠️ ' + d.dropped.length + ' کاربر بدون رمز قابل همگام‌سازی نبود: ' + d.dropped.join('، ') + ' — رمز آن‌ها باید دوباره تعریف شود', 'warn');
+        if (d.deleted && d.deleted.length) {
+          window._ptfUsersDeleted = (window._ptfUsersDeleted || []).concat(d.deleted);
+          if (typeof addLog === 'function') addLog('کاربر حذف‌شده از سرور پاک شد و دیگر بازنمی‌گردد: ' + d.deleted.join('، '));
+        }
+        if (d.tombstones && d.tombstones.length) {
+          window._ptfUsersDeleted = d.tombstones.slice();
+          /* پاک‌سازی نهاییِ محلی: نامِ حذف‌شده از لیست این مرورگر هم می‌رود تا در
+             seed بعدی دوباره فرستاده نشود و پیام تکراری نسازد. */
+          try {
+            var tombSet = {};
+            d.tombstones.forEach(function (t) { tombSet[String(t).toLowerCase()] = true; });
+            var cur = getData('ptf_crm_users');
+            var pruned = cur.filter(function (x) { return !x || !tombSet[String(x.username || '').toLowerCase()]; });
+            if (pruned.length !== cur.length) { ptfUsersSaveLocal(pruned, 'user-delete-prune'); if (typeof renderUsers === 'function') renderUsers(); }
+          } catch (ePrune) {}
+        }
+        if (d.tombstoneShield && typeof ptfToast === 'function') {
+          ptfToast('⛔ همگام‌سازی رد شد: فهرست ارسالی ناقص بود و اگر اعمال می‌شد همهٔ کاربران حذف می‌شدند. یک‌بار خروج/ورود کنید و دوباره تلاش کنید.', 'warn');
+        }
+        /* v31.7.14: اگر سرور کاربری را کنار گذاشت، بی‌صدا نماند.
+           v34.39.79: یک‌بار در هر نشست (پیش‌تر هر ورود همان پیام را تکرار می‌کرد) و
+           نام‌های حذف‌شده/سنگ‌قبرشده در آن نمی‌آیند — چون دیگر «کاربر» نیستند. */
+        var realDropped = (d.dropped || []).filter(function (n) { return (d.tombstones || []).indexOf(String(n).toLowerCase()) < 0; });
+        if (realDropped.length && typeof ptfToast === 'function') {
+          var key = 'ptf_users_drop_notified_' + realDropped.join('|');
+          if (!sessionStorage.getItem(key)) {
+            sessionStorage.setItem(key, '1');
+            ptfToast('⚠️ ' + realDropped.length + ' کاربر بدون رمز قابل همگام‌سازی نبود: ' + realDropped.join('، ') + ' — رمز آن‌ها باید دوباره تعریف شود', 'warn');
+          }
+        }
       }
       else if (typeof ptfToast === 'function') ptfToast('همگام‌سازی کاربران با سرور ناموفق: ' + (d.error || ''), 'warn');
       cb && cb(d);
@@ -960,10 +1038,17 @@ function usersPullFromServer(cb) {
     .then(function (d) {
       if (d.ok && Array.isArray(d.users) && d.users.length) {
         var local = getData('ptf_crm_users');
+        /* v34.39.79 (USER-DELETE-GHOST-001): کاربر حذف‌شدهٔ سرور هرگز در ادغام محلی
+           زنده نمی‌شود (قبلاً «کاربران فقط-محلی حفظ شوند» او را بازمی‌گرداند و
+           همگام‌سازی بعدی پیام «همگام نشد» می‌ساخت). */
+        var gone = {};
+        (d.deleted || []).forEach(function (n) { gone[String(n).toLowerCase()] = true; });
+        if (d.deleted && d.deleted.length) window._ptfUsersDeleted = d.deleted.slice();
+        local = local.filter(function (u) { return !u || !gone[String(u.username || '').toLowerCase()]; });
         var seen = {};
         d.users.forEach(function (u) { seen[u.username] = true; });
         var merged = d.users.slice();
-        local.forEach(function (u) { if (!seen[u.username]) merged.push(u); });
+        local.forEach(function (u) { if (!seen[u.username] && !gone[String(u.username || '').toLowerCase()]) merged.push(u); });
         /* v31.7.14 BUG-USERS-VANISH-001: هش محلی روی رکورد سروری بی‌هش حفظ شود */
         var lByName = {};
         local.forEach(function (u) { if (u && u.username) lByName[u.username] = u; });

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 'use strict';
 /* =====================================================================
-   tester725 — v34.39.78 · DEPLOY-CONFIRM-ROBUST (دروازهٔ تأیید استقرار پروداکشن)
+   tester725 — v34.39.79 · DEPLOY-CONFIRM-ROBUST (دروازهٔ تأیید استقرار پروداکشن)
 
    چرا این تستر وجود دارد (RCA با شاهدِ ران):
-   ران 50638592948 (Deploy to Production، کامیت 07c5e7e = v34.39.78) قرمز شد و
+   ران 50638592948 (Deploy to Production، کامیت 07c5e7e = v34.39.79) قرمز شد و
    annotation آن این بود: «باید عبارت DEPLOY وارد شود». هیچ گامی پس از آن اجرا
    نشد (Checkout…FTP همه skipped) — یعنی دروازهٔ ایمنی درست عمل کرد و هیچ فایلی
    منتقل نشد؛ ولی خودِ دروازه دو ضعف واقعی داشت:
@@ -124,5 +124,5 @@ T('۱۲ هیچ گامی پیش از این دروازه‌ها نیست که ب�
     return iGate > -1 && iGate < (iCheckout === -1 ? Infinity : iCheckout);
   })());
 
-console.log('\n— tester725 (v34.39.78: DEPLOY-CONFIRM-ROBUST — دروازهٔ تأیید پروداکشن) —');
+console.log('\n— tester725 (v34.39.79: DEPLOY-CONFIRM-ROBUST — دروازهٔ تأیید پروداکشن) —');
 process.exit(f ? 1 : 0);

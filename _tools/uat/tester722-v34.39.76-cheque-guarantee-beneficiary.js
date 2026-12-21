@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-/* tester722 — v34.39.78 (CHEQUE-GUARANTEE-BENEFICIARY)
+/* tester722 — v34.39.79 (CHEQUE-GUARANTEE-BENEFICIARY)
    درخواست کارفرما: «وقتی تصویر چک داده می‌شود و نوع چک = ضمانت انتخاب می‌شود،
    فیلد تامین‌کننده (ذینفع) نباید ستاره/اجباری بماند؛ ضمانت پیش‌پرداخت به پروندهٔ
    فروش برنده وصل است و ذی‌نفعش همان کارفرماست.»
@@ -286,5 +286,5 @@ head('L — یک مسیر ثبت، نه دو');
 T('L1 chAiOpen به دستیار زنده واگذار می‌کند', /window\.ptfChequeAiOpen\('issued'\); return;/.test(chequesSrc));
 T('L2 تابع قدیمی حذف نشده (سازگاری tester124)', /window\.chAiRender = function/.test(chequesSrc));
 
-console.log('\n=== tester722-v34.39.78-cheque-guarantee-beneficiary: ' + P + ' PASS / ' + F + ' FAIL ===');
+console.log('\n=== tester722-v34.39.79-cheque-guarantee-beneficiary: ' + P + ' PASS / ' + F + ' FAIL ===');
 process.exit(F ? 1 : 0);

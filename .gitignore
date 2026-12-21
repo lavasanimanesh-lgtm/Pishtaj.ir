@@ -44,3 +44,6 @@ node_modules/
 # وابستگی‌های تست CRM (فقط محلی — روی میزبان نصب نمی‌شوند)
 tests/node_modules/
 tests/package-lock.json
+
+# ابزارهای محلیِ تحلیل (php-wasm/php-parser) — نباید در گیت بمانند
+.cache/
