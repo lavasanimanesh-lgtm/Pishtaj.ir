@@ -92,11 +92,27 @@ bash build.sh           # → dist/PTF-Engineering-1.0.0.apk
 
 ## نصب روی گوشی
 
-1. فایل `PTF-Engineering-1.0.0.apk` را روی گوشی کپی کنید.
+1. فایل `PTF-Engineering-1.1.0.apk` را روی گوشی کپی کنید.
 2. در تنظیمات، «نصب از منابع ناشناس» را برای فایل‌منیجر/مرورگر فعال کنید.
 3. فایل را بزنید و نصب کنید. اپ با آیکون نارنجی PTF در لیست برنامه‌ها ظاهر می‌شود.
 
 نیازی به Google Play Services یا اینترنت نیست.
+
+## انتشار در کافه‌بازار و مایکت
+
+نسخه آماده انتشار: **۱٫۱٫۰ (versionCode 2)** — با آیکون Adaptive و **بدون هیچ مجوز دسترسی**
+(مجوز INTERNET حذف شده، چون اپ کاملاً آفلاین است).
+
+| سند | کاربرد |
+|---|---|
+| [`store/PUBLISHING-GUIDE-fa.md`](store/PUBLISHING-GUIDE-fa.md) | راهنمای گام‌به‌گام ثبت‌نام، مدارک، هزینه‌ها، اسکرین‌شات، ارسال و آپدیت در هر دو استور |
+| [`store/STORE-LISTING-fa.md`](store/STORE-LISTING-fa.md) | متن‌های آماده: نام، توضیح کوتاه/بلند، کلمات کلیدی، Release Notes، پاسخ فرم‌های بررسی |
+| `release/icon-512.png` | آیکون استور |
+| <https://pishtaj.ir/app/> | صفحه معرفی اپ (فیلد وب‌سایت) |
+| <https://pishtaj.ir/app-privacy/> | سیاست حریم خصوصی (لینک اجباری فرم‌ها) |
+
+قواعد ثابت: شناسه بسته `ir.pishtaj.engineering` و کلید امضا **هرگز تغییر نمی‌کنند**؛ برای هر
+آپدیت فقط `VERSION_CODE`/`VERSION_NAME` در `build.sh` و `AndroidManifest.xml` بالا می‌رود.
 
 ## هشدار مهندسی
 

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اپلیکیشن محاسبات مهندسی PTF — ۱۲ ابزار مهندسی آفلاین | پیشرو تجهیز فرتاک</title>
+<meta name="description" content="اپلیکیشن اندروید محاسبات مهندسی پیشرو تجهیز فرتاک: سایزینگ ولو کنترل Cv/Kv، شیر اطمینان API 520/526، وزن لوله و متریال (MTO)، گشتاور فلنج، تحمل فشار B31.3، افت فشار خط، اریفیس ISO 5167 و توان پمپ — کاملاً آفلاین.">
+<link rel="canonical" href="https://pishtaj.ir/app/">
+<meta property="og:title" content="اپلیکیشن محاسبات مهندسی PTF">
+<meta property="og:description" content="۱۲ ابزار محاسباتی پایپینگ، ولو و سیالات برای اندروید — کاملاً آفلاین و رایگان.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pishtaj.ir/app/">
+<meta property="og:image" content="https://pishtaj.ir/app/app-icon-512.png">
+<link rel="icon" href="/assets/images/favicon/favicon-32.png">
+<link rel="apple-touch-icon" href="/app/app-icon-512.png">
+<style>
+  :root { --red:#ef4b1a; --amber:#ffb033; --ink:#0f2744; --muted:#5b6b7f; --line:#e6ebf1; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: Tahoma, "Segoe UI", system-ui, sans-serif; background:#f7f9fc; color:var(--ink); line-height:1.95; }
+  header { background:#0a1018; color:#fff; padding:16px 0; border-bottom:4px solid var(--red); }
+  .wrap { max-width: 950px; margin:0 auto; padding: 0 18px; }
+  header .brand { display:flex; align-items:center; gap:12px; }
+  header img { width:44px; height:44px; object-fit:contain; }
+  header b { font-size:17px; display:block; }
+  header small { color:var(--amber); font-size:12px; }
+  .hero { display:grid; grid-template-columns: 180px 1fr; gap:24px; align-items:center; padding:34px 0 10px; }
+  @media (max-width: 640px) { .hero { grid-template-columns: 1fr; text-align:center; } }
+  .hero img.appicon { width:150px; height:150px; border-radius:32px; box-shadow:0 16px 40px rgba(15,39,68,.18); }
+  h1 { font-size:26px; margin:0 0 8px; line-height:1.5; }
+  .lead { color:#2d3e52; font-size:15px; margin:0 0 16px; }
+  .badges { display:flex; gap:10px; flex-wrap:wrap; margin:16px 0; }
+  @media (max-width:640px){ .badges { justify-content:center; } }
+  .badge { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 14px; font-size:13px; font-weight:700; color:#28405c; }
+  .badge b { color:var(--red); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin:26px 0; }
+  .tool { background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .tool b { display:block; font-size:14.5px; margin-bottom:4px; }
+  .tool span { font-size:13px; color:var(--muted); }
+  .tool i { font-style:normal; font-size:11.5px; color:var(--red); background:#fef2f2; border-radius:6px; padding:2px 7px; margin-inline-start:6px; }
+  h2 { font-size:19px; margin:34px 0 10px; }
+  h2::after { content:''; display:block; width:52px; height:3px; background:linear-gradient(90deg,var(--red),var(--amber)); border-radius:3px; margin-top:8px; }
+  ol, ul { padding-inline-start:22px; font-size:14.5px; }
+  .note { background:#fff7ed; border:1px solid #fed7aa; border-radius:14px; padding:14px 18px; font-size:13.5px; color:#9a3412; }
+  .cta { background:#0a1018; color:#fff; border-radius:20px; padding:24px; margin:30px 0; text-align:center; }
+  .cta h3 { margin:0 0 8px; font-size:18px; color:#fff; }
+  .cta p { color:#c3d1e0; font-size:14px; margin:0 0 14px; }
+  .cta a { display:inline-block; background:linear-gradient(135deg,var(--red),#ff7a3d); color:#fff; text-decoration:none; font-weight:800; padding:12px 26px; border-radius:12px; font-size:14px; }
+  footer { border-top:1px solid var(--line); margin-top:34px; padding:18px 0 50px; color:var(--muted); font-size:13px; }
+  a { color:var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <img src="/assets/images/ptf-logo-mark.png" alt="پیشرو تجهیز فرتاک">
+      <div><b>پیشرو تجهیز فرتاک</b><small>Pishro Tajhiz Fartak · Engineering Tools</small></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <img class="appicon" src="/app/app-icon-512.png" alt="آیکون اپلیکیشن محاسبات مهندسی PTF">
+    <div>
+      <h1>اپلیکیشن اندروید «محاسبات مهندسی PTF»</h1>
+      <p class="lead">۱۲ ابزار محاسباتی برای مهندسان پایپینگ، ابزار دقیق و فرآیند: سایزینگ ولو کنترل، شیر اطمینان، وزن و متریال، گشتاور فلنج، تحمل فشار، افت فشار و پمپ. تمام محاسبات روی گوشی و <b>کاملاً آفلاین</b>.</p>
+      <div class="badges">
+        <span class="badge">اندروید <b>۵+</b></span>
+        <span class="badge">حجم <b>≈ ۰٫۴ مگابایت</b></span>
+        <span class="badge">بدون اینترنت</span>
+        <span class="badge">بدون تبلیغ</span>
+        <span class="badge">فارسی و راست‌به‌چپ</span>
+        <span class="badge">رایگان</span>
+      </div>
+    </div>
+  </section>
+
+  <h2>ابزارهای داخل اپلیکیشن</h2>
+  <div class="grid">
+    <div class="tool"><b>سایزینگ ولو کنترل (Cv/Kv)</b><span>مایع، گاز و بخار با بررسی کاویتاسیون و جریان خفه — IEC 60534-2-1</span></div>
+    <div class="tool"><b>شیر اطمینان (PRV)</b><span>گاز، بخار و مایع با انتخاب اوریفیس — API 520 / API 526</span></div>
+    <div class="tool"><b>سرعت خط و ولو آن/آف</b><span>کنترل سرعت مجاز و پیشنهاد سایز خط</span></div>
+    <div class="tool"><b>جدول تراول و مشخصه ولو</b><span>خطی، درصدی مساوی و بازشدگی سریع با نمودار</span></div>
+    <div class="tool"><b>وزن لوله و جدول رده</b><span>جدول کامل Schedule — ASME B36.10M / B36.19M</span></div>
+    <div class="tool"><b>سبد وزن متریال (MTO)</b><span>لوله، الو، تی، ریدیوسر، کپ و فلنج با خروجی CSV</span></div>
+    <div class="tool"><b>استادبولت و گشتاور فلنج</b><span>طول، سایز آچار و گشتاور سه‌مرحله‌ای — B16.5 / PCC-1</span></div>
+    <div class="tool"><b>تحمل فشار لوله</b><span>فشار طراحی مجاز با تنش دمایی و خوردگی — ASME B31.3</span></div>
+    <div class="tool"><b>افت فشار خط لوله</b><span>دارسی-وایسباخ با ضریب اصطکاک کولبروک-وایت <i>جدید</i></span></div>
+    <div class="tool"><b>اریفیس پلیت</b><span>محاسبه دبی یا قطر اریفیس — ISO 5167-2 <i>جدید</i></span></div>
+    <div class="tool"><b>توان پمپ و NPSH</b><span>توان محوری، انتخاب موتور و حاشیه کاویتاسیون <i>جدید</i></span></div>
+    <div class="tool"><b>مبدل واحد مهندسی</b><span>فشار، دبی، طول، وزن، گشتاور، دما و سطح <i>جدید</i></span></div>
+  </div>
+
+  <h2>نصب اپلیکیشن</h2>
+  <ol>
+    <li>اپلیکیشن را از <b>کافه‌بازار</b> یا <b>مایکت</b> جستجو و نصب کنید (پس از انتشار، لینک مستقیم در همین صفحه قرار می‌گیرد).</li>
+    <li>یا فایل APK را از واحد مهندسی فروش دریافت و به‌صورت دستی نصب کنید.</li>
+    <li>در اولین اجرا، آیکون نارنجی «محاسبات مهندسی PTF» در صفحه برنامه‌ها ظاهر می‌شود.</li>
+  </ol>
+  <p class="note">هیچ اینترنتی برای استفاده از اپ لازم نیست و اپ هیچ داده‌ای از گوشی شما ارسال نمی‌کند. جزئیات در <a href="/app-privacy/">سیاست حریم خصوصی</a> آمده است.</p>
+
+  <div class="cta">
+    <h3>نیاز به محاسبه تخصصی یا استعلام تجهیز دارید؟</h3>
+    <p>تیم مهندسی پیشرو تجهیز فرتاک در انتخاب و تأمین شیر صنعتی، فلنج، لوله و ابزار دقیق همراه شماست.</p>
+    <a href="/rfq/">ارسال استعلام (RFQ)</a>
+  </div>
+
+  <h2>هشدار مهندسی</h2>
+  <p style="font-size:13.5px;color:#2d3e52">نتایج اپلیکیشن برای پیش‌طراحی، کنترل سریع و تخمین متریال است. انتخاب نهایی تجهیز، سایزینگ رسمی و تأیید مدارک باید توسط مهندس مسئول و بر اساس کاتالوگ سازنده و استاندارد پروژه انجام شود.</p>
+
+  <footer>
+    © ۲۰۲۶ پیشرو تجهیز فرتاک · <a href="https://pishtaj.ir/">pishtaj.ir</a> · <a href="/app-privacy/">حریم خصوصی</a> · <a href="/tools/">ابزارهای آنلاین</a>
+  </footer>
+</main>
+</body>
+</html>
