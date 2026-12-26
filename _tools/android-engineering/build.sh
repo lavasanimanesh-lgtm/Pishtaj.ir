@@ -11,7 +11,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="$HERE/app"
 TOOLCHAIN="${ANDROID_TOOLCHAIN:-/tmp/android-toolchain}"
-DIST="$HERE/dist"
+DIST="$HERE/release"
 KEYS="${PTF_KEYS:-$HERE/keys}"
 
 VERSION_CODE="1"
