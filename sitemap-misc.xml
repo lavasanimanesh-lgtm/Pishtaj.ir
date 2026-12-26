@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://pishtaj.ir/app/</loc><lastmod>2026-12-26</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pishtaj.ir/app/ios/</loc><lastmod>2026-12-26</lastmod><priority>0.6</priority></url>
+  <url><loc>https://pishtaj.ir/app/web/</loc><lastmod>2026-12-26</lastmod><priority>0.9</priority></url>
+  <url><loc>https://pishtaj.ir/app-privacy/</loc><lastmod>2026-12-26</lastmod><priority>0.4</priority></url>
   <url><loc>https://pishtaj.ir/assistant/</loc><lastmod>2026-09-07</lastmod><priority>0.7</priority></url>
   <url><loc>https://pishtaj.ir/brands/</loc><lastmod>2026-08-30</lastmod><priority>0.8</priority></url>
   <url><loc>https://pishtaj.ir/brands/abb-industrial.html</loc><lastmod>2026-08-30</lastmod><priority>0.8</priority></url>

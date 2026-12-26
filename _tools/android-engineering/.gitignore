@@ -1,0 +1,8 @@
+# کلید امضا و خروجی ساخت — هرگز در مخزن عمومی قرار نگیرد
+keys/
+release/
+*.jks
+*.keystore
+
+# ابزارهای موقت
+/tmp/android-toolchain/
