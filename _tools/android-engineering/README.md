@@ -106,10 +106,13 @@ bash build.sh           # → dist/PTF-Engineering-1.0.0.apk
 | سند | کاربرد |
 |---|---|
 | [`store/PUBLISHING-GUIDE-fa.md`](store/PUBLISHING-GUIDE-fa.md) | راهنمای گام‌به‌گام ثبت‌نام، مدارک، هزینه‌ها، اسکرین‌شات، ارسال و آپدیت در هر دو استور |
+| [`store/BAZAAR-UPLOAD-STEPS-fa.md`](store/BAZAAR-UPLOAD-STEPS-fa.md) | دستورالعمل مرحله‌به‌مرحله آپلود در کافه‌بازار (حساب، مدارک، فرم‌ها، خطاهای رایج) |
 | [`store/STORE-LISTING-fa.md`](store/STORE-LISTING-fa.md) | متن‌های آماده: نام، توضیح کوتاه/بلند، کلمات کلیدی، Release Notes، پاسخ فرم‌های بررسی |
+| [`store/IOS-OPTIONS-fa.md`](store/IOS-OPTIONS-fa.md) | گزینه‌های iOS: وب‌اپ (PWA)، محدودیت App Store برای ناشر ایرانی، مسیر آینده با Capacitor |
 | `release/icon-512.png` | آیکون استور |
 | <https://pishtaj.ir/app/> | صفحه معرفی اپ (فیلد وب‌سایت) |
 | <https://pishtaj.ir/app-privacy/> | سیاست حریم خصوصی (لینک اجباری فرم‌ها) |
+| <https://pishtaj.ir/app/web/> | نسخه وب‌اپ نصب‌شدنی (PWA) برای آیفون/آیپد و اندروید — آفلاین |
 
 قواعد ثابت: شناسه بسته `ir.pishtaj.engineering` و کلید امضا **هرگز تغییر نمی‌کنند**؛ برای هر
 آپدیت فقط `VERSION_CODE`/`VERSION_NAME` در `build.sh` و `AndroidManifest.xml` بالا می‌رود.
