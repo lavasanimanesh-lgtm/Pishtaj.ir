@@ -153,6 +153,17 @@
     return PIPE_DATA[9];
   }
   function pipeKgM(od, wt, rho) { return 0.0246615 * (od - wt) * wt * ((rho || 7.85) / 7.85); }
+  // انتخاب رده با اطلاع‌رسانی در صورت نبودن رده برای آن سایز
+  function resolveSch(row, sch) {
+    if (sch && row.sch[sch] != null) return { key: sch, wt: row.sch[sch], fellBack: false };
+    var pref = ['40', 'STD', '80', 'XS', '160', '10S', '5S', '20', '60', '100', '120', '140', '30'];
+    for (var i = 0; i < pref.length; i++) {
+      if (row.sch[pref[i]] != null) return { key: pref[i], wt: row.sch[pref[i]], fellBack: true };
+    }
+    var k = Object.keys(row.sch)[0];
+    return { key: k, wt: row.sch[k], fellBack: true };
+  }
+
   function matById(id) { for (var i = 0; i < MATS.length; i++) if (MATS[i].id === id) return MATS[i]; return MATS[0]; }
 
   // C برای جریان بحرانی گاز در API 520
@@ -282,8 +293,8 @@
     var fluid = v.fluid || 'liquid';
     var Q = num(v.Q);                      // m3/h
     var row = pipeRow(v.nps);
-    var sch = v.sch && row.sch[v.sch] != null ? v.sch : '40';
-    var wt = row.sch[sch] != null ? row.sch[sch] : (row.sch['40'] || 5);
+    var rs = resolveSch(row, v.sch);
+    var sch = rs.key, wt = rs.wt;
     var id = v.manualId && num(v.manualId) > 0 ? num(v.manualId) : row.od - 2 * wt; // mm
     var A = Math.PI * Math.pow(id / 2000, 2);
     var vv = (Q / 3600) / A;
@@ -393,9 +404,10 @@
   function pipeWeight(v) {
     var row = pipeRow(v.nps);
     var mat = matById(v.mat);
-    var sch = v.sch && row.sch[v.sch] != null ? v.sch : '40';
-    var wt = row.sch[sch];
+    var rs = resolveSch(row, v.sch);
+    var sch = rs.key, wt = rs.wt;
     var kgm = pipeKgM(row.od, wt, mat.rho);
+    var schNote = rs.fellBack ? ['رده انتخابی برای NPS ' + row.nps + ' موجود نیست؛ رده SCH ' + sch + ' (' + wt + ' mm) محاسبه شد.'] : [];
     var len = num(v.len, 12) || 12;
     var qty = num(v.qty, 1) || 1;
     var id = row.od - 2 * wt;
@@ -403,7 +415,7 @@
     var volPerM = area / 1e6 * 1000;                  // lit/m
     var total = kgm * len * qty;
     return {
-      warns: [], notes: ['فرمول ASME B36.10M: W = 0.0246615 × (OD − WT) × WT × (ρ/7.85).', 'تلرانس وزنی مجاز ASTM A530/API 5L معمولاً −۳٫۵٪ تا +۱۰٪ است.'],
+      warns: [], notes: schNote.concat(['فرمول ASME B36.10M: W = 0.0246615 × (OD − WT) × WT × (ρ/7.85).', 'تلرانس وزنی مجاز ASTM A530/API 5L معمولاً −۳٫۵٪ تا +۱۰٪ است.']),
       kpis: [
         { label: 'وزن هر متر', value: r(kgm, 2), unit: 'kg/m', tone: 'primary' },
         { label: 'وزن هر شاخه', value: r(kgm * len, 1), unit: 'kg' },
@@ -441,8 +453,8 @@
     var type = v.type || 'pipe';
     var row = pipeRow(v.nps);
     var mat = matById(v.mat);
-    var sch = v.sch && row.sch[v.sch] != null ? v.sch : '40';
-    var wt = row.sch[sch] != null ? row.sch[sch] : 5;
+    var rs2 = resolveSch(row, v.sch);
+    var sch = rs2.key, wt = rs2.wt;
     var kgm = pipeKgM(row.od, wt, mat.rho);
     var each = 0, name = '', note = '';
     var key = String(row.dn === 15 ? '0.5' : row.dn === 20 ? '0.75' : row.dn === 25 ? '1' : row.dn === 32 ? '1.25' : row.dn === 40 ? '1.5' : row.dn / 25);
@@ -475,8 +487,9 @@
   function pipePressure(v) {
     var row = pipeRow(v.nps);
     var mat = matById(v.mat);
-    var sch = v.sch && row.sch[v.sch] != null ? v.sch : '40';
-    var t = row.sch[sch];
+    var rs = resolveSch(row, v.sch);
+    var sch = rs.key;
+    var t = rs.wt;
     var T = num(v.T, 38);
     var CA = num(v.CA, 0);
     var E = num(v.E, 1) || 1;
@@ -488,6 +501,7 @@
     for (var i = 0; i < temps.length; i++) if (T >= temps[i]) S = tbl[temps[i]];
     var P_MPa = (2 * S * E * tEff) / (row.od - 2 * Y * tEff);
     var warns = [];
+    if (rs.fellBack) warns.push('رده انتخابی برای NPS ' + row.nps + ' موجود نیست؛ رده SCH ' + sch + ' (' + t + ' mm) محاسبه شد.');
     if (T > temps[temps.length - 1]) warns.push('دما از محدوده جدول (' + temps[temps.length - 1] + '°C) بالاتر است — منحنی تنش مجاز استاندارد B31.3 بررسی شود.');
     return {
       warns: warns,
@@ -585,8 +599,8 @@
   /* ==================== ۹. افت فشار خط (Darcy-Weisbach) ==================== */
   function lineDP(v) {
     var row = pipeRow(v.nps);
-    var sch = v.sch && row.sch[v.sch] != null ? v.sch : '40';
-    var wt = row.sch[sch];
+    var rs = resolveSch(row, v.sch);
+    var sch = rs.key, wt = rs.wt;
     var idMm = v.manualId && num(v.manualId) > 0 ? num(v.manualId) : row.od - 2 * wt;
     var D = idMm / 1000;
     var Q = num(v.Q);               // m3/h
@@ -607,6 +621,7 @@
     var dPs = rho * GRAV * dZ;                // Pa
     var total = dPf + dPm + dPs;
     var warns = [], notes = [];
+    if (rs.fellBack) notes.push('رده انتخابی موجود نبود؛ رده SCH ' + sch + ' (' + wt + ' mm) استفاده شد.');
     if (Re < 2300) notes.push('جریان آرام (Re < 2300) — f = 64/Re.');
     else if (Re < 4000) warns.push('ناحیه گذار (2300 < Re < 4000) — ضریب اصطکاک عدم قطعیت بالایی دارد.');
     if (vel > 3.5) warns.push('سرعت ' + r(vel, 2) + ' m/s بالاست (مایع) — سایش و نویز/واترهمر را بررسی کنید.');
