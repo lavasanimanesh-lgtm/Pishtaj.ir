@@ -32,6 +32,9 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   ok(mailPhp.indexOf('mail_sanitize_html') > -1, 'mail.php ضداسکریپت HTML ایمیل دارد');
   var sample = read('api/mail-config.sample.php');
   ok(sample.indexOf("'accounts'") > -1 && sample.indexOf("'roles'") > -1, 'نمونه تنظیمات accounts/roles دارد');
+  var infoSample = read('api/mail-config.info.sample.php');
+  ok(infoSample.indexOf('info@pishtaj.ir') > -1 && infoSample.indexOf('mail.pishtaj.ir') > -1, 'فایل آماده info@ روی میزبان mail.pishtaj.ir تنظیم شده');
+  ok(/'password'\s*=>\s*''/.test(infoSample), 'فایل آماده info@: رمز خالی است (در گیت رمز واقعی نیست)');
   var idx = read('crm/index.html');
   ok(idx.indexOf("goPanel('mail'") > -1, 'دکمه «ایمیل شرکت» در منو هست');
   ok(idx.indexOf('id="mailBadge"') > -1, 'بج خوانده‌نشده mailBadge هست');
@@ -55,6 +58,7 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
     var parser = new Engine({ parser: { php7: true }, ast: { withPositions: true } });
     parser.parseCode(mailPhp, 'mail.php'); pass++; console.log('  ✅ سینتکس api/mail.php سالم');
     parser.parseCode(sample, 'mail-config.sample.php'); pass++; console.log('  ✅ سینتکس api/mail-config.sample.php سالم');
+    parser.parseCode(infoSample, 'mail-config.info.sample.php'); pass++; console.log('  ✅ سینتکس api/mail-config.info.sample.php سالم');
   } else {
     console.log('  ⚠️ php-parser نصب نیست — بررسی سینتکس رد شد (با npm i در tests/ فعال می‌شود)');
   }
