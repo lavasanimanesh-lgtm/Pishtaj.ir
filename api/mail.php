@@ -1,6 +1,6 @@
 <?php
 /**
- * PTF — پنل «ایمیل شرکت» داخل CRM (v34.39.81)
+ * PTF — پنل «ایمیل شرکت» داخل CRM (v34.39.82)
  * ============================================
  * مشاهده/ارسال ایمیل شرکت مستقیم از داخل CRM — بدون نیاز به ست‌کردن
  * ایمیل روی Outlook هر سیستم.
@@ -27,11 +27,11 @@
  *  seen      علامت خوانده/ناخوانده
  *  trash     انتقال به زباله‌دان (یا حذف مستقیم اگر پوشه زباله نباشد)
  *  send      ارسال ایمیل جدید/پاسخ (SMTP) + ذخیره نسخه در پوشه ارسال‌شده‌ها
- *            (v34.39.81: با پیوست files[]=… آپلود چندفایلی و signatureId=…
+ *            (v34.39.82: با پیوست files[]=… آپلود چندفایلی و signatureId=…
  *             امضای کاربر؛ در فوروارد با origUid/origFolder ضمیمه‌های اصلی
  *             دوباره پیوست می‌شوند؛ خروجی multipart/mixed واقعی)
  *  sig_list / sig_save / sig_delete / sig_default
- *            امضاهای ایمیل کاربر جاری (v34.39.81؛ ذخیره سرور در
+ *            امضاهای ایمیل کاربر جاری (v34.39.82؛ ذخیره سرور در
  *            crm/data/mail-signatures.json، جدا برای هر کاربر؛ تصاویر با cid)
  */
 ini_set('display_errors', '0');
@@ -44,15 +44,77 @@ header('Cache-Control: no-store, no-cache, must-revalidate, private');
 
 require_once __DIR__ . '/auth.php';
 
+$MAIL_RESPONDED = false;
+/* v34.39.82 (MAIL-UTF8-FIX): متن بعضی ایمیل‌های واقعی (هدر/بدنه با windows-1256
+   یا بایت‌های نامعتبر UTF-8) باعث می‌شد json_encode کل پاسخ را false و خالی
+   برگرداند و فرانت پیام عمومی خطا نشان دهد. خروجی همیشه پاک‌سازی و با
+   JSON_INVALID_UTF8_SUBSTITUTE کد می‌شود تا پاسخ هیچ‌وقت خالی نماند. */
+function mail_clean_utf8_str($s) {
+    $s = (string)$s;
+    if ($s === '' || preg_match('//u', $s) === 1) return $s;
+    foreach (['Windows-1256', 'Windows-1252'] as $cs) {
+        $conv = false;
+        if (function_exists('iconv')) $conv = @iconv($cs, 'UTF-8', $s);
+        if (($conv === false || $conv === '') && function_exists('mb_convert_encoding')) $conv = @mb_convert_encoding($s, 'UTF-8', $cs);
+        if ($conv !== false && $conv !== '' && preg_match('//u', $conv) === 1) return $conv;
+    }
+    if (function_exists('iconv')) {
+        $stripped = @iconv('UTF-8', 'UTF-8//IGNORE', $s);
+        if ($stripped !== false) return $stripped;
+    }
+    if (function_exists('mb_convert_encoding')) {
+        $conv = @mb_convert_encoding($s, 'UTF-8', 'UTF-8');
+        if ($conv !== false && preg_match('//u', $conv) === 1) return $conv;
+    }
+    /* آخرین راه: حذف بایت‌های بالای ۱۲۷ تا خروجی حتماً JSON معتبر بماند */
+    return preg_replace('/[\x80-\xFF]/', '', $s);
+}
+function mail_clean_utf8($v) {
+    if (is_string($v)) return mail_clean_utf8_str($v);
+    if (is_array($v)) {
+        $out = [];
+        foreach ($v as $k => $val) $out[$k] = mail_clean_utf8($val);
+        return $out;
+    }
+    return $v;
+}
+function mail_json_flags() {
+    return JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0);
+}
+function mail_json_out($data) {
+    global $MAIL_RESPONDED;
+    $MAIL_RESPONDED = true;
+    $json = json_encode(mail_clean_utf8($data), mail_json_flags());
+    if ($json === false) {
+        if (!headers_sent()) http_response_code(500);
+        $json = '{"ok":false,"error":"mail_encode_failed: پاسخ سرور ساخته نشد (مشکل کدگذاری متن ایمیل)."}';
+    }
+    echo $json;
+}
 function mail_jerr($code, $msg, $http = 0) {
     if ($http) http_response_code($http);
-    echo json_encode(['ok' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
+    mail_json_out(['ok' => false, 'error' => $msg]);
     exit;
 }
 function mail_jok($extra = []) {
-    echo json_encode(array_merge(['ok' => true], $extra), JSON_UNESCAPED_UNICODE);
+    mail_json_out(array_merge(['ok' => true], $extra));
     exit;
 }
+/* v34.39.82: خطای مهلک PHP (مثلاً تایم‌اوت/حافظه روی هاست) نباید صفحهٔ خالی ۵۰۰
+   بدهد؛ پاسخ JSON خوانا برگردان تا فرانت علت واقعی را نشان دهد. */
+register_shutdown_function(function () {
+    global $MAIL_RESPONDED;
+    if ($MAIL_RESPONDED) return;
+    $e = error_get_last();
+    if (!$e || !in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) return;
+    @error_log('[mail.php] fatal: ' . $e['message'] . ' in ' . $e['file'] . ':' . $e['line']);
+    if (!headers_sent()) http_response_code(500);
+    echo json_encode([
+        'ok' => false,
+        'error' => 'mail_fatal: خطای داخلی سرور هنگام پردازش درخواست ایمیل رخ داد؛ لطفاً لحظاتی بعد دوباره تلاش کنید و اگر ادامه داشت این پیام و ساعت خطا را به ادمین بدهید تا لاگ هاست بررسی شود.',
+        'detail' => basename((string)$e['file']) . ':' . $e['line'],
+    ], mail_json_flags());
+});
 
 /* ---------- احراز هویت (همان الگوی gsc.php) ---------- */
 $mailToken = auth_get_header_token();
@@ -61,7 +123,7 @@ if (!$mailIdentity) {
     mail_jerr(401, 'نشست شما نامعتبر یا منقضی شده است (عمر نشست ۲۴ ساعت). یک‌بار از CRM خارج شوید و دوباره وارد شوید، سپس دوباره تلاش کنید.', 401);
 }
 $MAIL_ROLE = strtolower((string)($mailIdentity['role'] ?? ''));
-$MAIL_USER = trim((string)($mailIdentity['user'] ?? '')); /* v34.39.81: کلید امضاهای هر کاربر */
+$MAIL_USER = trim((string)($mailIdentity['user'] ?? '')); /* v34.39.82: کلید امضاهای هر کاربر */
 
 /* ---------- تنظیمات (همان الگوی sms_cfg/gsc_cfg) ---------- */
 function mail_cfg(&$state = null, &$detail = null) {
@@ -162,11 +224,24 @@ function mail_to_utf8($s, $charset = '') {
     $s = (string)$s;
     $cs = strtolower(trim((string)$charset));
     if ($cs === '' || $cs === 'utf-8' || $cs === 'utf8' || $cs === 'us-ascii' || $cs === 'ascii') {
-        if (function_exists('mb_check_encoding') && !mb_check_encoding($s, 'UTF-8')) {
-            $conv = @mb_convert_encoding($s, 'UTF-8', 'UTF-8');
-            return $conv === false ? $s : $conv;
+        if (preg_match('//u', $s) === 1) return $s;
+        /* v34.39.82: بایت‌های نامعتبر واقعی (ایمیل فارسی معمولاً windows-1256 است
+           حتی اگر charset اشتباه/خالی اعلام شده باشد) — اول تبدیل، بعد حذف. */
+        foreach (['Windows-1256', 'Windows-1252'] as $tryCs) {
+            $conv = false;
+            if (function_exists('iconv')) $conv = @iconv($tryCs, 'UTF-8', $s);
+            if (($conv === false || $conv === '') && function_exists('mb_convert_encoding')) $conv = @mb_convert_encoding($s, 'UTF-8', $tryCs);
+            if ($conv !== false && $conv !== '' && preg_match('//u', $conv) === 1) return $conv;
         }
-        return $s;
+        if (function_exists('iconv')) {
+            $stripped = @iconv('UTF-8', 'UTF-8//IGNORE', $s);
+            if ($stripped !== false) return $stripped;
+        }
+        if (function_exists('mb_convert_encoding')) {
+            $conv = @mb_convert_encoding($s, 'UTF-8', 'UTF-8');
+            if ($conv !== false && preg_match('//u', $conv) === 1) return $conv;
+        }
+        return preg_replace('/[\x80-\xFF]/', '', $s);
     }
     $aliases = ['windows-1256' => 'Windows-1256', 'iso-8859-6' => 'ISO-8859-6', 'windows-1252' => 'Windows-1252', 'koi8-r' => 'KOI8-R', 'iso-8859-1' => 'ISO-8859-1', 'x-user-defined' => 'Windows-1252'];
     $csUse = $aliases[$cs] ?? $cs;
@@ -176,9 +251,10 @@ function mail_to_utf8($s, $charset = '') {
     }
     if (function_exists('iconv')) {
         $r = @iconv($csUse, 'UTF-8//IGNORE', $s);
-        if ($r !== false) return $r;
+        if ($r !== false && $r !== '') return $r;
     }
-    return $s;
+    /* v34.39.82: هیچ‌وقت بایت نامعتبر خام برنگردان (JSON را می‌شکست) */
+    return mail_clean_utf8_str($s);
 }
 /* رمزگشایی Encoded-Word در هدرها (=?UTF-8?B?...?=) */
 function mail_decode_header($v) {
@@ -624,7 +700,7 @@ function mail_sanitize_html($html, $allowStyle = false) {
     if (!$allowStyle) {
         $html = preg_replace('/\sstyle\s*=\s*("[^"]*"|\'[^\']*\')/i', '', $html);
     } else {
-        /* v34.39.81 (امضا): استایل‌های نمایشی (رنگ/تراز/فونت) مجازند؛
+        /* v34.39.82 (امضا): استایل‌های نمایشی (رنگ/تراز/فونت) مجازند؛
            فقط استایل‌های اسکریپتی/شبکه‌ای حذف می‌شوند. */
         $html = preg_replace_callback('/\sstyle\s*=\s*("[^"]*"|\'[^\']*\')/i', function ($m) {
             return preg_match('/expression\s*\(|javascript\s*:|vbscript\s*:|behavior\s*:|-moz-binding|url\s*\(/i', $m[0]) ? '' : $m[0];
@@ -652,7 +728,7 @@ function mail_fetch_full($imap, $uid) {
     return null;
 }
 
-/* ---------- v34.39.81: امضاهای ایمیل هر کاربر (شبیه Outlook) ----------
+/* ---------- v34.39.82: امضاهای ایمیل هر کاربر (شبیه Outlook) ----------
    ذخیره سمت سرور در crm/data/mail-signatures.json — مثل کش gsc.
    ساختار: { users: {username: [ {id,name,html,images:[{cid,mime,filename,data}],updated} ]},
              defaults: {username: sigId} }
@@ -864,7 +940,7 @@ if ($action === 'status') {
 
 if ($action === '') mail_jerr(400, 'action لازم است (status/selftest/folders/list/read/attachment/seen/trash/send).', 400);
 
-/* ---------- v34.39.81: اکشن‌های امضاهای کاربر (قبل از نیاز به کانفیگ صندوق) ---------- */
+/* ---------- v34.39.82: اکشن‌های امضاهای کاربر (قبل از نیاز به کانفیگ صندوق) ---------- */
 if (in_array($action, ['sig_list', 'sig_save', 'sig_delete', 'sig_default'], true)) {
     if ($MAIL_USER === '') mail_jerr(401, 'نام کاربر جاری از توکن خوانده نشد؛ یک‌بار خارج و دوباره وارد شوید.', 401);
     $store = mail_sigs_load();
@@ -976,7 +1052,9 @@ if ($action === 'list') {
     if (!$sel['ok']) { $imap->logout(); mail_jerr(502, 'mail_folder_failed: بازکردن پوشه «' . $folder . '» ناموفق بود: ' . $sel['text'], 502); }
     $crit = 'ALL';
     if ($q !== '') {
-        $esc = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], mb_substr($q, 0, 80));
+        /* v34.39.82: mb_substr روی همه هاست‌ها نیست؛ بدون گارد، جستجو ۵۰۰ می‌داد */
+        $qCut = function_exists('mb_substr') ? mb_substr($q, 0, 80) : substr($q, 0, 80);
+        $esc = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], $qCut);
         $crit = 'OR OR FROM "' . $esc . '" SUBJECT "' . $esc . '" TEXT "' . $esc . '"';
     }
     $sr = $imap->cmd('SEARCH ' . $crit);
@@ -1138,7 +1216,7 @@ if ($action === 'send') {
     if (!$to) mail_jerr(400, 'گیرنده معتبر نیست. یک یا چند آدرس ایمیل درست بنویسید (با کاما جدا کنید).', 400);
     $bodyLen = function_exists('mb_strlen') ? mb_strlen($body, 'UTF-8') : strlen($body);
     if ($bodyLen > 100000) mail_jerr(400, 'متن ایمیل خیلی طولانی است.', 400);
-    /* v34.39.81: بدنه HTML، امضای انتخاب‌شده و پیوست فایل‌ها */
+    /* v34.39.82: بدنه HTML، امضای انتخاب‌شده و پیوست فایل‌ها */
     $bodyHtmlIn = (string)($_REQUEST['bodyHtml'] ?? '');
     if (strlen($bodyHtmlIn) > 500000) mail_jerr(400, 'بدنه HTML ایمیل زیادی طولانی است.', 400);
     $signatureId = trim((string)($_REQUEST['signatureId'] ?? ''));
@@ -1228,7 +1306,7 @@ if ($action === 'send') {
     if ($inReplyTo !== '' && preg_match('/<[^>]+>/', $inReplyTo)) $lines[] = 'In-Reply-To: ' . $inReplyTo;
     if ($references !== '' && preg_match('/<[^>]+>/', $references)) $lines[] = 'References: ' . trim(preg_replace('/[\r\n]+/', ' ', $references));
     $lines[] = 'MIME-Version: 1.0';
-    /* v34.39.81: ساخت MIME چندبخشی — متن ساده + HTML [+ تصاویر inline امضا] [+ پیوست‌ها] */
+    /* v34.39.82: ساخت MIME چندبخشی — متن ساده + HTML [+ تصاویر inline امضا] [+ پیوست‌ها] */
     $makePlainPart = function () use ($body) {
         return "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . mail_b64_block($body);
     };

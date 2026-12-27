@@ -16,9 +16,9 @@ var inq = read('crm/inqreader.js');
 var idx = read('crm/index.html');
 var gate = read('_tools/uat/run-ci-gate.js');
 
-T('VERSION.json = v34.39.81', ver.crm_version === 'v34.39.81', ver.crm_version);
-T('bridge.js cache-bust 34.39.81', /bridge\.js\?v=34\.39\.81/.test(idx));
-T('inqreader.js cache-bust 34.39.81', /inqreader\.js\?v=34\.39\.81/.test(idx));
+T('VERSION.json = v34.39.82', ver.crm_version === 'v34.39.82', ver.crm_version);
+T('bridge.js cache-bust 34.39.82', /bridge\.js\?v=34\.39\.82/.test(idx));
+T('inqreader.js cache-bust 34.39.82', /inqreader\.js\?v=34\.39\.82/.test(idx));
 
 /* بج ضمیمه: همیشه کلیک‌پذیر */
 T('بج با ضمیمه کلیک‌پذیر است', bridge.indexOf("' <span class=\"bd rfq-attachment-badge has-files\" role=\"button\"") > -1);
