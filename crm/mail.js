@@ -1,5 +1,5 @@
 /* =====================================================================
-   PTF CRM — mail.js — v34.39.81 (MAIL-PANEL)
+   PTF CRM — mail.js — v34.39.82 (MAIL-PANEL)
    پنل «📥 ایمیل شرکت»: دیدن و فرستادن ایمیل شرکت مستقیم داخل CRM،
    به‌جای ست‌کردن ایمیل روی Outlook هر سیستم.
    - فرانت فقط با api/mail.php حرف می‌زند؛ رمز صندوق هرگز به مرورگر نمی‌آید.
@@ -16,7 +16,7 @@
   var _account = '';
   var _folders = [];
   var _folder = 'INBOX';
-  var _folderLabel = 'صندوق ورودی';
+  var _folderLabel = 'صندوق دریافت';
   var _msgs = [];
   var _total = 0;
   var _offset = 0;
@@ -48,6 +48,17 @@
     } catch (e) {}
     return h;
   }
+  /* v34.39.82: اگر سرور پاسخ JSON نداد (۵۰۰ واقعی، تایم‌اوت، صفحهٔ خطای هاست)،
+     متن/کد واقعی را نشان بده تا علت قابل تشخیص باشد — نه پیام عمومی ثابت. */
+  function mailRawError(status, text) {
+    var snippet = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+    return {
+      ok: false,
+      error: 'پاسخ سرور خوانا نبود (HTTP ' + faNum(status || 0) + ')' +
+        (snippet ? ' — متن دریافتی از سرور: «' + snippet + '»' : '') +
+        ' اگر این خطا تکرار شد، همین متن و ساعت آن را به ادمین بدهید تا لاگ خطای هاست (api/mail.php) بررسی شود.'
+    };
+  }
   function api(action, data, cb) {
     var opt = { method: 'POST', headers: authHeaders() };
     var fd = new FormData();
@@ -55,10 +66,21 @@
     if (data) Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
     opt.body = fd;
     fetch(API + '?action=' + action, opt)
-      .then(function (r) { return r.json(); })
-      .then(cb)
+      .then(function (r) {
+        var status = (r && r.status) || 0;
+        if (r && typeof r.text === 'function') {
+          return r.text().then(function (t) {
+            var d = null;
+            try { d = JSON.parse(String(t || '')); } catch (e) {}
+            if (d && typeof d === 'object') return d;
+            return mailRawError(status, t);
+          });
+        }
+        return r.json().catch(function () { return mailRawError(status, ''); });
+      })
+      .then(function (d) { if (d) cb(d); })
       .catch(function () {
-        cb({ ok: false, error: 'پاسخ سرور خطا بود (احتمالاً 500 یا تایم‌اوت اتصال به سرور ایمیل). اگر تازه تنظیمات را ساخته‌اید، روی هاست با «php -l» فایل mail-config.php را آزمایش و «🧪 آزمون اتصال» را بزنید.' });
+        cb({ ok: false, error: 'ارتباط با سرور برقرار نشد (شبکه یا تایم‌اوت). چند لحظه بعد دوباره تلاش کنید؛ اگر ادامه داشت، از ادمین بخواهید اتصال و لاگ خطای هاست را بررسی کند.' });
       });
   }
   function faNum(n) {
@@ -95,6 +117,15 @@
   }
   function folderIcon(sp) {
     return { inbox: '📥', sent: '📤', drafts: '📝', trash: '🗑️', spam: '🚫', archive: '🗄️' }[sp] || '📁';
+  }
+  /* v34.39.82: نام نمایشی فارسی پوشه‌ها (نام واقعی IMAP برای سرور دست نخورده می‌ماند) */
+  var FA_FOLDER_LABELS = {
+    inbox: 'صندوق دریافت', sent: 'ارسال‌شده‌ها', drafts: 'پیش‌نویس‌ها',
+    trash: 'زباله‌دان', spam: 'هرزنامه‌ها', archive: 'بایگانی'
+  };
+  function folderFaLabel(f) {
+    if (f && FA_FOLDER_LABELS[f.special]) return FA_FOLDER_LABELS[f.special];
+    return (f && f.label) || '';
   }
 
   /* ============ پوسته پنل ============ */
@@ -195,7 +226,7 @@
           var cnt = (f.messages != null) ? '<span style="margin-right:auto;font-size:10.5px;color:#94a3b8">' + faNum(f.messages) + '</span>' : '';
           var un = (f.unseen > 0) ? '<span style="background:#ef4b1a;color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:1px 7px">' + faNum(f.unseen) + '</span>' : '';
           return '<button type="button" onclick="mailOpenFolderIdx(' + i + ')" style="display:flex;align-items:center;gap:7px;width:100%;text-align:right;padding:8px 10px;border:none;border-radius:10px;cursor:pointer;font-family:inherit;font-size:12.5px;font-weight:' + (act ? '800' : '600') + ';color:' + (act ? '#c2410c' : '#334155') + ';background:' + (act ? 'linear-gradient(135deg,rgba(239,75,26,.12),rgba(247,148,0,.06))' : 'transparent') + '">' +
-            '<span>' + folderIcon(f.special) + '</span><span>' + esc(f.label) + '</span>' + un + cnt + '</button>';
+            '<span>' + folderIcon(f.special) + '</span><span>' + esc(folderFaLabel(f)) + '</span>' + un + cnt + '</button>';
         }).join('') || '<div style="color:#94a3b8;font-size:12px;padding:8px">پوشه‌ای پیدا نشد</div>');
       if (cb) cb();
     });
@@ -320,7 +351,7 @@
       .catch(function (e) { toast(e.message || 'خطا در دریافت ضمیمه', 'error'); });
   };
 
-  /* ============ ارسال / پاسخ / فوروارد + پیوست و امضا (v34.39.81) ============ */
+  /* ============ ارسال / پاسخ / فوروارد + پیوست و امضا (v34.39.82) ============ */
   var _composeCtx = { inReplyTo: '', references: '', origUid: 0, origFolder: '' };
   var _composeFiles = [];       /* فایل‌های انتخاب‌شده برای پیوست (File objects) */
   var _sigs = [];               /* امضاهای کاربر جاری از سرور */
@@ -484,7 +515,7 @@
     if (!/@/.test(to)) { alert('⚠️ گیرنده معتبر نیست. یک یا چند آدرس ایمیل درست بنویسید.'); return; }
     var btn = box('mailSendBtn');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ در حال ارسال…'; }
-    /* v34.39.81: ارسال با FormData واقعی تا فایل‌های پیوست هم بروند (api() فقط رشته می‌فرستد) */
+    /* v34.39.82: ارسال با FormData واقعی تا فایل‌های پیوست هم بروند (api() فقط رشته می‌فرستد) */
     var fd = new FormData();
     fd.append('account', _account || '');
     fd.append('to', to.trim());
@@ -513,13 +544,18 @@
         if (typeof addLog === 'function') { try { addLog('ایمیل ارسال شد به ' + (d.to || []).join('، ')); } catch (e) {} }
         loadFolders(function () { loadList(false); });
       })
-      .catch(function () {
+      .catch(function (err) {
         if (btn) { btn.disabled = false; btn.textContent = '📤 ارسال ایمیل'; }
-        alert('❌ ارسال ناموفق بود: پاسخ سرور خطا بود (احتمالاً 500، تایم‌اوت اتصال به سرور ایمیل یا بزرگ‌بودن پیوست‌ها نسبت به سقف آپلود هاست). فایل‌ها را کوچک‌تر کنید و دوباره بفرستید.');
+        var msg = (err && err.message) ? String(err.message) : '';
+        if (msg && msg.indexOf('پاسخ سرور خوانا نبود') === 0) {
+          alert('❌ ارسال ناموفق بود:\n' + msg + '\nاگر پیوست‌ها بزرگ‌اند، نسبت به سقف آپلود هاست هم بررسی کنید.');
+        } else {
+          alert('❌ ارسال ناموفق بود: ارتباط با سرور برقرار نشد (شبکه/تایم‌اوت یا بزرگ‌بودن پیوست نسبت به سقف آپلود هاست). فایل‌ها را کوچک‌تر کنید و دوباره بفرستید.');
+        }
       });
   };
 
-  /* ============ امضاهای ایمیل (v34.39.81 — شبیه Outlook) ============ */
+  /* ============ امضاهای ایمیل (v34.39.82 — شبیه Outlook) ============ */
   function mailRenderSigList(errMsg) {
     var elx = box('mailSigList');
     if (!elx) return;
@@ -737,7 +773,7 @@
     var f = _folders[i];
     if (!f) return;
     _folder = f.name;
-    _folderLabel = f.label;
+    _folderLabel = folderFaLabel(f);
     _offset = 0; _selUid = 0; _selMsg = null;
     setHtml('mailReaderBox', '');
     loadFolders(function () { loadList(true); });
@@ -761,7 +797,7 @@
   };
   window.mailAccountChanged = function (id) {
     _account = id;
-    _folder = 'INBOX'; _folderLabel = 'صندوق ورودی';
+    _folder = 'INBOX'; _folderLabel = 'صندوق دریافت';
     _offset = 0; _q = ''; _selUid = 0; _selMsg = null;
     var q = box('mailQ'); if (q) q.value = '';
     setHtml('mailReaderBox', '');

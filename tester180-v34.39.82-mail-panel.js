@@ -1,4 +1,4 @@
-/* MAIL-PANEL fixture (v34.39.81, 2026-12-27):
+/* MAIL-PANEL fixture (v34.39.82, 2026-12-27):
    «آیا می‌توانیم ایمیل‌ها را داخل CRM ببینیم به‌جای ست‌کردن ایمیل شرکت روی Outlook؟»
    بله — پنل «📥 ایمیل شرکت» ساخته شد: api/mail.php (IMAP/SMTP سمت سرور، رمز فقط
    در mail-config.php خارج از webroot) + crm/mail.js.
@@ -8,7 +8,7 @@
    ۳) رفتار واقعی crm/mail.js در vm: روتینگ goPanel('mail')، حالت «تنظیم نشده» با
       راهنما، حالت متصل (پوشه‌ها + بج خوانده‌نشده + فهرست)، بازکردن ایمیل و
       علامت خوانده‌شدن، پاسخ (پیش‌پر کردن گیرنده/عنوان)، و اعتبارسنجی گیرنده در ارسال.
-   اجرا: node tester180-v34.39.81-mail-panel.js
+   اجرا: node tester180-v34.39.82-mail-panel.js
 */
 'use strict';
 var fs = require('fs'), vm = require('vm'), assert = require('assert');
@@ -30,7 +30,7 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   ok(mailPhp.indexOf('stream_socket_client') > -1, 'mail.php کلاینت سوکتی است (بدون نیاز به پسوند imap)');
   ok(mailPhp.indexOf("SSL") > -1 || mailPhp.indexOf('ssl://') > -1, 'mail.php اتصال امن دارد');
   ok(mailPhp.indexOf('mail_sanitize_html') > -1, 'mail.php ضداسکریپت HTML ایمیل دارد');
-  /* v34.39.81: پیوست هنگام ارسال + امضاهای چندگانه + دسترسی commercial */
+  /* v34.39.82: پیوست هنگام ارسال + امضاهای چندگانه + دسترسی commercial */
   ok(mailPhp.indexOf("$MAIL_ROLES = ['admin', 'chairman', 'ceo', 'commercial']") > -1, 'mail.php: نقش commercial در allowlist پیش‌فرض سرور هست');
   ['sig_list', 'sig_save', 'sig_delete', 'sig_default'].forEach(function (a) {
     ok(mailPhp.indexOf("'" + a + "'") > -1, 'mail.php اکشن امضا دارد: ' + a);
@@ -51,6 +51,13 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   ok(mailJsSrc.indexOf('mailAttachChanged') > -1 && mailJsSrc.indexOf("fd.append('files[]'") > -1, 'mail.js: انتخاب فایل پیوست و ارسال files[] با FormData');
   ok(mailJsSrc.indexOf('mailOpenSignatures') > -1 && mailJsSrc.indexOf('mailSigSaveCurrent') > -1 && mailJsSrc.indexOf('signatureId') > -1, 'mail.js: مدیریت امضا (بازکردن/ذخیره) و signatureId در ارسال');
   ok(read('crm/perms.js').indexOf("if (panelId === 'mail')") > -1 && read('crm/perms.js').indexOf('commercial') > -1, 'perms.js: پنل mail برای commercial مجاز است');
+  /* v34.39.82: رفع خطای «پاسخ سرور خطا بود» (UTF-8 نامعتبر ایمیل‌های واقعی) */
+  ok(mailPhp.indexOf('JSON_INVALID_UTF8_SUBSTITUTE') > -1 && mailPhp.indexOf('mail_clean_utf8') > -1, 'mail.php: خروجی JSON با پاک‌سازی UTF-8 و SUBSTITUTE (پاسخ خالی برنمی‌گردد)');
+  ok(mailPhp.indexOf('register_shutdown_function') > -1 && mailPhp.indexOf('mail_fatal') > -1, 'mail.php: هندلر خطای مهلک JSON‌دار (به‌جای صفحهٔ خالی ۵۰۰)');
+  ok(mailPhp.indexOf("function_exists('mb_substr')") > -1, 'mail.php: mb_substr جستجو گارد دارد (روی هاست بدون mbstring کرش نمی‌کند)');
+  ok(mailPhp.indexOf('Windows-1256') > -1, 'mail.php: تبدیل fallback برای متن‌های windows-1256 ایمیل‌های واقعی');
+  ok(mailJsSrc.indexOf('mailRawError') > -1 && mailJsSrc.indexOf('خوانا نبود') > -1, 'mail.js: پاسخ غیرJSON سرور با کد/متن واقعی نشان داده می‌شود');
+  ok(mailJsSrc.indexOf('صندوق دریافت') > -1 && mailJsSrc.indexOf('ارسال‌شده‌ها') > -1 && mailJsSrc.indexOf('folderFaLabel') > -1, 'mail.js: نام پوشه‌ها فارسی است (صندوق دریافت/ارسال‌شده‌ها/…)');
   ok(/'password'\s*=>\s*''/.test(infoSample), 'فایل آماده info@: رمز خالی است (در گیت رمز واقعی نیست)');
   var idx = read('crm/index.html');
   ok(idx.indexOf("goPanel('mail'") > -1, 'دکمه «ایمیل شرکت» در منو هست');
@@ -58,11 +65,11 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   var mailJsAt = idx.indexOf('src="mail.js?');
   var smsAt = idx.indexOf('src="sms.js?');
   ok(mailJsAt > smsAt, 'mail.js بعد از sms.js لود می‌شود (wrap روتینگ درست)');
-  ok(idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.81'") > -1, 'نسخه CRM به v34.39.81 رفت');
+  ok(idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.82'") > -1, 'نسخه CRM به v34.39.82 رفت');
   var gi = read('.gitignore');
   ok(gi.indexOf('mail-config.php') > -1, 'mail-config.php در .gitignore است (رمز در گیت نمی‌رود)');
   ok(read('crm/rbac.js').indexOf("id === 'mail'") > -1, 'rbac استثنای پنل mail را می‌شناسد');
-  ok(JSON.parse(read('VERSION.json')).crm_version === 'v34.39.81', 'VERSION.json به‌روز است');
+  ok(JSON.parse(read('VERSION.json')).crm_version === 'v34.39.82', 'VERSION.json به‌روز است');
   ok(fs.existsSync(ROOT + '/CRM-MAIL-PANEL-SETUP-FA.md'), 'راهنمای فارسی فعال‌سازی هست');
 
   console.log('== Part 2: سینتکس PHP (php-parser، اختیاری) ==');
@@ -122,7 +129,13 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
       var action = String(url).split('action=')[1] || '';
       fetchCalls.push({ action: action, data: opt && opt.body ? Object.fromEntries(opt.body.entries()) : {} });
       var body = responses[action] || { ok: false, error: 'no stub for ' + action };
-      return Promise.resolve({ json: function () { return Promise.resolve(body); }, headers: { get: function () { return 'application/json'; } }, blob: function () { return Promise.resolve(new Blob(['x'])); } });
+      return Promise.resolve({
+        status: (body && body.__status) || 200,
+        json: function () { return Promise.resolve(body); },
+        text: function () { return Promise.resolve(body && body.__rawText !== undefined ? body.__rawText : JSON.stringify(body)); },
+        headers: { get: function () { return 'application/json'; } },
+        blob: function () { return Promise.resolve(new Blob(['x'])); }
+      });
     }
   };
   ctx.window = ctx;
@@ -165,7 +178,8 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   ] };
   ctx.goPanel('mail', mailBtn);
   await flush(60);
-  ok(el('mailFolders').innerHTML.indexOf('INBOX') > -1, 'پوشه‌ها رندر شدند');
+  ok(el('mailFolders').innerHTML.indexOf('صندوق دریافت') > -1 && el('mailFolders').innerHTML.indexOf('ارسال‌شده‌ها') > -1, 'پوشه‌ها با نام فارسی رندر شدند (صندوق دریافت/ارسال‌شده‌ها، نه INBOX/Sent)');
+  ok(el('mailPager').innerHTML.indexOf('صندوق دریافت') > -1, 'عنوان پوشه در پایین فهرست هم فارسی است');
   ok(el('mailBadge').style.display !== 'none' && el('mailBadge').textContent.indexOf('۳') > -1, 'بج منو: ۳ خوانده‌نشده (فارسی)');
   ok(el('mailListBox').innerHTML.indexOf('پیش‌فاکتور جدید') > -1, 'فهرست ایمیل‌ها رندر شد');
   ok(el('mailListBox').innerHTML.indexOf('mailOpenUid(9)') > -1, 'ردیف ایمیل کلیک‌پذیر است');
@@ -195,7 +209,7 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   var sendsAfter = fetchCalls.filter(function (c) { return c.action === 'send'; }).length;
   ok(sendsBefore === sendsAfter && alerts.some(function (a) { return a.indexOf('گیرنده') > -1; }), 'ارسال با گیرنده نامعتبر جلوی سرور گرفته شد');
 
-  /* v34.39.81: مدیریت امضاها (فهرست سرور، ویرایش با تصویر cid، ذخیره) */
+  /* v34.39.82: مدیریت امضاها (فهرست سرور، ویرایش با تصویر cid، ذخیره) */
   responses.sig_list = { ok: true, defaultId: 's1', signatures: [
     { id: 's1', name: 'امضای شرکت', html: '<p>شرکت پیشتاز</p><p><img src="cid:logo1" alt="logo"></p>', images: [{ cid: 'logo1', mime: 'image/png', filename: 'logo.png', data: 'QUJD' }], updated: '2026-12-27T10:00:00+03:30' },
     { id: 's2', name: 'امضای شخصی', html: '<p>با احترام</p>', images: [], updated: '2026-12-26T10:00:00+03:30' }
@@ -219,14 +233,14 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   ok(savedImgs.length === 1 && savedImgs[0].mime === 'image/png' && savedImgs[0].data === 'REVG' && !!savedImgs[0].cid, 'امضاها: تصویر data URI به cid+base64 جدا تبدیل شد');
   ok(sigSaveCall.data.html.indexOf('cid:' + (savedImgs[0] || {}).cid) > -1 && sigSaveCall.data.html.indexOf('data:image') < 0, 'امضاها: HTML ذخیره‌شده ارجاع cid دارد، نه data URI');
 
-  /* v34.39.81: فرم ارسال — انتخاب امضا (پیش‌فرض خودکار) + پیش‌نمایش */
+  /* v34.39.82: فرم ارسال — انتخاب امضا (پیش‌فرض خودکار) + پیش‌نمایش */
   ctx.mailComposeNew();
   await flush(60);
   ok(el('mailSigSel').innerHTML.indexOf('امضای شرکت') > -1 && el('mailSigSel').innerHTML.indexOf('امضای شخصی') > -1, 'ارسال: select امضا پر شد');
   ok(el('mailSigSel').value === 's1', 'ارسال: امضای پیش‌فرض (s1) خودکار انتخاب شد');
   ok(el('mailSigPreview').innerHTML.indexOf('data:image/png;base64,QUJD') > -1, 'ارسال: پیش‌نمایش امضا با تصویر لوگو آمد');
 
-  /* v34.39.81: پیوست فایل در فرم ارسال */
+  /* v34.39.82: پیوست فایل در فرم ارسال */
   ctx.mailAttachChanged({ files: [
     { name: 'proforma.pdf', size: 2048, lastModified: 1 },
     { name: 'photo.png', size: 100, lastModified: 2 }
@@ -238,7 +252,7 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   ctx.mailAttachChanged({ files: [{ name: 'big.zip', size: 11 * 1024 * 1024, lastModified: 3 }], value: '' });
   ok(el('mailAttachList').innerHTML.indexOf('big.zip') < 0 && alerts.slice(alertsBeforeBig).some(function (a) { return a.indexOf('۱۰ مگابایت') > -1; }), 'پیوست: فایل بالای ۱۰ مگابایت رد شد');
 
-  /* v34.39.81: ارسال واقعی با پیوست + امضا */
+  /* v34.39.82: ارسال واقعی با پیوست + امضا */
   responses.send = { ok: true, to: ['buyer@example.com'], savedCopy: true, attachments: 1, signature: 'امضای شرکت' };
   el('mailTo').value = 'buyer@example.com';
   el('mailBody').value = 'سلام، پیوست و امضا را ببینید';
@@ -249,7 +263,7 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   ok(!!lastSend && lastSend.data.signatureId === 's1', 'ارسال: signatureId امضای پیش‌فرض به سرور رفت');
   ok(!!lastSend && typeof lastSend.data['files[]'] !== 'undefined', 'ارسال: فایل پیوست با کلید files[] به سرور رفت');
 
-  /* v34.39.81: فوروارد، origUid/origFolder را می‌فرستد تا ضمیمه اصلی دوباره پیوست شود */
+  /* v34.39.82: فوروارد، origUid/origFolder را می‌فرستد تا ضمیمه اصلی دوباره پیوست شود */
   ctx.mailForward();
   el('mailTo').value = 'second@example.com';
   ctx.mailDoSend();
@@ -258,7 +272,14 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   lastSend = sendCalls[sendCalls.length - 1];
   ok(!!lastSend && lastSend.data.origUid === '9' && lastSend.data.origFolder === 'INBOX', 'فوروارد: origUid/origFolder ایمیل اصلی به سرور رفت');
 
-  /* v34.39.81: دسترسی مدیر بازرگانی (commercial) — vm جدا با نقش‌های مختلف */
+  /* v34.39.82: پاسخ غیرJSON سرور (۵۰۰ واقعی هاست) باید کد/متن واقعی را نشان دهد */
+  responses.list = { __status: 500, __rawText: '<html><body>raw-list-boom Internal Server Error</body></html>' };
+  ctx.mailRefresh();
+  await flush(60);
+  ok(el('mailListBox').innerHTML.indexOf('خوانا نبود') > -1 && el('mailListBox').innerHTML.indexOf('raw-list-boom') > -1, 'خطای غیرJSON: پیام واقعی سرور در فهرست نشان داده شد');
+  ok(el('mailListBox').innerHTML.indexOf('php -l') < 0, 'خطای غیرJSON: دیگر پیام عمومی گمراه‌کنندهٔ php -l نشان داده نمی‌شود');
+
+  /* v34.39.82: دسترسی مدیر بازرگانی (commercial) — vm جدا با نقش‌های مختلف */
   async function probeRole(role, statusOk) {
     var cache = {};
     function E2(id) { this.id = id; this.innerHTML = ''; this.textContent = ''; this.value = ''; this.style = {}; this.disabled = false; this.classList = { add: function () {}, remove: function () {} }; }
