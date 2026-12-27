@@ -45,6 +45,17 @@ jobs:
           set -o pipefail
           node _tools/uat/run-ci-gate.js 2>&1 | tee "$RUNNER_TEMP/ci-gate.log"
 
+      # اپ مهندسی «محاسبات مهندسی PTF» (۲۱ ابزار): چک عددی مرجع موتور محاسباتی
+      # (بدون وابستگی) + تست دودی رابط کاربری با jsdom روی همهٔ ۲۱ ابزار.
+      - name: Engineering app engine tests
+        run: node _tools/android-engineering/tests/engine-test.js
+
+      - name: Engineering app UI smoke (jsdom)
+        run: |
+          set -o pipefail
+          npm install --prefix _tools/android-engineering/tests --no-audit --no-fund >/dev/null
+          node _tools/android-engineering/tests/ui-smoke.js
+
       # v34.39.78 — سوئیت اجراییِ بوت (jsdom): همان index.html با همان ترتیب
       # اسکریپت‌ها اجرا می‌شود و رفتار واقعی تایم‌اوت/نگهبان قفل/کورسور سینک
       # سنجیده می‌شود. تسترهای ساختاری این‌ها را نمی‌بینند.

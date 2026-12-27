@@ -1,6 +1,6 @@
 /* Service Worker — اپ محاسبات مهندسی PTF
    هدف: اجرای کامل آفلاین نسخه وب (نصب روی آیفون/آیپد و اندروید از طریق مرورگر) */
-var CACHE = 'ptf-eng-v1';
+var CACHE = 'ptf-eng-v1.2.0';
 var ASSETS = [
   './',
   './index.html',

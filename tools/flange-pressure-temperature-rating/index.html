@@ -1,0 +1,235 @@
+<!doctype html><html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/images/favicon/favicon-32.png"><link rel="icon" type="image/png" sizes="96x96" href="../../assets/images/favicon/favicon-96.png"><link rel="shortcut icon" href="../../favicon.ico">
+<title>جدول فشار-دمای فلنج ASME B16.5 (کلاس ۱۵۰ تا ۲۵۰۰) + محاسبه کلاس | PTF</title>
+<meta name="description" content="جدول کامل فشار مجاز فلنج و ولو بر پایه ASME B16.5 گروه متریال ۱٫۱ (A105/WCB) از ۳۸ تا ۴۰۰ درجه سلسیوس برای کلاس‌های ۱۵۰، ۳۰۰، ۴۰۰، ۶۰۰، ۹۰۰، ۱۵۰۰ و ۲۵۰۰ + ماشین‌حساب درون‌یابی دما و انتخاب کلاس حداقل برای فشار طراحی.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://pishtaj.ir/tools/flange-pressure-temperature-rating/">
+<link rel="alternate" hreflang="fa-IR" href="https://pishtaj.ir/tools/flange-pressure-temperature-rating/">
+<link rel="alternate" hreflang="x-default" href="https://pishtaj.ir/tools/flange-pressure-temperature-rating/">
+<meta property="og:locale" content="fa_IR">
+<meta property="og:site_name" content="پیشرو تجهیز فرتاک">
+<meta property="og:title" content="جدول فشار-دمای فلنج ASME B16.5 (کلاس ۱۵۰ تا ۲۵۰۰)">
+<meta property="og:description" content="فشار مجاز فلنج در دمای کار: جدول کامل کلاس ۱۵۰ تا ۲۵۰۰ بر پایه ASME B16.5 گروه ۱٫۱ + درون‌یابی دما و انتخاب کلاس.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://pishtaj.ir/tools/flange-pressure-temperature-rating/">
+<meta property="og:image" content="https://pishtaj.ir/assets/images/ptf-logo.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<!--ptf-shell-assets--><link rel="stylesheet" href="/assets/css/site-shell.css?v=20260930-1"><script src="/assets/js/site-shell.js?v=20260926-5" defer></script><noscript><style>@media(max-width:790px){#top[data-ptf-shell="header"]{position:static!important}#top[data-ptf-shell="header"] .nav-wrap{height:auto;flex-wrap:wrap}#top[data-ptf-shell="header"] #mainNav{position:static!important;display:flex!important;flex-wrap:wrap;opacity:1!important;visibility:visible!important;transform:none!important;width:100%}#top[data-ptf-shell="header"] .menu-toggle{display:none!important}}</style></noscript><!--/ptf-shell-assets-->
+<style>
+.ptft-page{background:#f8fafc;color:#172033}
+.ptft-hero{background:radial-gradient(circle at 18% 16%,rgba(247,148,0,.20),transparent 30%),linear-gradient(135deg,#0f172a,#17233a 62%,#243858);color:#fff;padding:128px 0 50px}
+.ptft-hero h1{font-size:clamp(24px,3.4vw,40px);line-height:1.45;margin:10px 0 12px;color:#fff}
+.ptft-hero p{color:#dbeafe;line-height:2.05;max-width:920px;margin:0;font-size:15px}
+.ptft-wrap{max-width:1120px;margin:26px auto 52px;padding:0 18px}
+.ptft-card{background:#fff;border:1px solid #e2e8f0;border-radius:22px;padding:22px;box-shadow:0 14px 38px rgba(15,23,42,.06);margin-bottom:20px}
+.ptft-card h2{margin:0 0 12px;color:#0f2744;font-size:22px}
+.ptft-card h3{margin:18px 0 8px;color:#ef4b1a;font-size:17px}
+.ptft-card p,.ptft-card li{color:#334155;line-height:2.05;font-size:14.5px}
+.ptft-tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;direction:ltr}
+.ptft-tbl caption{caption-side:top;text-align:right;direction:rtl;color:#475569;font-size:13px;padding-bottom:8px}
+.ptft-tbl th,.ptft-tbl td{border:1px solid #dbe3ef;padding:8px 9px;text-align:center}
+.ptft-tbl thead th{background:#0f2744;color:#fff;font-weight:700}
+.ptft-tbl tbody th{background:#f1f5f9;color:#0f2744;text-align:left;white-space:nowrap}
+.ptft-tbl tbody tr:nth-child(even) td{background:#f8fafc}
+.ptft-calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:8px 0 14px}
+.ptft-field label{display:block;font-size:12.5px;font-weight:700;color:#475569;margin-bottom:6px}
+.ptft-field input,.ptft-field select{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;font-family:inherit;font-size:14px;color:#0f172a}
+.ptft-out{background:#0f172a;color:#fff;border-radius:16px;padding:16px 18px;line-height:2;font-size:14.5px}
+.ptft-out b{color:#ffb033}
+.ptft-note{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:14px;padding:12px 16px;line-height:2;margin-top:12px;font-size:13.5px}
+.ptft-faq details{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:12px 16px;margin:8px 0}
+.ptft-faq summary{cursor:pointer;font-weight:700;color:#0f2744}
+.ptft-faq div{color:#475569;line-height:2;font-size:14px;padding-top:8px}
+.ptft-cta{background:linear-gradient(135deg,#0f172a,#17233a);color:#fff;border-radius:22px;padding:22px;border:1px solid rgba(255,255,255,.12)}
+.ptft-cta p{color:#dbeafe}
+.ptft-btn{display:inline-block;background:linear-gradient(135deg,#ef4b1a,#f79400);color:#fff;text-decoration:none;font-weight:800;padding:11px 20px;border-radius:12px;margin:6px 6px 0 0}
+.ptft-btn.light{background:#fff;color:#0f2744}
+.ptft-crumb{font-size:12.5px;color:#64748b;padding:14px 0 0}
+.ptft-crumb a{color:#ef4b1a;text-decoration:none}
+@media(max-width:760px){.ptft-hero{padding-top:96px}.ptft-tbl{font-size:11.5px}.ptft-tbl th,.ptft-tbl td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<header class="site-header" id="top" data-ptf-shell="header">
+    <div class="container nav-wrap">
+      <a class="brand" href="/about/logo-philosophy/" aria-label="فلسفه لوگوی پیشرو تجهیز فرتاک" style="min-height:66px">
+        <img width="54" height="54" loading="eager" src="/assets/images/ptf-logo.png" alt="لوگو شرکت پیشرو تجهیز فرتاک" style="object-fit:contain">
+        <span><b>پیشرو تجهیز فرتاک</b><small>Pishro Tajhiz Fartak</small></span>
+      </a>
+      <button class="menu-toggle" id="menuToggle" aria-label="باز کردن منو" aria-controls="mainNav" aria-expanded="false"><span></span><span></span><span></span></button>
+      <nav class="main-nav" id="mainNav" aria-label="منوی اصلی">
+        <a href="/#home">خانه</a><span class="nav-drop"><a href="/about/" aria-haspopup="true">درباره ما</a><span class="nav-drop-menu"><a href="/news/">اخبار</a><a href="/blog/">وبلاگ</a></span></span><a href="/services/">خدمات</a><span class="nav-drop nav-products"><a href="/services/products/" aria-haspopup="true">محصولات</a><span class="nav-mega" ><span class="nav-mega-col"><b class="nav-mega-head">پایپینگ</b><a href="/services/products/seamless-pipe.html">لوله مانیسمان</a><a href="/services/products/api-5l-pipe.html">لوله API 5L</a><a href="/services/products/stainless-steel-pipe.html">لوله استنلس</a><a href="/services/products/alloy-steel-pipe-a335.html">لوله A335</a><a href="/services/products/a333-low-temperature-pipe.html">لوله A333</a><a href="/services/products/welding-flanges.html">فلنج جوشی</a><a href="/services/products/butt-weld-fittings.html">فیتینگ جوشی</a><a href="/services/products/forged-fittings.html">فیتینگ فورج</a><a href="/services/products/industrial-gaskets.html">گسکت صنعتی</a><a href="/services/products/stud-bolts-nuts.html">استادبولت</a><a href="/services/products/industrial-strainer-filter.html">استرینر</a><a href="/services/products/pipe-supports-spring-hangers.html">ساپورت لوله</a></span><span class="nav-mega-col"><b class="nav-mega-head">شیرآلات</b><a href="/services/products/gate-valve.html">گیت ولو</a><a href="/services/products/globe-valve.html">گلوب ولو</a><a href="/services/products/ball-valve.html">بال ولو</a><a href="/services/products/butterfly-valve.html">باترفلای ولو</a><a href="/services/products/check-valve.html">چک ولو</a><a href="/services/products/control-valve.html">کنترل ولو</a><a href="/services/products/psv-prv-safety-valve.html">شیر اطمینان PSV</a><a href="/services/products/valve-actuator.html">اکچویتور ولو</a></span><span class="nav-mega-col"><b class="nav-mega-head">ابزار دقیق</b><a href="/services/products/rosemount-3051.html">Rosemount 3051</a><a href="/services/products/pressure-transmitter.html">ترانسمیتر فشار</a><a href="/services/products/differential-pressure-transmitter.html">ترانسمیتر DP</a><a href="/services/products/temperature-transmitter.html">ترانسمیتر دما</a><a href="/services/products/pressure-gauge.html">گیج فشار</a><a href="/services/products/flowmeter.html">فلومتر</a><a href="/services/products/coriolis-flowmeter.html">فلومتر کوریولیس</a><a href="/services/products/magnetic-flowmeter.html">فلومتر مغناطیسی</a><a href="/services/products/vortex-flowmeter.html">فلومتر ورتکس</a><a href="/services/products/radar-level-transmitter.html">رادار سطح</a><a href="/services/products/thermowell.html">ترموول</a><a href="/services/products/fixed-gas-detector.html">دتکتور گاز</a></span><span class="nav-mega-col"><b class="nav-mega-head">برق صنعتی</b><a href="/services/products/lv-mv-switchgear.html">تابلو LV/MV</a><a href="/services/products/industrial-circuit-breakers.html">کلید ACB/MCCB</a><a href="/services/products/power-transformer.html">ترانسفورماتور</a><a href="/services/products/vfd-soft-starter.html">VFD و سافت‌استارتر</a><a href="/services/products/industrial-power-instrument-cable.html">کابل صنعتی</a><a href="/services/products/cable-accessories.html">متعلقات کابل</a><a href="/services/products/industrial-ups-battery-charger.html">UPS صنعتی</a><a href="/services/products/plc-control-panel.html">تابلو PLC</a><a href="/services/products/motor-control-center-mcc.html">تابلو MCC</a></span><span class="nav-mega-col"><b class="nav-mega-head">پمپ و کمپرسور</b><a href="/services/products/api-610-centrifugal-pump.html">پمپ API 610</a><a href="/services/products/ansi-process-pump.html">پمپ ANSI</a><a href="/services/products/dosing-metering-pump.html">دوزینگ پمپ</a><a href="/services/products/vertical-multistage-pump.html">پمپ طبقاتی</a><a href="/services/products/slurry-pump.html">پمپ اسلاری</a><a href="/services/products/mechanical-seal.html">مکانیکال سیل</a><a href="/services/products/screw-compressor.html">کمپرسور اسکرو</a><a href="/services/products/reciprocating-compressor.html">کمپرسور رفت‌وبرگشتی</a><a href="/services/products/instrument-air-package.html">هوای ابزار دقیق</a></span><span class="nav-mega-col"><b class="nav-mega-head">بویلر و ثابت</b><a href="/services/products/fire-tube-boiler.html">بویلر فایرتیوب</a><a href="/services/products/water-tube-boiler.html">بویلر واترتیوب</a><a href="/services/products/industrial-burner.html">مشعل صنعتی</a><a href="/services/products/steam-trap.html">تله بخار</a><a href="/services/products/shell-tube-heat-exchanger.html">مبدل Shell &amp; Tube</a><a href="/services/products/plate-heat-exchanger.html">مبدل صفحه‌ای</a><a href="/services/products/pressure-vessel.html">مخزن تحت فشار</a><a href="/services/products/air-cooler-fin-fan.html">ایرکولر</a></span><a class="nav-mega-all" href="/services/products/">همه محصولات قابل تامین</a></span></span><a href="/industries/">صنایع</a><a href="/projects/">پروژه‌ها</a><a href="/knowledge-center/">مرکز دانش</a><a href="/tools/">ابزارها</a><a href="/rfq/">استعلام</a><a href="/#contact">تماس</a>
+        <button class="theme-toggle" id="ptfThemeToggle" type="button" aria-pressed="false" aria-label="تعویض نمای روز و شب" title="روز / شب" data-label="نمای شب"><svg class="tt-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.4 12h2.2M19.4 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></svg><svg class="tt-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5A8.2 8.2 0 1110.5 4 6.6 6.6 0 0020 13.5z"/></svg><span class="tt-txt">نمای شب</span></button>
+      </nav>
+      <a class="header-call" href="tel:02191099242">021-91099242</a>
+      <div class="hdr-actions">
+        <a href="/search/" class="hdr-search" aria-label="جستجو" title="جستجو"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg></a>
+        <a href="/en/" class="lang-switch" aria-label="English — نسخه انگلیسی" title="English"><svg viewBox="0 0 60 45" width="21" height="16" aria-hidden="true" focusable="false" style="border-radius:4px;display:block"><defs><clipPath id="ptfUkC"><rect width="60" height="45"/></clipPath></defs><g clip-path="url(#ptfUkC)"><rect width="60" height="45" fill="#012169"/><path d="M0 0L60 45M60 0L0 45" stroke="#fff" stroke-width="10"/><path d="M0 0L60 45M60 0L0 45" stroke="#C8102E" stroke-width="4"/><path d="M30 0V45M0 22.5H60" stroke="#fff" stroke-width="12"/><path d="M30 0V45M0 22.5H60" stroke="#C8102E" stroke-width="8"/></g></svg></a>
+      </div>
+    </div>
+</header>
+
+<main class="ptft-page">
+  <section class="ptft-hero">
+    <div class="ptft-wrap">
+      <h1>جدول فشار-دمای فلنج ASME B16.5 — کلاس ۱۵۰ تا ۲۵۰۰</h1>
+      <p>فشار مجاز فلنج و ولو به دما بستگی دارد: کلاس اسمی (۱۵۰، ۳۰۰ …) فشار کاری نیست. در این صفحه جدول کامل فشار مجاز برای گروه متریال ۱٫۱ (A105 / W216-WCB) از ۳۸ تا ۴۰۰ درجه سلسیوس، روش درون‌یابی دما و انتخاب کلاس حداقل برای فشار طراحی آمده است.</p>
+    </div>
+  </section>
+
+  <div class="ptft-wrap">
+    <nav class="ptft-crumb" aria-label="مسیر صفحه"><a href="/">خانه</a> › <a href="/tools/">ابزارهای مهندسی</a> › جدول فشار-دمای فلنج ASME B16.5</nav>
+
+    <section class="ptft-card">
+      <h2>جدول فشار مجاز (bar) بر پایه ASME B16.5 — گروه متریال ۱٫۱</h2>
+      <table class="ptft-tbl">
+        <caption>مقادیر به بار (bar gauge) و برای متریال A105 / A216-WCB؛ ستون‌ها دمای طراحی بر حسب درجه سلسیوس.</caption>
+        <thead><tr><th scope="col">Class</th><th scope="col">38°C</th><th scope="col">50°C</th><th scope="col">100°C</th><th scope="col">150°C</th><th scope="col">200°C</th><th scope="col">300°C</th><th scope="col">400°C</th></tr></thead>
+        <tbody>
+        <tr><th scope="row">Class 150</th><td>19.6</td><td>19.2</td><td>17.7</td><td>15.8</td><td>13.8</td><td>10.2</td><td>6.5</td></tr>
+        <tr><th scope="row">Class 300</th><td>51.1</td><td>50.1</td><td>46.6</td><td>45.1</td><td>43.8</td><td>39.8</td><td>34.7</td></tr>
+        <tr><th scope="row">Class 400</th><td>68.1</td><td>66.8</td><td>62.1</td><td>60.1</td><td>58.4</td><td>53.1</td><td>46.3</td></tr>
+        <tr><th scope="row">Class 600</th><td>102.1</td><td>100.2</td><td>93.2</td><td>90.2</td><td>87.6</td><td>79.6</td><td>69.4</td></tr>
+        <tr><th scope="row">Class 900</th><td>153.2</td><td>150.4</td><td>139.8</td><td>135.2</td><td>131.4</td><td>119.5</td><td>104.2</td></tr>
+        <tr><th scope="row">Class 1500</th><td>255.3</td><td>250.6</td><td>233.0</td><td>225.4</td><td>219.0</td><td>199.1</td><td>173.6</td></tr>
+        <tr><th scope="row">Class 2500</th><td>425.5</td><td>417.7</td><td>388.3</td><td>375.6</td><td>365.0</td><td>331.8</td><td>289.3</td></tr>
+        </tbody>
+      </table>
+      <p class="ptft-note">این جدول برای <b>گروه متریال ۱٫۱</b> است. فولاد زنگ‌نزن (گروه ۲٫۲)، آلیاژهای کم‌آلیاژ و فلزات غیرآهنی جدول و تنش مجاز مستقل دارند؛ برای انتخاب رسمی، جداول کامل ASME B16.5 ویرایش جاری پروژه را مبنا بگیرید.</p>
+    </section>
+
+    <section class="ptft-card">
+      <h2>ماشین‌حساب: فشار مجاز و کلاس حداقل</h2>
+      <p>دما را وارد کنید تا فشار مجاز با درون‌یابی خطی بین ستون‌های جدول محاسبه شود و کلاس حداقل برای فشار طراحی شما پیشنهاد شود.</p>
+      <div class="ptft-calc">
+        <div class="ptft-field"><label for="ptft-t">دمای طراحی (°C)</label><input id="ptft-t" type="number" value="200" step="1" min="-29" max="400" inputmode="decimal"></div>
+        <div class="ptft-field"><label for="ptft-cls">کلاس فعلی</label><select id="ptft-cls"><option>150</option><option>300</option><option>400</option><option selected>600</option><option>900</option><option>1500</option><option>2500</option></select></div>
+        <div class="ptft-field"><label for="ptft-p">فشار طراحی (bar)</label><input id="ptft-p" type="number" value="25" step="0.1" min="0" inputmode="decimal"></div>
+      </div>
+      <div class="ptft-out" id="ptft-out" aria-live="polite"></div>
+    </section>
+
+    <section class="ptft-card">
+      <h2>چطور جدول را بخوانیم؟</h2>
+      <ol>
+        <li>دماهای جدول ۳۸، ۵۰، ۱۰۰، ۱۵۰، ۲۰۰، ۳۰۰ و ۴۰۰ درجه سلسیوس هستند؛ دمای طراحی معمولاً بیشترین دمای کاری است.</li>
+        <li>اگر دمای طراحی بین دو ستون افتاد، <b>درون‌یابی خطی</b> مجاز است: فشار مجاز = مقدار پایین + (مقدار بالا − مقدار پایین) × نسبت فاصله دما.</li>
+        <li>کلاس انتخابی باید فشاری بزرگ‌تر یا مساوی <b>فشار طراحی + حاشیه</b> بدهد؛ سپس با کلاس لوله‌کشی (piping class) و متریال پروژه تطبیق داده شود.</li>
+        <li>برای دماهای زیر ۳۸ درجه، مقدار ۳۸ درجه مبنا است؛ برای بالاتر از ۴۰۰ درجه باید جدول کامل استاندارد و متریال مربوط بررسی شود.</li>
+      </ol>
+      <h3>مثال محاسبه</h3>
+      <p>خطی با فشار طراحی ۱۲ بار و دمای کاری ۲۵۰ درجه: فشار مجاز کلاس ۱۵۰ در ۲۵۰ درجه = (۱۳٫۸ + ۱۰٫۲) ÷ ۲ = <b>۱۲٫۰ بار</b>؛ یعنی کلاس ۱۵۰ دقیقاً روی مرز است. با حاشیه طراحی، کلاس ۳۰۰ (فشار مجاز ۴۰٫۷ بار) انتخاب امن است.</p>
+    </section>
+
+    <section class="ptft-card">
+      <h2>نکات مهندسی که اشتباه رایج‌اند</h2>
+      <ul>
+        <li><b>کلاس ≠ فشار کاری:</b> «فلنج ۱۵۰» فقط نام کلاس است؛ فشار مجاز آن از ۱۹٫۶ بار (محیط) تا ۶٫۵ بار (۴۰۰ درجه) تغییر می‌کند.</li>
+        <li><b>متریال مهم است:</b> همان کلاس با متریال استنلس یا آلیاژ متفاوت، فشار مجاز متفاوتی دارد.</li>
+        <li><b>گسکت و پیچ:</b> آب‌بندی نهایی به گسکت، سطح نشیمن و گشتاور بستن (ASME PCC-1) هم بستگی دارد — نه فقط کلاس.</li>
+        <li><b>دماهای بالاتر:</b> برای سرویس بالای ۴۰۰ درجه یا سرویس‌های خاص (هیدروژن، اسید) باید استانداردهای تکمیلی و متریال‌های خاص بررسی شود.</li>
+      </ul>
+    </section>
+
+    <section class="ptft-card ptft-faq">
+      <h2>پرسش‌های متداول</h2>
+      <details><summary>فشار مجاز فلنج کلاس ۱۵۰ در دمای محیط چقدر است؟</summary><div>برای گروه متریال ۱٫۱ (A105 / WCB) در ۳۸ درجه سلسیوس، فشار مجاز ۱۹٫۶ بار است؛ با افزایش دما این مقدار کاهش می‌یابد (مثلاً ۱۳٫۸ بار در ۲۰۰ درجه و ۱۰٫۲ بار در ۳۰۰ درجه).</div></details>
+      <details><summary>چرا فشار مجاز فلنج با افزایش دما کم می‌شود؟</summary><div>چون تنش مجاز متریال در دمای بالا افت می‌کند. رده‌بندی ASME B16.5 بر پایه تنش مجاز فولاد در دماهای مختلف ساخته شده است؛ کلاس اسمی (۱۵۰، ۳۰۰ …) فقط یک نام است، نه فشار کاری.</div></details>
+      <details><summary>بین دماهای جدول چه باید کرد؟</summary><div>درون‌یابی خطی مجاز است: فشار مجاز در دمای بین دو ستون، با میان‌یابی خطی بین دو مقدار محاسبه می‌شود. برای دماهای بالاتر از ۴۰۰ درجه باید به جداول کامل استاندارد و گروه متریال مربوط رجوع کرد.</div></details>
+      <details><summary>آیا این جدول برای شیرها هم درست است؟</summary><div>بله. رده‌بندی فشار-دمای شیرهای فولادی استاندارد B16.34 با کلاس فلنج B16.5 هم‌تراز است و در محدوده دماهای همین جدول، همان مقادیر برای ولو با متریال گروه ۱٫۱ قابل استفاده است.</div></details>
+      <details><summary>آیا می‌توان به‌جای محاسبه، از جدول اپلیکیشن استفاده کرد؟</summary><div>بله. در اپلیکیشن «محاسبات مهندسی PTF» ابزار «فشار-دمای فلنج B16.5» با درون‌یابی دما و پیشنهاد کلاس حداقل، کاملاً آفلاین در دسترس است.</div></details>
+    </section>
+
+    <section class="ptft-cta">
+      <h2 style="color:#fff;margin-top:0">همین محاسبه، آفلاین روی گوشی</h2>
+      <p>ابزار «فشار-دمای فلنج B16.5» در اپلیکیشن محاسبات مهندسی PTF با درون‌یابی دما، پیشنهاد کلاس حداقل و نمایش محاسبه گام‌به‌گام در دسترس است — بدون اینترنت و بدون مجوز دسترسی.</p>
+      <a class="ptft-btn" href="/app/">معرفی اپلیکیشن PTF</a>
+      <a class="ptft-btn light" href="/app/web/" dir="ltr">pishtaj.ir/app/web</a>
+      <a class="ptft-btn light" href="/rfq/">استعلام فلنج و ولو (RFQ)</a>
+    </section>
+  </div>
+</main>
+
+<footer data-ptf-shell="footer" id="ptf-site-footer" class="footer" style="background:#111113; color:#cbd5e1; padding:4.5rem 0 2rem; border-top:4px solid var(--red);">
+    <div class="container" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:35px; margin-bottom:3.5rem; text-align:right;">
+      <div>
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:18px;">
+          <img width="54" height="54" loading="lazy" src="/assets/images/ptf-logo.png" alt="لوگو پیشرو تجهیز فرتاک" style="width:54px; height:54px;object-fit:contain">
+          <span style="color:#fff; font-weight:900; font-size:18px;">پیشرو تجهیز فرتاک<small style="display:block; font-size:11px; color:var(--red);">Pishro Tajhiz Fartak</small></span>
+        </div>
+        <p style="font-size:13.5px; color:#94a3b8; line-height:1.8;">تامین‌کننده تخصصی تجهیزات پایپینگ، برق صنعتی و ابزار دقیق برای پروژه‌های ملی نفت، گاز، پتروشیمی، فولاد و نیروگاهی.</p>
+      </div>
+      <div>
+        <b style="color:#fff; font-size:16px; display:block; margin-bottom:16px; border-bottom:2px solid rgba(255,255,255,.1); padding-bottom:8px;">دسترسی سریع پروژه‌ای</b>
+        <div style="display:grid; gap:10px; font-size:14px;">
+          <a href="/suppliers/" style="color:#cbd5e1; transition:.2s;">• تامین‌کننده تجهیزات صنعتی</a>
+          <a href="/rfq/" style="color:#cbd5e1; transition:.2s;">• سامانه استعلام هوشمند (RFQ)</a>
+          <a href="/tools/" style="color:#cbd5e1; transition:.2s;">• میزکار ابزارهای مهندسی</a>
+          <a href="/knowledge-center/" style="color:#cbd5e1; transition:.2s;">• مرکز دانش مهندسی</a>
+        </div>
+      </div>
+      <div>
+        <b style="color:#fff; font-size:16px; display:block; margin-bottom:16px; border-bottom:2px solid rgba(255,255,255,.1); padding-bottom:8px;">حوزه‌های تخصصی تامین</b>
+        <div style="display:grid; gap:10px; font-size:14px;">
+          <a href="/services/products/seamless-pipe.html" style="color:#cbd5e1; transition:.2s;">• لوله مانیسمان ASTM A106</a>
+          <a href="/services/products/welding-flanges.html" style="color:#cbd5e1; transition:.2s;">• فلنج‌های جوشی ASME B16.5</a>
+          <a href="/services/products/ball-valve.html" style="color:#cbd5e1; transition:.2s;">• شیر توپی Ball Valve API 6D</a>
+          <a href="/services/products/rosemount-3051.html" style="color:#cbd5e1; transition:.2s;">• ترانسمیتر فشار روزمونت Rosemount</a>
+        </div>
+      </div>
+      <div>
+        <b style="color:#fff; font-size:16px; display:block; margin-bottom:16px; border-bottom:2px solid rgba(255,255,255,.1); padding-bottom:8px;">تماس با ما</b>
+        <div style="display:grid; gap:10px; font-size:14px;">
+          <a dir="ltr" href="tel:02146087679" style="color:#ffb033; font-weight:900;">021-46087679</a>
+          <a dir="ltr" href="tel:02191099242" style="color:#ffb033; font-weight:900;">021-91099242</a>
+          <a dir="ltr" href="mailto:info@pishtaj.ir" style="color:#cbd5e1;">info@pishtaj.ir</a>
+        </div>
+      </div>
+    </div>
+    <div style="text-align:center; padding-top:1.5rem; border-top:1px solid rgba(255,255,255,.08); font-size:12.5px; color:#64748b;">© 2026 Pishro Tajhiz Fartak. All rights reserved. · <a href="/sitemap.html" style="color:#94a3b8">نقشه سایت</a></div>
+</footer>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "جدول فشار-دمای فلنج ASME B16.5 (کلاس ۱۵۰ تا ۲۵۰۰)", "about": ["ASME B16.5", "flange pressure temperature rating", "کلاس فلنج", "فشار مجاز فلنج"], "inLanguage": "fa-IR", "url": "https://pishtaj.ir/tools/flange-pressure-temperature-rating/", "author": {"@type": "Organization", "name": "پیشرو تجهیز فرتاک", "url": "https://pishtaj.ir/"}, "publisher": {"@type": "Organization", "name": "پیشرو تجهیز فرتاک", "url": "https://pishtaj.ir/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "فشار مجاز فلنج کلاس ۱۵۰ در دمای محیط چقدر است؟", "acceptedAnswer": {"@type": "Answer", "text": "برای گروه متریال ۱٫۱ (A105 / WCB) در ۳۸ درجه سلسیوس، فشار مجاز ۱۹٫۶ بار است؛ با افزایش دما این مقدار کاهش می‌یابد (مثلاً ۱۳٫۸ بار در ۲۰۰ درجه و ۱۰٫۲ بار در ۳۰۰ درجه)."}}, {"@type": "Question", "name": "چرا فشار مجاز فلنج با افزایش دما کم می‌شود؟", "acceptedAnswer": {"@type": "Answer", "text": "چون تنش مجاز متریال در دمای بالا افت می‌کند. رده‌بندی ASME B16.5 بر پایه تنش مجاز فولاد در دماهای مختلف ساخته شده است؛ کلاس اسمی (۱۵۰، ۳۰۰ …) فقط یک نام است، نه فشار کاری."}}, {"@type": "Question", "name": "بین دماهای جدول چه باید کرد؟", "acceptedAnswer": {"@type": "Answer", "text": "درون‌یابی خطی مجاز است: فشار مجاز در دمای بین دو ستون، با میان‌یابی خطی بین دو مقدار محاسبه می‌شود. برای دماهای بالاتر از ۴۰۰ درجه باید به جداول کامل استاندارد و گروه متریال مربوط رجوع کرد."}}, {"@type": "Question", "name": "آیا این جدول برای شیرها هم درست است؟", "acceptedAnswer": {"@type": "Answer", "text": "بله. رده‌بندی فشار-دمای شیرهای فولادی استاندارد B16.34 با کلاس فلنج B16.5 هم‌تراز است و در محدوده دماهای همین جدول، همان مقادیر برای ولو با متریال گروه ۱٫۱ قابل استفاده است."}}, {"@type": "Question", "name": "آیا می‌توان به‌جای محاسبه، از جدول اپلیکیشن استفاده کرد؟", "acceptedAnswer": {"@type": "Answer", "text": "بله. در اپلیکیشن «محاسبات مهندسی PTF» ابزار «فشار-دمای فلنج B16.5» با درون‌یابی دما و پیشنهاد کلاس حداقل، کاملاً آفلاین در دسترس است."}}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "خانه", "item": "https://pishtaj.ir/"}, {"@type": "ListItem", "position": 2, "name": "ابزارهای مهندسی", "item": "https://pishtaj.ir/tools/"}, {"@type": "ListItem", "position": 3, "name": "جدول فشار-دمای فلنج ASME B16.5", "item": "https://pishtaj.ir/tools/flange-pressure-temperature-rating/"}]}</script>
+<script>
+(function(){
+  var T=[38,50,100,150,200,300,400];
+  var R={"150":[19.6,19.2,17.7,15.8,13.8,10.2,6.5],"300":[51.1,50.1,46.6,45.1,43.8,39.8,34.7],"400":[68.1,66.8,62.1,60.1,58.4,53.1,46.3],"600":[102.1,100.2,93.2,90.2,87.6,79.6,69.4],"900":[153.2,150.4,139.8,135.2,131.4,119.5,104.2],"1500":[255.3,250.6,233.0,225.4,219.0,199.1,173.6],"2500":[425.5,417.7,388.3,375.6,365.0,331.8,289.3]};
+  var CL=["150","300","400","600","900","1500","2500"];
+  function allow(cls,t){
+    var arr=R[cls];
+    if(t<=T[0])return arr[0];
+    if(t>=T[T.length-1])return arr[arr.length-1];
+    for(var i=0;i<T.length-1;i++){
+      if(t>=T[i]&&t<=T[i+1]){
+        var f=(t-T[i])/(T[i+1]-T[i]);
+        return arr[i]+(arr[i+1]-arr[i])*f;
+      }
+    }
+    return arr[arr.length-1];
+  }
+  function minClass(t,p){
+    for(var i=0;i<CL.length;i++){ if(allow(CL[i],t)>=p) return CL[i]; }
+    return null;
+  }
+  function fmt(n){ return (Math.round(n*10)/10).toFixed(1); }
+  var ti=document.getElementById('ptft-t'),ci=document.getElementById('ptft-cls'),pi=document.getElementById('ptft-p'),out=document.getElementById('ptft-out');
+  function run(){
+    var t=parseFloat(ti.value), cls=ci.value, p=parseFloat(pi.value);
+    if(isNaN(t)||isNaN(p)){ out.innerHTML='دما و فشار طراحی را وارد کنید.'; return; }
+    var a=allow(cls,t), mc=minClass(t,p);
+    var msg='فشار مجاز <b>Class '+cls+'</b> در دمای <b>'+fmt(t)+'°C</b>: <b>'+fmt(a)+' bar</b>';
+    msg+='<br>فشار طراحی وارد‌شده: <b>'+fmt(p)+' bar</b> → ';
+    if(a>=p){ msg+='<b style="color:#7ee787">کافی است</b>'+(mc&&mc!==cls?' — کلاس حداقل ممکن: Class '+mc:''); }
+    else { msg+='<b style="color:#ff9b8a">کافی نیست</b>'+(mc?' — کلاس حداقل لازم: <b>Class '+mc+'</b>':' — هیچ کلاسی در این جدول کافی نیست'); }
+    out.innerHTML=msg;
+  }
+  [ti,ci,pi].forEach(function(el){ el.addEventListener('input',run); el.addEventListener('change',run); });
+  run();
+})();
+</script>
+</body>
+</html>

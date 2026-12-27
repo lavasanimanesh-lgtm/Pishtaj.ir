@@ -176,7 +176,15 @@
       { k: 'rho', label: 'چگالی سیال', unit: 'kg/m³', type: 'num', def: 1000 },
       { k: 'mu', label: 'ویسکوزیته', unit: 'cP', type: 'num', def: 1, step: 0.01 },
       { k: 'rough', label: 'زبری لوله', unit: 'mm', type: 'num', def: 0.045, step: 0.001, help: 'فولاد ۰٫۰۴۵ · استنلس ۰٫۰۱۵' },
-      { k: 'K', label: 'جمع ضرایب K اتصالات', type: 'num', def: 6 },
+      { k: 'K', label: 'جمع ضرایب K دستی', type: 'num', def: 0, help: 'اضافه بر ضرایب خودکار زیر' },
+      { k: 'e90', label: 'تعداد الو ۹۰°', type: 'num', def: 4, help: 'هر زانو ≈ K=۰٫۳' },
+      { k: 'e45', label: 'تعداد الو ۴۵°', type: 'num', def: 0 },
+      { k: 'tee', label: 'تعداد تی', type: 'num', def: 0 },
+      { k: 'gate', label: 'تعداد شیر کشویی', type: 'num', def: 2 },
+      { k: 'check', label: 'تعداد شیر یک‌طرفه', type: 'num', def: 1 },
+      { k: 'globe', label: 'تعداد شیر گلوب', type: 'num', def: 0 },
+      { k: 'ball', label: 'تعداد شیر توپی', type: 'num', def: 0 },
+      { k: 'bfly', label: 'تعداد شیر پروانه‌ای', type: 'num', def: 0 },
       { k: 'dZ', label: 'اختلاف ارتفاع', unit: 'm', type: 'num', def: 0 }
     ],
     compute: function (s) { return X.lineDP(s); }
@@ -188,6 +196,7 @@
     sub: 'محاسبه دبی از افت فشار یا قطر اریفیس از دبی هدف',
     fields: [
       { k: 'mode', label: 'حالت محاسبه', type: 'select', def: 'flow', opts: segOpts([['flow', 'دبی از افت فشار'], ['dia', 'قطر اریفیس از دبی']]) },
+      { k: 'tap', label: 'نوع تپ', type: 'select', def: 'flange', opts: segOpts([['flange', 'فلنجی (Flange)'], ['corner', 'گوشه‌ای (Corner)'], ['dd2', 'D-D/2']]) },
       { k: 'fluid', label: 'سیال', type: 'select', def: 'liquid', opts: segOpts([['liquid', 'مایع'], ['gas', 'گاز']]) },
       { k: 'D', label: 'قطر داخلی لوله', unit: 'mm', type: 'num', def: 100 },
       { k: 'd', label: 'قطر اریفیس', unit: 'mm', type: 'num', def: 50, when: function (s) { return s.mode === 'flow'; } },
@@ -223,9 +232,149 @@
   /* ---------- ۱۲. مبدل واحد (سفارشی) ---------- */
   TOOLS.push({
     id: 'units', cat: 'general', icon: '⇄', name: 'مبدل واحد مهندسی',
-    sub: 'فشار، دبی، طول، وزن، گشتاور، دما و سطح',
+    sub: 'فشار، دبی، دما، چگالی، ویسکوزیته، توان، انرژی، حجم، هد و …',
     custom: 'units'
   });
+
+  /* ================= ابزارهای v1.2.0 ================= */
+
+  /* ---------- ۱۳. ضخامت دیواره لوله (B31.3) ---------- */
+  TOOLS.push({
+    id: 'wallthk', cat: 'piping', icon: '⧗', name: 'ضخامت دیواره لوله (B31.3)',
+    sub: 'از فشار طراحی به ضخامت و انتخاب رده — با خوردگی و تلرانس کارخانه',
+    fields: [
+      { k: 'nps', label: 'سایز لوله', type: 'select', def: '6"', opts: pipeOpts() },
+      { k: 'mat', label: 'متریال', type: 'select', def: 'cs', opts: matOpts() },
+      { k: 'P', label: 'فشار طراحی', unit: 'bar g', type: 'num', def: 10 },
+      { k: 'T', label: 'دمای طراحی', unit: '°C', type: 'num', def: 38 },
+      { k: 'CA', label: 'خوردگی مجاز (c)', unit: 'mm', type: 'num', def: 1.5, step: 0.5, help: 'معمول ۱٫۵ میلی‌متر برای کربن استیل' },
+      { k: 'add', label: 'افزایش رزوه/شیار', unit: 'mm', type: 'num', def: 0, step: 0.5, help: 'برای لوله رزوه‌ای یا شیاردار' },
+      { k: 'E', label: 'ضریب کیفیت جوش E', type: 'num', def: 1, step: 0.05, help: 'بدون درز ۱٫۰ · ERW ۰٫۸۵' },
+      { k: 'W', label: 'ضریب W', type: 'num', def: 1, step: 0.05, help: 'خارج از ناحیه خزش ۱٫۰' },
+      { k: 'mill', label: 'تلرانس کارخانه', unit: '٪', type: 'num', def: 12.5, step: 0.5 }
+    ],
+    compute: function (s) { return X.wallThickness(s); }
+  });
+
+  /* ---------- ۱۴. تست هیدرواستاتیک ---------- */
+  TOOLS.push({
+    id: 'hydrotest', cat: 'piping', icon: '⏱', name: 'تست هیدرواستاتیک و حجم آب',
+    sub: 'ASME B31.3 §345.4 — فشار تست، حجم و وزن آب خط',
+    fields: [
+      { k: 'P', label: 'فشار طراحی', unit: 'bar g', type: 'num', def: 10 },
+      { k: 'ST_S', label: 'نسبت تنش ST/S', type: 'num', def: 1, step: 0.05, help: 'در دمای تست پایین‌تر از طراحی، ۱٫۰ بگذارید' },
+      { k: 'nps', label: 'سایز خط', type: 'select', def: '6"', opts: pipeOpts() },
+      { k: 'sch', label: 'رده', type: 'select', def: '40', opts: segOpts([['40', 'SCH 40 / STD'], ['80', 'SCH 80 / XS'], ['160', 'SCH 160'], ['10', 'SCH 10']]) },
+      { k: 'L', label: 'طول خط', unit: 'm', type: 'num', def: 100 }
+    ],
+    compute: function (s) { return X.hydroTest(s); }
+  });
+
+  /* ---------- ۱۵. اینچ-دیا ---------- */
+  TOOLS.push({
+    id: 'inchdia', cat: 'piping', icon: '⊞', name: 'اینچ-دیا و اینچ-متر',
+    sub: 'مبنای صورت‌وضعیت جوشکاری و کنترل پیمانکار',
+    fields: [
+      { k: 'nps', label: 'سایز', type: 'select', def: '6"', opts: pipeOpts() },
+      { k: 'welds', label: 'تعداد جوش', type: 'num', def: 12 },
+      { k: 'len', label: 'طول کل لوله', unit: 'm', type: 'num', def: 30 },
+      { k: 'price', label: 'نرخ واحد (اختیاری)', type: 'num', def: 0, help: 'برای تخمین هزینه — به ازای هر اینچ-دیا/متر' }
+    ],
+    compute: function (s) { return X.inchDia(s); }
+  });
+
+  /* ---------- ۱۶. فاصله ساپورت ---------- */
+  TOOLS.push({
+    id: 'supportspan', cat: 'piping', icon: '⊤', name: 'فاصله ساپورت لوله',
+    sub: 'کمینه معیار تنش خمشی و افتادگی مجاز — MSS SP-69 / B31.1',
+    fields: [
+      { k: 'nps', label: 'سایز', type: 'select', def: '6"', opts: pipeOpts() },
+      { k: 'sch', label: 'رده', type: 'select', def: '40', opts: segOpts([['40', 'SCH 40 / STD'], ['80', 'SCH 80 / XS'], ['160', 'SCH 160']]) },
+      { k: 'mat', label: 'متریال', type: 'select', def: 'cs', opts: matOpts() },
+      { k: 'filled', label: 'پر از سیال', type: 'select', def: '1', opts: segOpts([['1', 'بله (هیدروتست/کارکرد)'], ['0', 'خیر (خالی)']]) },
+      { k: 'rhoF', label: 'چگالی سیال', unit: 'kg/m³', type: 'num', def: 1000 },
+      { k: 'insT', label: 'ضخامت عایق', unit: 'mm', type: 'num', def: 0 },
+      { k: 'insD', label: 'چگالی عایق', unit: 'kg/m³', type: 'num', def: 120 },
+      { k: 'extra', label: 'بار اضافی (سایر)', unit: 'kg/m', type: 'num', def: 0 },
+      { k: 'S', label: 'تنش خمشی مجاز', unit: 'MPa', type: 'num', def: 100 },
+      { k: 'sag', label: 'افتادگی مجاز', unit: 'mm', type: 'num', def: 2.5, step: 0.5 },
+      { k: 'Emod', label: 'مدول الاستیسیته', unit: 'MPa', type: 'num', def: 200000 }
+    ],
+    compute: function (s) { return X.supportSpan(s); }
+  });
+
+  /* ---------- ۱۷. انبساط حرارتی و لوپ ---------- */
+  TOOLS.push({
+    id: 'expansion', cat: 'piping', icon: '↭', name: 'انبساط حرارتی و لوپ انبساط',
+    sub: 'مدل Guided Cantilever (Kellogg) — طول پایه لوپ',
+    fields: [
+      { k: 'L', label: 'طول خط بین دو مهار', unit: 'm', type: 'num', def: 30 },
+      { k: 'T1', label: 'دمای نصب', unit: '°C', type: 'num', def: 20 },
+      { k: 'T2', label: 'دمای کارکرد', unit: '°C', type: 'num', def: 150 },
+      { k: 'alpha', label: 'ضریب انبساط', unit: 'mm/m·°C', type: 'num', def: 0.012, step: 0.001, help: 'کربن استیل ۰٫۰۱۲ · استنلس ۰٫۰۱۶' },
+      { k: 'OD', label: 'قطر خارجی لوله', unit: 'mm', type: 'num', def: 168.3 },
+      { k: 'Emod', label: 'مدول الاستیسیته', unit: 'MPa', type: 'num', def: 200000 },
+      { k: 'sig', label: 'تنش انبساطی مجاز', unit: 'MPa', type: 'num', def: 120, help: 'معمول ۰٫۵ تا ۰٫۸ برابر تنش مجاز' }
+    ],
+    compute: function (s) { return X.thermalExpansion(s); }
+  });
+
+  /* ---------- ۱۸. جدول فشار-دما فلنج ---------- */
+  TOOLS.push({
+    id: 'flangept', cat: 'piping', icon: '◇', name: 'فشار-دما فلنج و ولو (B16.5)',
+    sub: 'کلاس ۱۵۰ تا ۲۵۰۰ — گروه متریال ۱٫۱ (کربن استیل)',
+    fields: [
+      { k: 'T', label: 'دمای طراحی', unit: '°C', type: 'num', def: 100 },
+      { k: 'cls', label: 'کلاس فشار', type: 'select', def: '150', opts: segOpts([['150', 'Class 150'], ['300', 'Class 300'], ['400', 'Class 400'], ['600', 'Class 600'], ['900', 'Class 900'], ['1500', 'Class 1500'], ['2500', 'Class 2500']]) },
+      { k: 'Preq', label: 'فشار طراحی (اختیاری)', unit: 'bar g', type: 'num', def: 0, help: 'اگر وارد شود، کلاس حداقل پیشنهاد می‌شود' }
+    ],
+    compute: function (s) { return X.flangePT(s); }
+  });
+
+  /* ---------- ۱۹. جدول بخار اشباع ---------- */
+  TOOLS.push({
+    id: 'steam', cat: 'flow', icon: '≋', name: 'جدول بخار اشباع و سایزینگ خط',
+    sub: 'دمای اشباع، حجم مخصوص، گرمای نهان و انتخاب سایز خط بخار',
+    fields: [
+      { k: 'P', label: 'فشار مطلق بخار', unit: 'bar a', type: 'num', def: 10, step: 0.5 },
+      { k: 'W', label: 'دبی بخار (اختیاری)', unit: 'kg/h', type: 'num', def: 1000 }
+    ],
+    compute: function (s) { return X.steamTable(s); }
+  });
+
+  /* ---------- ۲۰. سرعت فرسایشی ---------- */
+  TOOLS.push({
+    id: 'erosion', cat: 'flow', icon: '⇢', name: 'سرعت فرسایشی (API RP 14E)',
+    sub: 'حد سرعت مجاز برای جلوگیری از فرسایش و انتخاب سایز خط',
+    fields: [
+      { k: 'C', label: 'ضریب C', type: 'select', def: '100', opts: segOpts([['100', '۱۰۰ — سرویس پیوسته'], ['125', '۱۲۵ — سرویس متناوب']]) },
+      { k: 'rho', label: 'چگالی سیال', unit: 'kg/m³', type: 'num', def: 1.2, step: 0.1 },
+      { k: 'Q', label: 'دبی حجمی (اختیاری)', unit: 'm³/h', type: 'num', def: 0, help: 'برای پیشنهاد سایز خط' }
+    ],
+    compute: function (s) { return X.erosionVel(s); }
+  });
+
+  /* ---------- ۲۱. چک افت خط شیر اطمینان ---------- */
+  TOOLS.push({
+    id: 'psvline', cat: 'valve', icon: '⇊', name: 'چک افت فشار خط شیر اطمینان',
+    sub: 'قاعده ۳٪ ورودی و ۱۰٪ خروجی — API 520 / API 521',
+    fields: [
+      { k: 'mode', label: 'خط مورد بررسی', type: 'select', def: 'inlet', opts: segOpts([['inlet', 'خط ورودی (حد ۳٪)'], ['outlet', 'خط خروجی (حد ۱۰٪)']]) },
+      { k: 'Pset', label: 'فشار تنظیم', unit: 'bar g', type: 'num', def: 10 },
+      { k: 'over', label: 'اضافه‌فشار', unit: '٪', type: 'num', def: 10 },
+      { k: 'W', label: 'دبی ریلیف', unit: 'kg/h', type: 'num', def: 1000 },
+      { k: 'M', label: 'وزن مولکولی', unit: 'g/mol', type: 'num', def: 29 },
+      { k: 'Z', label: 'ضریب Z', type: 'num', def: 0.95, step: 0.01 },
+      { k: 'T', label: 'دمای سیال', unit: '°C', type: 'num', def: 60 },
+      { k: 'nps', label: 'سایز خط', type: 'select', def: '6"', opts: pipeOpts() },
+      { k: 'sch', label: 'رده', type: 'select', def: '40', opts: segOpts([['40', 'SCH 40 / STD'], ['80', 'SCH 80 / XS'], ['160', 'SCH 160']]) },
+      { k: 'L', label: 'طول معادل خط', unit: 'm', type: 'num', def: 20 },
+      { k: 'K', label: 'مجموع K زانوها/شیرها', type: 'num', def: 0, help: 'زانو ۹۰° لانگ‌رادیوس ≈ ۰٫۳ · تی ≈ ۱٫۰' },
+      { k: 'mu', label: 'ویسکوزیته', unit: 'cP', type: 'num', def: 0.02, step: 0.01 }
+    ],
+    compute: function (s) { return X.psvLineCheck(s); }
+  });
+
 
   function toolById(id) { for (var i = 0; i < TOOLS.length; i++) if (TOOLS[i].id === id) return TOOLS[i]; return null; }
   function catById(id) { for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) return CATS[i]; return CATS[0]; }
@@ -277,7 +426,7 @@
   /* ================= رندر لیست ابزارها ================= */
   function viewTools() {
     var html = '<section class="hero"><h1>میزکار محاسبات مهندسی</h1>' +
-      '<p>۱۲ ابزار محاسباتی پایپینگ، ولو، فشار و جریان — کاملاً آفلاین و بدون نیاز به اینترنت.</p></section>' +
+      '<p>۲۱ ابزار محاسباتی پایپینگ، ولو، ایمنی، بخار و جریان — کاملاً آفلاین و بدون نیاز به اینترنت.</p></section>' +
       '<div class="searchbox"><input id="q" type="search" placeholder="جستجوی ابزار… (مثلاً فلنج، Cv، وزن)" autocomplete="off"></div>';
 
     CATS.forEach(function (cat) {
@@ -293,7 +442,7 @@
       html += '</div></div>';
     });
 
-    html += '<p class="footnote">محاسبات بر پایه استانداردهای IEC 60534، API 520/526، ASME B31.3، B16.5، B36.10M و ISO 5167 انجام می‌شود. نتایج برای پیش‌طراحی است و تأیید نهایی با مهندس مسئول است.</p>';
+    html += '<p class="footnote">محاسبات بر پایه استانداردهای IEC 60534، API 520/521/526، API RP 14E، ASME B31.1/B31.3، B16.5، B36.10M/B36.19M، B18.2.2، PCC-1، MSS SP-69، ISO 5167 و IAPWS-IF97 انجام می‌شود. نتایج برای پیش‌طراحی است و تأیید نهایی با مهندس مسئول است.</p>';
     document.getElementById('view').innerHTML = html;
     var q = document.getElementById('q');
     q.addEventListener('input', function () {
@@ -401,6 +550,14 @@
         html += '</tr>';
       });
       html += '</tbody></table></div>';
+    }
+    if (res.steps && res.steps.length) {
+      html += '<details class="steps"><summary>🧮 نمایش محاسبه گام‌به‌گام (' + res.steps.length + ' گام)</summary><div class="stepbody">';
+      res.steps.forEach(function (st, i) {
+        html += '<div class="step"><span class="sn">' + (i + 1) + '</span><div><b>' + esc(st.label) + '</b>' +
+          '<code dir="ltr">' + esc(st.expr) + '</code><em>' + esc(st.value) + '</em></div></div>';
+      });
+      html += '</div></details>';
     }
     if (res.notes && res.notes.length) {
       html += '<div class="notes">';
@@ -625,16 +782,25 @@
   function viewAbout() {
     document.getElementById('view').innerHTML =
       '<section class="hero"><h1>درباره این اپلیکیشن</h1>' +
-      '<p>نسخه <b>۱٫۱٫۰</b> — میزکار محاسبات مهندسی شرکت <b>پیشرو تجهیز فرتاک</b></p></section>' +
+      '<p>نسخه <b>۱٫۲٫۰</b> — میزکار محاسبات مهندسی شرکت <b>پیشرو تجهیز فرتاک</b></p></section>' +
       '<div class="panel"><h3>چه چیزهایی داخل اپ است؟</h3>' +
-      '<p>۱۲ ابزار محاسباتی در چهار دسته: سایزینگ ولو کنترل (Cv/Kv)، شیر اطمینان (PRV)، سرعت خط، جدول تراول، وزن و رده لوله، سبد متریال (MTO)، گشتاور فلنج، تحمل فشار B31.3، افت فشار خط، اریفیس پلیت، توان پمپ/NPSH و مبدل واحد.</p>' +
+      '<p><b>۲۱ ابزار</b> در چهار دسته: ولو و ایمنی (Cv/Kv، PRV، سرعت خط، تراول ولو، چک خط PSV)، پایپینگ و متریال (ضخامت دیواره B31.3، تست هیدرواستاتیک، وزن و رده لوله، فاصله ساپورت، انبساط حرارتی و لوپ، فشار-دما فلنج B16.5، اینچ-دیا، MTO، گشتاور فلنج، تحمل فشار)، جریان (افت فشار خط، اریفیس ISO 5167، جدول بخار اشباع، سرعت فرسایشی API RP 14E، توان پمپ/NPSH) و ابزار عمومی (مبدل واحد با ۱۵ دسته).</p>' +
+      '<h3>تازه در نسخه ۱٫۲٫۰</h3><ul>' +
+      '<li>ضخامت دیواره لوله از فشار طراحی + انتخاب خودکار رده با تلرانس ۱۲٫۵٪</li>' +
+      '<li>تست هیدرواستاتیک: فشار تست، حجم و وزن آب و حجم هر متر خط</li>' +
+      '<li>جدول فشار-دما فلنج و ولو ASME B16.5 (کلاس ۱۵۰ تا ۲۵۰۰) با درون‌یابی دما</li>' +
+      '<li>فاصله ساپورت لوله (تنش خمشی + افتادگی) و لوپ انبساط حرارتی</li>' +
+      '<li>اینچ-دیا/اینچ-متر، سرعت فرسایشی API RP 14E، جدول بخار اشباع</li>' +
+      '<li>چک افت فشار خط شیر اطمینان (قاعده ۳٪ ورودی / ۱۰٪ خروجی)</li>' +
+      '<li>«نمایش محاسبه گام‌به‌گام»: فرمول و اعداد جای‌گذاری‌شده در هر ابزار</li>' +
+      '<li>جمع خودکار ضرایب K فیتینگ‌ها در افت فشار و انتخاب نوع تپ اریفیس</li></ul>' +
       '<h3>توسعه نسبت به وب‌سایت</h3><ul>' +
       '<li>سایزینگ گاز و بخار با ضریب انبساط Y و حد جریان خفه طبق IEC 60534-2-1</li>' +
       '<li>کنترل جریان بحرانی و کاویتاسیون در مایع با ΔP مجاز و شاخص σ</li>' +
       '<li>اصلاح فرمول اوریفیس شیر اطمینان مطابق API 520 (ضریب C بر پایه k)</li>' +
       '<li>افزودن ابزارهای افت فشار خط، اریفیس ISO 5167، توان پمپ و NPSH، و مبدل واحد</li>' +
       '<li>کارکرد کامل آفلاین، تاریخچه محلی، کپی نتیجه و خروجی CSV</li></ul>' +
-      '<h3>استانداردهای مرجع</h3><p>IEC 60534-2-1 · API 520/526 · ASME B31.3 · ASME B16.5 · ASME B18.2.2 · ASME PCC-1 · ASME B36.10M/B36.19M · ISO 5167-2 · Colebrook-White</p>' +
+      '<h3>استانداردهای مرجع</h3><p>IEC 60534-2-1 · API 520/521/526 · API RP 14E · ASME B31.1 · ASME B31.3 · ASME B16.5 · ASME B18.2.2 · ASME PCC-1 · ASME B36.10M/B36.19M · ISO 5167-2 · MSS SP-69 · IAPWS-IF97 · Colebrook-White</p>' +
       '<h3>حریم خصوصی</h3><p>این اپ هیچ دسترسی اینترنتی یا مجوز حساسی ندارد؛ هیچ اطلاعاتی از دستگاه شما جمع‌آوری، ذخیره یا ارسال نمی‌شود. تاریخچه محاسبات فقط روی همین گوشی نگه‌داری می‌شود.</p>' +
       '<h3>هشدار مهندسی</h3><p class="warnbox">نتایج این اپ برای پیش‌طراحی و کنترل سریع است. انتخاب نهایی تجهیز، سایزینگ رسمی و تأیید مدارک باید توسط مهندس مسئول و با کاتالوگ سازنده انجام شود.</p>' +
       '<h3>ارتباط با ما</h3><p class="contact">تلفن: ۰۲۱-۴۶۰۸۷۶۷۹ و ۰۲۱-۹۱۰۹۹۲۴۲<br>ایمیل: info@pishtaj.ir<br>وب‌سایت: pishtaj.ir</p>' +
