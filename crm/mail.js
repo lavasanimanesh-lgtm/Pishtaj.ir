@@ -1,5 +1,5 @@
 /* =====================================================================
-   PTF CRM — mail.js — v34.39.82 (MAIL-PANEL)
+   PTF CRM — mail.js — v34.39.83 (MAIL-PANEL)
    پنل «📥 ایمیل شرکت»: دیدن و فرستادن ایمیل شرکت مستقیم داخل CRM،
    به‌جای ست‌کردن ایمیل روی Outlook هر سیستم.
    - فرانت فقط با api/mail.php حرف می‌زند؛ رمز صندوق هرگز به مرورگر نمی‌آید.
@@ -48,7 +48,7 @@
     } catch (e) {}
     return h;
   }
-  /* v34.39.82: اگر سرور پاسخ JSON نداد (۵۰۰ واقعی، تایم‌اوت، صفحهٔ خطای هاست)،
+  /* v34.39.83: اگر سرور پاسخ JSON نداد (۵۰۰ واقعی، تایم‌اوت، صفحهٔ خطای هاست)،
      متن/کد واقعی را نشان بده تا علت قابل تشخیص باشد — نه پیام عمومی ثابت. */
   function mailRawError(status, text) {
     var snippet = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
@@ -72,7 +72,11 @@
           return r.text().then(function (t) {
             var d = null;
             try { d = JSON.parse(String(t || '')); } catch (e) {}
-            if (d && typeof d === 'object') return d;
+            if (d && typeof d === 'object') {
+              /* v34.39.83: جزئیات خطای سرور (mail_fatal: فایل:خط stage=…) هم نشان داده شود */
+              if (d.ok === false && d.detail) d.error = (d.error || 'خطا') + ' [' + d.detail + ']';
+              return d;
+            }
             return mailRawError(status, t);
           });
         }
@@ -118,7 +122,7 @@
   function folderIcon(sp) {
     return { inbox: '📥', sent: '📤', drafts: '📝', trash: '🗑️', spam: '🚫', archive: '🗄️' }[sp] || '📁';
   }
-  /* v34.39.82: نام نمایشی فارسی پوشه‌ها (نام واقعی IMAP برای سرور دست نخورده می‌ماند) */
+  /* v34.39.83: نام نمایشی فارسی پوشه‌ها (نام واقعی IMAP برای سرور دست نخورده می‌ماند) */
   var FA_FOLDER_LABELS = {
     inbox: 'صندوق دریافت', sent: 'ارسال‌شده‌ها', drafts: 'پیش‌نویس‌ها',
     trash: 'زباله‌دان', spam: 'هرزنامه‌ها', archive: 'بایگانی'
@@ -351,7 +355,7 @@
       .catch(function (e) { toast(e.message || 'خطا در دریافت ضمیمه', 'error'); });
   };
 
-  /* ============ ارسال / پاسخ / فوروارد + پیوست و امضا (v34.39.82) ============ */
+  /* ============ ارسال / پاسخ / فوروارد + پیوست و امضا (v34.39.83) ============ */
   var _composeCtx = { inReplyTo: '', references: '', origUid: 0, origFolder: '' };
   var _composeFiles = [];       /* فایل‌های انتخاب‌شده برای پیوست (File objects) */
   var _sigs = [];               /* امضاهای کاربر جاری از سرور */
@@ -515,7 +519,7 @@
     if (!/@/.test(to)) { alert('⚠️ گیرنده معتبر نیست. یک یا چند آدرس ایمیل درست بنویسید.'); return; }
     var btn = box('mailSendBtn');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ در حال ارسال…'; }
-    /* v34.39.82: ارسال با FormData واقعی تا فایل‌های پیوست هم بروند (api() فقط رشته می‌فرستد) */
+    /* v34.39.83: ارسال با FormData واقعی تا فایل‌های پیوست هم بروند (api() فقط رشته می‌فرستد) */
     var fd = new FormData();
     fd.append('account', _account || '');
     fd.append('to', to.trim());
@@ -532,7 +536,21 @@
     }
     _composeFiles.forEach(function (f) { fd.append('files[]', f); });
     fetch(API + '?action=send', { method: 'POST', headers: authHeaders(), body: fd })
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        var status = (r && r.status) || 0;
+        if (r && typeof r.text === 'function') {
+          return r.text().then(function (t) {
+            var d = null;
+            try { d = JSON.parse(String(t || '')); } catch (e) {}
+            if (d && typeof d === 'object') {
+              if (d.ok === false && d.detail) d.error = (d.error || 'خطا') + ' [' + d.detail + ']';
+              return d;
+            }
+            throw new Error(mailRawError(status, t).error);
+          });
+        }
+        return r.json();
+      })
       .then(function (d) {
         if (btn) { btn.disabled = false; btn.textContent = '📤 ارسال ایمیل'; }
         if (!d.ok) { alert('❌ ارسال ناموفق بود:\n' + (d.error || 'خطا')); return; }
@@ -555,7 +573,7 @@
       });
   };
 
-  /* ============ امضاهای ایمیل (v34.39.82 — شبیه Outlook) ============ */
+  /* ============ امضاهای ایمیل (v34.39.83 — شبیه Outlook) ============ */
   function mailRenderSigList(errMsg) {
     var elx = box('mailSigList');
     if (!elx) return;

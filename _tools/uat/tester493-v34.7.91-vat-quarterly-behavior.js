@@ -19,8 +19,8 @@ var idx = read('crm/index.html');
 var shared = read('crm/vat-shared.js');
 var q = read('crm/vat-quarterly.js');
 
-T('VERSION.json = v34.39.82', ver.crm_version === 'v34.39.82', ver.crm_version);
-T('vat-quarterly.js cache-bust 34.39.82', /vat-quarterly\.js\?v=34\.39\.82/.test(idx));
+T('VERSION.json = v34.39.83', ver.crm_version === 'v34.39.83', ver.crm_version);
+T('vat-quarterly.js cache-bust 34.39.83', /vat-quarterly\.js\?v=34\.39\.83/.test(idx));
 T('توابع خالص export شده‌اند', /window\.ptfVatCalcSeason = calc/.test(q) && /window\.ptfVatState = stateFor/.test(q));
 
 /* ---------- sandbox ---------- */

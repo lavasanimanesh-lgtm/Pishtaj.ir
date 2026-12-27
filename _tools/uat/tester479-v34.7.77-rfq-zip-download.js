@@ -18,8 +18,8 @@ var zip = read('api/zip-attachments.php');
 var ht = read('api/.htaccess');
 var gate = read('_tools/uat/run-ci-gate.js');
 
-T('VERSION.json = v34.39.82', ver.crm_version === 'v34.39.82', ver.crm_version);
-T('inqreader.js cache-bust 34.39.82', /inqreader\.js\?v=34\.39\.82/.test(idx));
+T('VERSION.json = v34.39.83', ver.crm_version === 'v34.39.83', ver.crm_version);
+T('inqreader.js cache-bust 34.39.83', /inqreader\.js\?v=34\.39\.83/.test(idx));
 
 /* ① کلاینت */
 T('ptfRfqZipEntries تعریف شد', /window\.ptfRfqZipEntries = function \(r\)\s*\{/.test(inq));
