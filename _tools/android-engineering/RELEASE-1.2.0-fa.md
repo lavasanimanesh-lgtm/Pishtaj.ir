@@ -42,6 +42,7 @@
 |---|---|---|---|
 | APK امضاشده ۱٫۲٫۰ | `_tools/android-engineering/release/PTF-Engineering-1.2.0.apk` | ۴۸۵٬۷۶۰ بایت | `0ca87308d9fa79c6fc478dc657cb61d4` |
 | کلید امضا | `_tools/android-engineering/keys/ptf-release.jks` | — | — |
+| نسخه پشتیبان APK در گوگل‌درایو | <https://drive.google.com/file/d/15S65RzJ0w0jAPQJyCjzl2QvWrh1LUOJv/view> | ۴۸۵٬۷۶۰ بایت | `0ca87308d9fa79c6fc478dc657cb61d4` |
 
 مشخصات فنی APK: `ir.pishtaj.engineering` · versionCode **3** · versionName **1.2.0** ·
 minSdk 21 · targetSdk 34 · **بدون هیچ مجوز دسترسی** · طرح امضا v1+v2+v3.
