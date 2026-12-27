@@ -6,3 +6,7 @@ release/
 
 # ابزارهای موقت
 /tmp/android-toolchain/
+
+# وابستگی تست رابط کاربری (jsdom) — بازتولید با npm install --prefix tests
+tests/node_modules/
+tests/package-lock.json
