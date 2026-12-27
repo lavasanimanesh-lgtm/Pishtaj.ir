@@ -46,6 +46,9 @@
     /* v34.9.1: پنل سرچ کنسول هم‌سطح مدیریت سایت */
     if (panelId === 'rep' || panelId === 'cms' || panelId === 'gsc') return ['admin', 'chairman', 'ceo', 'commercial'].indexOf(curRole()) > -1;
     if (panelId === 'sms') return ['admin', 'chairman', 'ceo', 'commercial'].indexOf(curRole()) > -1;
+    /* v34.39.80 (MAIL-PANEL): پیش‌فرض نقش برای ایمیل شرکت مثل پیامک مدیران ارشد است؛
+       گارد نهایی سمت سرور (mail.php) با roles در mail-config.php است. */
+    if (panelId === 'mail') return ['admin', 'chairman', 'ceo', 'commercial'].indexOf(curRole()) > -1;
     if (panelId === 'petty') return true; // تنخواه: همه ثبت می‌کنند (دید داخلش کنترل می‌شود)
     if (r.panels === '*') return true;
     return r.panels.indexOf(panelId) > -1;
