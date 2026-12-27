@@ -47,6 +47,11 @@ jobs:
 
       # اپ مهندسی «محاسبات مهندسی PTF» (۲۱ ابزار): چک عددی مرجع موتور محاسباتی
       # (بدون وابستگی) + تست دودی رابط کاربری با jsdom روی همهٔ ۲۱ ابزار.
+      # هم‌ترازی بسته‌بندی APK (resources.arsc باید STORED و ۴ بایتی هم‌تراز باشد؛
+      # نقض آن باعث خطای نصب «App not installed» روی اندروید ۱۱+ می‌شود).
+      - name: APK packaging alignment tests
+        run: python3 _tools/android-engineering/tests/apk-align-test.py
+
       - name: Engineering app engine tests
         run: node _tools/android-engineering/tests/engine-test.js
 

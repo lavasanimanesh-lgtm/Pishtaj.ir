@@ -66,31 +66,32 @@ echo "▶ ۲/۶ لینک منابع و ساخت اسکلت APK (aapt2 link)"
 echo "▶ ۳/۶ اسمال‌اسمبل کلاس‌ها (smali → classes.dex)"
 "$JAVA" -jar "$SMALI_JAR" -o "$WORK/classes.dex" "$APP/smali"
 
-echo "▶ ۴/۶ تزریق classes.dex در APK"
-python3 - "$WORK/base.apk" "$WORK/classes.dex" "$WORK/unsigned.apk" <<'PY'
-import sys, zipfile, shutil
-src, dex, out = sys.argv[1], sys.argv[2], sys.argv[3]
-with zipfile.ZipFile(src) as zin, zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zout:
-    for item in zin.infolist():
-        data = zin.read(item.filename)
-        zi = zipfile.ZipInfo(item.filename, date_time=item.date_time)
-        zi.compress_type = zipfile.ZIP_STORED if item.filename == 'resources.arsc' else zipfile.ZIP_DEFLATED
-        zi.external_attr = item.external_attr
-        zout.writestr(zi, data)
-    zi = zipfile.ZipInfo('classes.dex', date_time=(2026, 1, 1, 0, 0, 0))
-    zi.compress_type = zipfile.ZIP_DEFLATED
-    zout.writestr(zi, open(dex, 'rb').read())
-print('   classes.dex injected')
-PY
+echo "▶ ۴/۶ تزریق classes.dex + هم‌ترازی ۴ بایتی (zipalign)"
+# از اندروید ۱۱ (targetSdk ≥ ۳۰) به بعد resources.arsc باید بدون فشرده‌سازی و
+# در آفست مضرب ۴ باشد، وگرنه نصب با خطای «App not installed» رد می‌شود.
+python3 "$HERE/tools/pack-apk.py" "$WORK/base.apk" "$WORK/classes.dex" "$WORK/unsigned.apk"
 
-echo "▶ ۵/۶ آماده‌سازی کلید امضا"
+echo "▶ ۴٫۱/۶ بازبینی ساختار APK (هم‌ترازی/آرکایو)"
+python3 "$HERE/tools/verify-apk.py" "$WORK/unsigned.apk"
+
+echo "▶ ۵/۶ بررسی کلید امضا"
+# ساخت بی‌صداِ کلید جدید خطرناک است: امضای اپ تغییر می‌کند و آپدیت روی نسخه نصب‌شده
+# رد می‌شود («App not installed»). پس اگر کلید نبود، به‌جای ساخت خودکار متوقف می‌شویم.
 if [ ! -f "$KS" ]; then
+  if [ "${PTF_ALLOW_NEW_KEY:-0}" != "1" ]; then
+    echo "✖ کلید امضا پیدا نشد: $KS"
+    echo "  ساخت کلید جدید، امضای اپ را عوض می‌کند و نصب روی نسخه قبلی را می‌شکند."
+    echo "  ۱) کلید پشتیبان (ptf-release.jks) را در این مسیر بگذارید، یا"
+    echo "  ۲) اگر این نخستین ساخت است: PTF_ALLOW_NEW_KEY=1 bash build.sh"
+    exit 1
+  fi
   "$JAVA_HOME/bin/keytool" -genkeypair -v \
     -keystore "$KS" -storetype PKCS12 \
     -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10950 \
     -storepass "$KS_PASS" -keypass "$KS_PASS" \
     -dname "CN=Pishro Tajhiz Fartak, OU=Engineering Tools, O=PTF, L=Tehran, C=IR" >/dev/null
-  echo "   کلید جدید ساخته شد: $KS"
+  echo "   ⚠️  کلید جدید ساخته شد (نخستین ساخت): $KS"
+  echo "   ⚠️  همین فایل را جای امن پشتیبان بگیرید؛ بدون آن آپدیت‌های بعدی نصب نمی‌شوند."
 else
   echo "   کلید موجود استفاده می‌شود: $KS"
 fi
