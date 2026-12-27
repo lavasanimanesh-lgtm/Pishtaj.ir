@@ -19,10 +19,10 @@ var gate = read('_tools/uat/run-ci-gate.js');
 var surplus = read('crm/surplus.js');
 
 /* ---------- نسخه ---------- */
-T('VERSION.json = v34.39.79', ver.crm_version === 'v34.39.79', ver.crm_version);
-T('index PTF_CRM_RELEASE = v34.39.79', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.79'") > -1);
-T('sw RELEASE = v34.39.79', sw.indexOf("RELEASE = 'v34.39.79'") > -1);
-T('careers.js cache-bust 34.39.79', /careers\.js\?v=34\.39\.79/.test(idx));
+T('VERSION.json = v34.39.80', ver.crm_version === 'v34.39.80', ver.crm_version);
+T('index PTF_CRM_RELEASE = v34.39.80', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.80'") > -1);
+T('sw RELEASE = v34.39.80', sw.indexOf("RELEASE = 'v34.39.80'") > -1);
+T('careers.js cache-bust 34.39.80', /careers\.js\?v=34\.39\.80/.test(idx));
 
 /* ---------- فیلد الزامی: datePosted ---------- */
 T('LD شامل datePosted است', php.indexOf("'datePosted' => date('Y-m-d', $postedTs)") > -1);

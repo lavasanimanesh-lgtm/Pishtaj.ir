@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /* ══════════════════════════════════════════════════════════════════════════
-   tester726 — v34.39.79 · USER-DELETE-GHOST-001 («کاربر حذف‌شده هر ورود پیام می‌سازد»)
+   tester726 — v34.39.80 · USER-DELETE-GHOST-001 («کاربر حذف‌شده هر ورود پیام می‌سازد»)
 
    گزارش کارفرما:
      «یک کاربری تعریف کرده بودیم به عنوان حسابدار مجموعه که بعدا حذفش کردم، اما الان
@@ -26,7 +26,7 @@
         نمی‌توانند زنده‌اش کنند؛ سپس تعریف مجدد آگاهانه (resurrect) کار می‌کند و
         سپر حذف انبوه جلوی لیست ناقص را می‌گیرد.
    اجرا:
-     node _tools/uat/tester726-v34.39.79-user-delete-tombstone.js
+     node _tools/uat/tester726-v34.39.80-user-delete-tombstone.js
      NODE_PATH=/path/to/php-wasm/node_modules node …        (برای بخش C)
    ══════════════════════════════════════════════════════════════════════════ */
 const fs = require('fs');
@@ -370,7 +370,7 @@ echo "\\n__STATE__".json_encode([
       r.json.ok === false && /خالی/.test(String(r.json.error || '')), JSON.stringify(r.json).slice(0, 200));
   }
 
-  console.log('\n— tester726 (v34.39.79: USER-DELETE-GHOST-001 — حذف کامل کاربر و پایانِ پیام تکراری) —');
+  console.log('\n— tester726 (v34.39.80: USER-DELETE-GHOST-001 — حذف کامل کاربر و پایانِ پیام تکراری) —');
   console.log((fail ? '⛔ ' : '✅ ') + pass + ' PASS / ' + fail + ' FAIL');
   process.exit(fail ? 1 : 0);
 })();
