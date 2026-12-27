@@ -47,3 +47,8 @@ tests/package-lock.json
 
 # ابزارهای محلیِ تحلیل (php-wasm/php-parser) — نباید در گیت بمانند
 .cache/
+
+# رمز صندوق ایمیل شرکت برای پنل ایمیل CRM — فقط نمونه در گیت است؛ فایل واقعی
+# خارج از webroot روی سرور ساخته می‌شود و هرگز نباید کامیت شود.
+mail-config.php
+api/mail-config.php

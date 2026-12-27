@@ -231,6 +231,11 @@ function ptfCanSeeLedger(ledgerKind) {
   return ledgerKind !== 'unofficial';
 }
 function canPanel(id) {
+  /* v34.39.80 (MAIL-PANEL): پنل ایمیل شرکت — مجوز واقعی سمت سرور در
+     api/mail.php با roles فایل mail-config.php کنترل می‌شود و mail.js
+     دکمه را برای نقش‌های غیرمجاز پنهان می‌کند؛ اینجا همه مجاز به تلاش‌اند
+     تا deep-link هم برای نقش‌هایی که سرور اجازه داده کار کند. */
+  if (id === 'mail') return true;
   var r = roleDef();
   if (r.panels === '*') return true;
   return r.panels.indexOf(id) > -1;

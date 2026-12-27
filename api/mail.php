@@ -1,0 +1,980 @@
+<?php
+/**
+ * PTF — پنل «ایمیل شرکت» داخل CRM (v34.39.80)
+ * ============================================
+ * مشاهده/ارسال ایمیل شرکت مستقیم از داخل CRM — بدون نیاز به ست‌کردن
+ * ایمیل روی Outlook هر سیستم.
+ *
+ * روش کار: سرورِ CRM با پروتکل IMAP (خواندن) و SMTP (ارسال) روی سوکتِ
+ * امن (SSL/STARTTLS) به صندوق ایمیل شرکت وصل می‌شود. رمز صندوق فقط در
+ * فایل تنظیماتِ خارج از webroot است (mail-config.php — نمونه:
+ * mail-config.sample.php) و هرگز به مرورگر ارسال نمی‌شود.
+ * نیازی به پسوند imap در PHP نیست؛ فقط openssl.
+ *
+ * امنیت:
+ *  - همه اکشن‌ها نیازمند توکن معتبر CRM (JWT — همان auth.php) هستند.
+ *  - نقش مجاز از mail-config خوانده می‌شود (پیش‌فرض: مدیران ارشد).
+ *  - متن HTML ایمیل قبل از نمایش ضداسکریپت می‌شود و در فرانت داخل
+ *    iframe با sandbox (بدون اسکریپت) رندر می‌شود.
+ *
+ * اکشن‌ها (POST، خروجی JSON مگر attachment):
+ *  status    وضعیت تنظیمات + فهرست حساب‌ها (بدون رمز)
+ *  selftest  آزمون اتصال واقعی به سرور ایمیل (LOGIN + LIST + STATUS)
+ *  folders   پوشه‌ها با شمارش کل/خوانده‌نشده
+ *  list      فهرست پیام‌های یک پوشه (جدیدترین اول) + جستجو
+ *  read      متن کامل یک ایمیل + فهرست ضمیمه‌ها (و علامت «خوانده شد»)
+ *  attachment دانلود یک ضمیمه (باینری)
+ *  seen      علامت خوانده/ناخوانده
+ *  trash     انتقال به زباله‌دان (یا حذف مستقیم اگر پوشه زباله نباشد)
+ *  send      ارسال ایمیل جدید/پاسخ (SMTP) + ذخیره نسخه در پوشه ارسال‌شده‌ها
+ */
+ini_set('display_errors', '0');
+@set_time_limit(120);
+
+header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Cache-Control: no-store, no-cache, must-revalidate, private');
+
+require_once __DIR__ . '/auth.php';
+
+function mail_jerr($code, $msg, $http = 0) {
+    if ($http) http_response_code($http);
+    echo json_encode(['ok' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+function mail_jok($extra = []) {
+    echo json_encode(array_merge(['ok' => true], $extra), JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+/* ---------- احراز هویت (همان الگوی gsc.php) ---------- */
+$mailToken = auth_get_header_token();
+$mailIdentity = auth_verify_token($mailToken);
+if (!$mailIdentity) {
+    mail_jerr(401, 'نشست شما نامعتبر یا منقضی شده است (عمر نشست ۲۴ ساعت). یک‌بار از CRM خارج شوید و دوباره وارد شوید، سپس دوباره تلاش کنید.', 401);
+}
+$MAIL_ROLE = strtolower((string)($mailIdentity['role'] ?? ''));
+
+/* ---------- تنظیمات (همان الگوی sms_cfg/gsc_cfg) ---------- */
+function mail_cfg(&$state = null, &$detail = null) {
+    $state = null; $detail = null;
+    $paths = [
+        dirname(__DIR__, 2) . '/mail-config.php',
+        dirname(__DIR__, 3) . '/mail-config.php',
+        __DIR__ . '/mail-config.php',
+    ];
+    $f = null;
+    foreach ($paths as $p) { if (is_file($p)) { $f = $p; break; } }
+    if (!$f) { $state = 'missing'; return null; }
+    try {
+        ob_start();
+        try { $c = require $f; } finally { $noise = (string)ob_get_clean(); }
+    } catch (Throwable $e) {
+        $noise = trim($e->getMessage());
+        $bad = $f . '.broken-' . date('Ymd-His');
+        $detail = @rename($f, $bad)
+            ? 'فایل تنظیمات خراب بود و خودکار قرنطینه شد (' . basename($bad) . '): ' . $noise
+            : 'خطای نحوی در فایل تنظیمات: ' . $noise;
+        $state = 'syntax';
+        return null;
+    }
+    if (!is_array($c)) { $state = 'not_array'; return null; }
+    if (!extension_loaded('openssl')) { $state = 'no_openssl'; $detail = 'پسوند openssl روی هاست فعال نیست؛ اتصال امن به سرور ایمیل ممکن نیست.'; return $c; }
+    $state = 'ok';
+    return $c;
+}
+
+$MAIL_CFG_STATE = null; $MAIL_CFG_DETAIL = null;
+$MAIL_CFG = mail_cfg($MAIL_CFG_STATE, $MAIL_CFG_DETAIL);
+$MAIL_ROLES = ['admin', 'chairman', 'ceo', 'commercial'];
+if (is_array($MAIL_CFG) && !empty($MAIL_CFG['roles']) && is_array($MAIL_CFG['roles'])) {
+    $MAIL_ROLES = array_map(function ($r) { return strtolower(trim((string)$r)); }, $MAIL_CFG['roles']);
+}
+if (!in_array($MAIL_ROLE, $MAIL_ROLES, true)) {
+    mail_jerr(403, 'دسترسی به پنل ایمیل شرکت فقط برای نقش‌های مجاز تعریف‌شده در تنظیمات سرور (' . implode('، ', $MAIL_ROLES) . ') است؛ نقش فعلی شما «' . $MAIL_ROLE . '» است. اگر باید دسترسی داشته باشید، از ادمین بخواهید نقش‌تان را به فهرست roles در mail-config.php اضافه کند.', 403);
+}
+
+function mail_accounts() {
+    global $MAIL_CFG;
+    if (!is_array($MAIL_CFG) || empty($MAIL_CFG['accounts']) || !is_array($MAIL_CFG['accounts'])) return [];
+    $out = [];
+    foreach ($MAIL_CFG['accounts'] as $a) {
+        if (!is_array($a)) continue;
+        $def = [
+            'id' => trim((string)($a['id'] ?? '')),
+            'label' => trim((string)($a['label'] ?? '')),
+            'host' => trim((string)($a['host'] ?? '')),
+            'imap_port' => (int)($a['imap_port'] ?? 993),
+            'encryption' => strtolower(trim((string)($a['encryption'] ?? 'ssl'))),
+            'username' => trim((string)($a['username'] ?? '')),
+            'password' => (string)($a['password'] ?? ''),
+            'from_name' => trim((string)($a['from_name'] ?? '')),
+            'smtp_host' => trim((string)($a['smtp_host'] ?? '')),
+            'smtp_port' => (int)($a['smtp_port'] ?? 465),
+            'smtp_encryption' => strtolower(trim((string)($a['smtp_encryption'] ?? 'ssl'))),
+            'smtp_username' => trim((string)($a['smtp_username'] ?? '')),
+            'smtp_password' => (string)($a['smtp_password'] ?? ''),
+            'ssl_verify' => array_key_exists('ssl_verify', $a) ? (bool)$a['ssl_verify'] : true,
+        ];
+        if ($def['id'] === '') $def['id'] = $def['username'] !== '' ? $def['username'] : 'acc' . (count($out) + 1);
+        if ($def['label'] === '') $def['label'] = $def['username'];
+        if ($def['from_name'] === '') $def['from_name'] = $def['username'];
+        if ($def['smtp_host'] === '') $def['smtp_host'] = $def['host'];
+        if ($def['smtp_username'] === '') $def['smtp_username'] = $def['username'];
+        if ($def['smtp_password'] === '') $def['smtp_password'] = $def['password'];
+        if ($def['smtp_port'] <= 0) $def['smtp_port'] = $def['smtp_encryption'] === 'tls' ? 587 : 465;
+        $out[] = $def;
+    }
+    return $out;
+}
+function mail_account($id) {
+    $all = mail_accounts();
+    if (!$all) mail_jerr(503, 'mail_not_configured: هیچ حساب ایمیلی تنظیم نشده است.', 502);
+    $id = trim((string)$id);
+    foreach ($all as $a) { if ($id === '' || $a['id'] === $id) return $a; }
+    mail_jerr(400, 'mail_account_unknown: حساب ایمیل انتخاب‌شده پیدا نشد.', 400);
+}
+function mail_require_configured() {
+    global $MAIL_CFG, $MAIL_CFG_STATE, $MAIL_CFG_DETAIL;
+    if ($MAIL_CFG_STATE === 'missing') mail_jerr(503, 'mail_not_configured: فایل mail-config.php روی سرور نیست. راهنمای فعال‌سازی در پنل ایمیل (حالت «تنظیم نشده») و فایل CRM-MAIL-PANEL-SETUP-FA.md آمده است.', 502);
+    if ($MAIL_CFG_STATE === 'syntax') mail_jerr(503, 'mail_config_broken: ' . ($MAIL_CFG_DETAIL ?: 'فایل تنظیمات خطای نحوی دارد.'), 502);
+    if ($MAIL_CFG_STATE !== 'ok' || !is_array($MAIL_CFG)) mail_jerr(503, 'mail_config_broken: فایل تنظیمات معتبر نیست (باید آرایه برگرداند؛ نمونه: api/mail-config.sample.php).', 502);
+    $acc = mail_accounts();
+    if (!$acc) mail_jerr(503, 'mail_not_configured: در mail-config.php هیچ حسابی در بخش accounts تعریف نشده است.', 502);
+    foreach ($acc as $a) {
+        if ($a['host'] === '' || $a['username'] === '' || $a['password'] === '') {
+            mail_jerr(503, 'mail_incomplete: اطلاعات حساب «' . $a['label'] . '» ناقص است (host/username/password). رمز واقعی صندوق را فقط در mail-config.php روی سرور وارد کنید.', 502);
+        }
+    }
+    return $acc;
+}
+
+/* ---------- ابزارهای تبدیل کدگذاری ---------- */
+function mail_to_utf8($s, $charset = '') {
+    $s = (string)$s;
+    $cs = strtolower(trim((string)$charset));
+    if ($cs === '' || $cs === 'utf-8' || $cs === 'utf8' || $cs === 'us-ascii' || $cs === 'ascii') {
+        if (function_exists('mb_check_encoding') && !mb_check_encoding($s, 'UTF-8')) {
+            $conv = @mb_convert_encoding($s, 'UTF-8', 'UTF-8');
+            return $conv === false ? $s : $conv;
+        }
+        return $s;
+    }
+    $aliases = ['windows-1256' => 'Windows-1256', 'iso-8859-6' => 'ISO-8859-6', 'windows-1252' => 'Windows-1252', 'koi8-r' => 'KOI8-R', 'iso-8859-1' => 'ISO-8859-1', 'x-user-defined' => 'Windows-1252'];
+    $csUse = $aliases[$cs] ?? $cs;
+    if (function_exists('mb_convert_encoding')) {
+        $r = @mb_convert_encoding($s, 'UTF-8', $csUse);
+        if ($r !== false && $r !== '') return $r;
+    }
+    if (function_exists('iconv')) {
+        $r = @iconv($csUse, 'UTF-8//IGNORE', $s);
+        if ($r !== false) return $r;
+    }
+    return $s;
+}
+/* رمزگشایی Encoded-Word در هدرها (=?UTF-8?B?...?=) */
+function mail_decode_header($v) {
+    $v = (string)$v;
+    $out = preg_replace_callback('/=\?([^?\s]+)\?([bBqQ])\?([^?]*)\?=/', function ($m) {
+        $cs = $m[1]; $bytes = '';
+        if (strtoupper($m[2]) === 'B') $bytes = base64_decode($m[3], true);
+        else $bytes = quoted_printable_decode(str_replace('_', ' ', $m[3]));
+        if ($bytes === false) $bytes = '';
+        return mail_to_utf8($bytes, $cs);
+    }, $v);
+    return $out === null ? $v : $out;
+}
+/* رمزگشایی نام پوشه‌ها (Modified UTF-7 مخصوص IMAP) */
+function mail_utf7_decode($s) {
+    $s = (string)$s;
+    if (strpos($s, '&') === false) return $s;
+    $out = ''; $len = strlen($s);
+    for ($i = 0; $i < $len;) {
+        if ($s[$i] !== '&') { $out .= $s[$i]; $i++; continue; }
+        $end = strpos($s, '-', $i);
+        if ($end === false) { $out .= '&'; $i++; continue; }
+        $b64 = substr($s, $i + 1, $end - $i - 1);
+        if ($b64 === '') $out .= '&';
+        else {
+            $b64p = strtr($b64, ',', '/');
+            $pad = (4 - (strlen($b64p) % 4)) % 4;
+            $bin = base64_decode($b64p . str_repeat('=', $pad), true);
+            if ($bin !== false && $bin !== '') {
+                $u = function_exists('mb_convert_encoding') ? @mb_convert_encoding($bin, 'UTF-8', 'UTF-16BE') : false;
+                if (($u === false || $u === '') && function_exists('iconv')) $u = @iconv('UTF-16BE', 'UTF-8//IGNORE', $bin);
+                $out .= ($u === false ? '' : $u);
+            }
+        }
+        $i = $end + 1;
+    }
+    return $out;
+}
+function mail_imap_quote($s) {
+    return '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], (string)$s) . '"';
+}
+function mail_parse_imap_string($rest) {
+    $rest = ltrim((string)$rest);
+    if ($rest === '') return ['', ''];
+    if ($rest[0] === '"') {
+        $out = ''; $len = strlen($rest);
+        for ($i = 1; $i < $len; $i++) {
+            $ch = $rest[$i];
+            if ($ch === '\\' && $i + 1 < $len) { $out .= $rest[$i + 1]; $i++; continue; }
+            if ($ch === '"') return [$out, substr($rest, $i + 1)];
+            $out .= $ch;
+        }
+        return [$out, ''];
+    }
+    $sp = strpos($rest, ' ');
+    if ($sp === false) return [$rest, ''];
+    return [substr($rest, 0, $sp), substr($rest, $sp + 1)];
+}
+function mail_parse_address($v) {
+    $v = trim(mail_decode_header((string)$v));
+    $addr = ''; $name = '';
+    if (preg_match('/<([^<>]+)>/', $v, $m)) {
+        $addr = trim($m[1]);
+        $name = trim(str_replace($addr, '', str_replace(['<', '>'], ' ', $v)));
+        $name = trim(preg_replace('/^"|"$/', '', trim($name)));
+    } else if (preg_match('/([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})/', $v, $m)) {
+        $addr = $m[1];
+        $name = trim(str_replace($addr, '', $v));
+        $name = trim(preg_replace('/^\(|\)$/', '', trim($name)));
+    } else {
+        $name = $v;
+    }
+    return ['name' => $name, 'addr' => $addr, 'display' => $name !== '' ? $name : $addr];
+}
+function mail_extract_emails($s) {
+    if (!preg_match_all('/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/', (string)$s, $m)) return [];
+    return array_values(array_unique($m[0]));
+}
+function mail_encode_phrase($s) {
+    $s = (string)$s;
+    if (!preg_match('/[^\x20-\x7E]/', $s) && !preg_match('/["(),:;<>@\[\]\\]/', $s)) return $s;
+    if (!preg_match('/[^\x20-\x7E]/', $s)) return '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $s) . '"';
+    $words = []; $chunk = ''; $len = strlen($s);
+    for ($i = 0; $i < $len;) {
+        $b = ord($s[$i]);
+        $cl = $b >= 0xF0 ? 4 : ($b >= 0xE0 ? 3 : ($b >= 0xC0 ? 2 : 1));
+        if ($i + $cl > $len) $cl = $len - $i;
+        $piece = substr($s, $i, $cl);
+        if (strlen($chunk) + strlen($piece) > 45 && $chunk !== '') { $words[] = $chunk; $chunk = ''; }
+        $chunk .= $piece; $i += $cl;
+    }
+    if ($chunk !== '') $words[] = $chunk;
+    return implode("\r\n ", array_map(function ($w) { return '=?UTF-8?B?' . base64_encode($w) . '?='; }, $words));
+}
+function mail_iso_date($v) {
+    $v = trim((string)$v);
+    if ($v === '') return null;
+    $ts = @strtotime($v);
+    return $ts === false ? null : date('c', $ts);
+}
+
+/* ---------- کلاینت IMAP روی سوکت ---------- */
+class PtfImap {
+    private $sock = null;
+    private $n = 0;
+    public $error = '';
+    public function __construct() {}
+    public function close() {
+        if ($this->sock) { @fclose($this->sock); $this->sock = null; }
+    }
+    public function connect($acc) {
+        $host = $acc['host']; $port = (int)$acc['imap_port']; $enc = $acc['encryption'];
+        $remote = ($enc === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port;
+        $ctx = stream_context_create(['ssl' => [
+            'verify_peer' => !empty($acc['ssl_verify']),
+            'verify_peer_name' => !empty($acc['ssl_verify']),
+            'allow_self_signed' => empty($acc['ssl_verify']),
+            'SNI_enabled' => true,
+            'peer_name' => $host,
+        ]]);
+        $errno = 0; $errstr = '';
+        $this->sock = @stream_socket_client($remote, $errno, $errstr, 15, STREAM_CLIENT_CONNECT, $ctx);
+        if (!$this->sock) {
+            $this->error = 'اتصال به سرور ایمیل (' . $host . ':' . $port . ') برقرار نشد' . ($errstr !== '' ? ' — ' . $errstr : '') . '. پورت‌های IMAP/SMTP را روی هاست بررسی کنید؛ گاهی میزبان خروجی به این پورت‌ها را مسدود می‌کند.';
+            return false;
+        }
+        stream_set_timeout($this->sock, 20);
+        $greeting = $this->readUntil(null);
+        if ($greeting === false || strpos($greeting, '* OK') !== 0 && strpos($greeting, '* PREAUTH') !== 0) {
+            // شاید خوشامد چندخطی باشد؛ اولین خط را ملاک بگیر
+            $first = strtok((string)$greeting, "\r\n");
+            if ($first === false || (strpos($first, '* OK') !== 0 && strpos($first, '* PREAUTH') !== 0)) {
+                $this->error = 'سرور پاسخ معتبر نداد (احتمالاً پورت/رمزگذاری اشتباه است — برای IMAP امن از ۹۹۳ و ssl استفاده کنید).';
+                $this->close();
+                return false;
+            }
+        }
+        if ($enc === 'tls' || $enc === 'starttls') {
+            $r = $this->cmd('STARTTLS');
+            if (!$r['ok']) { $this->error = 'STARTTLS توسط سرور پذیرفته نشد: ' . $r['text']; $this->close(); return false; }
+            if (!@stream_socket_enable_crypto($this->sock, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+                $this->error = 'فعال‌سازی TLS روی اتصال ناموفق بود.';
+                $this->close(); return false;
+            }
+        }
+        $r = $this->cmd('LOGIN ' . mail_imap_quote($acc['username']) . ' ' . mail_imap_quote($acc['password']));
+        if (!$r['ok']) {
+            $this->error = 'ورود به صندوق ایمیل رد شد (نام کاربری/رمز یا روش ورود). برای Gmail از «رمز برنامه (App Password)» استفاده کنید و برای Microsoft 365 محدودیت Basic Auth را در راهنما ببینید. جزئیات سرور: ' . $r['text'];
+            $this->close();
+            return false;
+        }
+        return true;
+    }
+    private function readUntil($tag) {
+        $buf = '';
+        while (true) {
+            $line = @fgets($this->sock, 16384);
+            if ($line === false) { $this->error = 'ارتباط با سرور ایمیل قطع شد (تایم‌اوت).'; return false; }
+            $buf .= $line;
+            $t = rtrim($line, "\r\n");
+            if (preg_match('/\{(\d+)\}\s*$/', $t, $m)) {
+                $len = (int)$m[1]; $chunk = '';
+                while (strlen($chunk) < $len) {
+                    $part = @fread($this->sock, min(16384, $len - strlen($chunk)));
+                    if ($part === false || $part === '') break;
+                    $chunk .= $part;
+                }
+                $buf .= $chunk;
+                continue;
+            }
+            if ($tag !== null && strpos($line, $tag . ' ') === 0) break;
+            if ($tag === null && (strpos($line, '* OK') === 0 || strpos($line, '* PREAUTH') === 0)) break;
+        }
+        return $buf;
+    }
+    public function cmd($str) {
+        $this->n++;
+        $tag = 'a' . $this->n;
+        if (@fwrite($this->sock, $tag . ' ' . $str . "\r\n") === false) {
+            $this->error = 'ارسال دستور به سرور ایمیل ناموفق بود.';
+            return ['ok' => false, 'text' => $this->error, 'raw' => ''];
+        }
+        $raw = $this->readUntil($tag);
+        if ($raw === false) return ['ok' => false, 'text' => $this->error, 'raw' => ''];
+        $ok = false; $text = '';
+        foreach (explode("\n", $raw) as $ln) {
+            if (strpos($ln, $tag . ' OK') === 0) { $ok = true; $text = trim($ln); break; }
+            if (strpos($ln, $tag . ' NO') === 0 || strpos($ln, $tag . ' BAD') === 0) { $text = trim($ln); break; }
+        }
+        if (!$ok && $text === '') $text = trim(substr($raw, -300));
+        return ['ok' => $ok, 'text' => $text, 'raw' => $raw];
+    }
+    public function logout() {
+        if ($this->sock) { @$this->cmd('LOGOUT'); $this->close(); }
+    }
+    /* APPEND با پیام آماده (برای کپی در پوشه ارسال‌شده‌ها) */
+    public function append($folder, $messageBytes) {
+        $this->n++;
+        $tag = 'a' . $this->n;
+        $head = $tag . ' APPEND ' . mail_imap_quote($folder) . ' (\Seen) {' . strlen($messageBytes) . "}\r\n";
+        if (@fwrite($this->sock, $head) === false) return false;
+        // منتظر اعلام آمادگی سرور (+ ...) بمانید
+        $ready = false; $guard = 0;
+        while ($guard++ < 50) {
+            $line = @fgets($this->sock, 16384);
+            if ($line === false) return false;
+            if (strpos($line, '+') === 0) { $ready = true; break; }
+            if (strpos($line, $tag . ' ') === 0) break;
+        }
+        if (!$ready) return false;
+        @fwrite($this->sock, $messageBytes . "\r\n");
+        $raw = $this->readUntil($tag);
+        return $raw !== false && strpos($raw, $tag . ' OK') !== false;
+    }
+}
+function mail_imap_connect($acc) {
+    $c = new PtfImap();
+    if (!$c->connect($acc)) mail_jerr(502, 'mail_connect_failed: ' . $c->error, 502);
+    return $c;
+}
+function mail_imap_folders($imap) {
+    $r = $imap->cmd('LIST "" "*"');
+    if (!$r['ok']) mail_jerr(502, 'mail_list_failed: خواندن فهرست پوشه‌ها ناموفق بود: ' . $r['text'], 502);
+    $out = [];
+    foreach (explode("\n", $r['raw']) as $ln) {
+        $ln = rtrim($ln, "\r");
+        if (strpos($ln, '* LIST ') !== 0) continue;
+        $rest = trim(substr($ln, 7));
+        // flags داخل پرانتز
+        if (isset($rest[0]) && $rest[0] === '(') {
+            $depth = 0; $end = -1;
+            for ($i = 0; $i < strlen($rest); $i++) {
+                if ($rest[$i] === '(') $depth++;
+                else if ($rest[$i] === ')') { $depth--; if ($depth === 0) { $end = $i; break; } }
+            }
+            if ($end < 0) continue;
+            $rest = trim(substr($rest, $end + 1));
+        }
+        list($delim, $rest2) = mail_parse_imap_string($rest);
+        list($name, $tail) = mail_parse_imap_string(trim($rest2));
+        if ($name === '') continue;
+        $label = mail_utf7_decode($name);
+        $low = strtolower($label);
+        $special = '';
+        if ($low === 'inbox' || substr($low, -6) === '/inbox' || substr($low, -6) === '.inbox') $special = 'inbox';
+        else if (strpos($low, 'sent') !== false || strpos($label, 'ارسال') !== false) $special = 'sent';
+        else if (strpos($low, 'draft') !== false || strpos($label, 'پیش‌نویس') !== false) $special = 'drafts';
+        else if (strpos($low, 'trash') !== false || strpos($low, 'deleted') !== false || strpos($label, 'زباله') !== false) $special = 'trash';
+        else if (strpos($low, 'spam') !== false || strpos($low, 'junk') !== false || strpos($label, 'هرزنامه') !== false) $special = 'spam';
+        else if (strpos($low, 'archive') !== false || strpos($label, 'بایگانی') !== false) $special = 'archive';
+        $out[] = ['name' => $name, 'label' => $label, 'special' => $special, 'messages' => null, 'unseen' => null];
+    }
+    // مرتب‌سازی: INBOX اول، بعد ارسال‌شده/پیش‌نویس/زباله/هرزنامه
+    $rank = ['inbox' => 0, 'sent' => 1, 'drafts' => 2, 'trash' => 3, 'spam' => 4, 'archive' => 5, '' => 9];
+    usort($out, function ($a, $b) use ($rank) {
+        $ra = $rank[$a['special']] ?? 9; $rb = $rank[$b['special']] ?? 9;
+        if ($ra !== $rb) return $ra - $rb;
+        return strnatcasecmp($a['label'], $b['label']);
+    });
+    return $out;
+}
+function mail_folder_status($imap, $folders) {
+    $out = [];
+    $count = 0;
+    foreach ($folders as $f) {
+        if ($count++ >= 40) { $out[] = $f; continue; }
+        $r = $imap->cmd('STATUS ' . mail_imap_quote($f['name']) . ' (MESSAGES UNSEEN)');
+        if ($r['ok'] && preg_match('/MESSAGES\s+(\d+)/i', $r['raw'], $m1) && preg_match('/UNSEEN\s+(\d+)/i', $r['raw'], $m2)) {
+            $f['messages'] = (int)$m1[1]; $f['unseen'] = (int)$m2[1];
+        }
+        $out[] = $f;
+    }
+    return $out;
+}
+function mail_find_folder($folders, $special) {
+    foreach ($folders as $f) { if ($f['special'] === $special) return $f; }
+    return null;
+}
+/* استخراج اولین literal از یک بلوک FETCH */
+function mail_first_literal($block) {
+    if (!preg_match('/\{(\d+)\}\r?\n/', $block, $m, PREG_OFFSET_CAPTURE)) return null;
+    $start = $m[0][1] + strlen($m[0][0]);
+    return substr($block, $start, (int)$m[1][0]);
+}
+function mail_parse_fetch_blocks($raw) {
+    $items = [];
+    $parts = preg_split('/(?=\* \d+ FETCH \()/', $raw);
+    foreach ($parts as $p) {
+        if (!preg_match('/^\* (\d+) FETCH \(/', $p)) continue;
+        $it = ['uid' => 0, 'flags' => [], 'seen' => false, 'internalDate' => null, 'size' => null, 'literal' => null];
+        if (preg_match('/\bUID (\d+)/', $p, $m)) $it['uid'] = (int)$m[1];
+        if (preg_match('/FLAGS \(([^)]*)\)/', $p, $m)) {
+            $it['flags'] = array_filter(explode(' ', trim($m[1])));
+            $it['seen'] = in_array('\Seen', $it['flags'], true);
+        }
+        if (preg_match('/INTERNALDATE "([^"]+)"/', $p, $m)) $it['internalDate'] = $m[1];
+        if (preg_match('/RFC822\.SIZE (\d+)/', $p, $m)) $it['size'] = (int)$m[1];
+        $it['literal'] = mail_first_literal($p);
+        $items[] = $it;
+    }
+    return $items;
+}
+
+/* ---------- تجزیه MIME ---------- */
+function mail_split_head_body($raw) {
+    $raw = (string)$raw;
+    $pos = strpos($raw, "\r\n\r\n");
+    $sepLen = 4;
+    if ($pos === false) { $pos = strpos($raw, "\n\n"); $sepLen = 2; }
+    if ($pos === false) return [$raw, ''];
+    return [substr($raw, 0, $pos), substr($raw, $pos + $sepLen)];
+}
+function mail_parse_headers($head) {
+    $head = str_replace("\r\n", "\n", (string)$head);
+    // unfold
+    $head = preg_replace("/\n[ \t]+/", ' ', $head);
+    $out = [];
+    foreach (explode("\n", $head) as $ln) {
+        if (!preg_match('/^([^:\s]+):\s?(.*)$/', $ln, $m)) continue;
+        $k = strtolower(trim($m[1]));
+        if (!isset($out[$k])) $out[$k] = trim($m[2]);
+    }
+    return $out;
+}
+function mail_param($value, $name) {
+    $value = (string)$value;
+    $name = strtolower($name);
+    // RFC2231 تک‌تکه: name*=charset'lang'%XX
+    if (preg_match('/(?:^|;)\s*' . preg_quote($name, '/') . '\*\s*=\s*([^;]+)/i', $value, $m)) {
+        $v = trim($m[1], "\" \t");
+        $parts = explode("'", $v, 3);
+        if (count($parts) === 3) {
+            $cs = $parts[0] !== '' ? $parts[0] : 'UTF-8';
+            $dec = rawurldecode($parts[2]);
+            return mail_decode_header(mail_to_utf8($dec, $cs));
+        }
+        return mail_decode_header(rawurldecode($v));
+    }
+    if (preg_match('/(?:^|;)\s*' . preg_quote($name, '/') . '\s*=\s*"((?:[^"\\]|\\.)*)"/i', $value, $m)) {
+        return mail_decode_header(stripslashes($m[1]));
+    }
+    if (preg_match('/(?:^|;)\s*' . preg_quote($name, '/') . '\s*=\s*([^;]+)/i', $value, $m)) {
+        return mail_decode_header(trim($m[1], "\" \t"));
+    }
+    return null;
+}
+function mail_decode_body($headers, $body) {
+    $cte = strtolower(trim((string)($headers['content-transfer-encoding'] ?? '7bit')));
+    $charset = mail_param($headers['content-type'] ?? '', 'charset') ?: 'utf-8';
+    if ($cte === 'base64') $data = base64_decode(preg_replace('/\s+/', '', $body), true);
+    else if ($cte === 'quoted-printable') $data = quoted_printable_decode($body);
+    else $data = $body;
+    if ($data === false) $data = $body;
+    return [mail_to_utf8($data, $charset), $data];
+}
+function mail_parse_mime($raw) {
+    list($headStr, $body) = mail_split_head_body($raw);
+    $headers = mail_parse_headers($headStr);
+    $result = ['headers' => $headers, 'text' => '', 'html' => '', 'attachments' => []];
+    mail_parse_part($headers, $body, $result);
+    return $result;
+}
+function mail_parse_part($headers, $body, &$result) {
+    $ctypeRaw = (string)($headers['content-type'] ?? 'text/plain');
+    $ctype = strtolower(trim(explode(';', $ctypeRaw)[0]));
+    if ($ctype === '') $ctype = 'text/plain';
+    $disp = strtolower(trim(explode(';', (string)($headers['content-disposition'] ?? ''))[0]));
+    if (strpos($ctype, 'multipart/') === 0) {
+        $boundary = mail_param($ctypeRaw, 'boundary');
+        if ($boundary === null || $boundary === '') {
+            mail_collect_leaf($headers, $body, $result);
+            return;
+        }
+        $delim = '--' . $boundary;
+        $chunks = explode("\n", str_replace("\r\n", "\n", (string)$body));
+        $parts = []; $cur = null;
+        foreach ($chunks as $ln) {
+            $t = rtrim($ln, " \t");
+            if ($t === $delim || $t === $delim . '--') {
+                if ($cur !== null) $parts[] = $cur;
+                $cur = ($t === $delim) ? '' : null;
+                if ($t === $delim . '--') break;
+                continue;
+            }
+            if ($cur !== null) $cur .= $ln . "\n";
+        }
+        if ($cur !== null && $cur !== '') $parts[] = $cur;
+        foreach ($parts as $p) {
+            list($hStr, $bStr) = mail_split_head_body($p);
+            mail_parse_part(mail_parse_headers($hStr), $bStr, $result);
+        }
+        return;
+    }
+    mail_collect_leaf($headers, $body, $result, $ctype, $disp);
+}
+function mail_collect_leaf($headers, $body, &$result, $ctype = null, $disp = null) {
+    $ctypeRaw = (string)($headers['content-type'] ?? 'text/plain');
+    if ($ctype === null) $ctype = strtolower(trim(explode(';', $ctypeRaw)[0])) ?: 'text/plain';
+    if ($disp === null) $disp = strtolower(trim(explode(';', (string)($headers['content-disposition'] ?? ''))[0]));
+    list($textData, $rawData) = mail_decode_body($headers, (string)$body);
+    $fname = mail_param((string)($headers['content-disposition'] ?? ''), 'filename');
+    if ($fname === null) $fname = mail_param($ctypeRaw, 'name');
+    $isAttach = ($disp === 'attachment') || ($fname !== null && $fname !== '' && $ctype !== 'text/plain' && $ctype !== 'text/html');
+    if ($isAttach) {
+        $result['attachments'][] = [
+            'name' => $fname !== null && $fname !== '' ? $fname : 'attachment',
+            'mime' => $ctype,
+            'data' => $rawData,
+            'size' => strlen($rawData),
+            'cid' => isset($headers['content-id']) ? trim($headers['content-id'], '<>') : null,
+            'inline' => ($disp === 'inline'),
+        ];
+        return;
+    }
+    if ($ctype === 'text/html') {
+        if ($result['html'] === '') $result['html'] = $textData;
+        return;
+    }
+    if ($ctype === 'text/plain' || strpos($ctype, 'text/') === 0) {
+        if ($result['text'] === '') $result['text'] = $textData;
+        else $result['text'] .= "\n" . $textData;
+        return;
+    }
+    // هر نوع دیگری ضمیمه محسوب می‌شود
+    $result['attachments'][] = [
+        'name' => $fname !== null && $fname !== '' ? $fname : 'attachment',
+        'mime' => $ctype,
+        'data' => $rawData,
+        'size' => strlen($rawData),
+        'cid' => isset($headers['content-id']) ? trim($headers['content-id'], '<>') : null,
+        'inline' => false,
+    ];
+}
+function mail_sanitize_html($html) {
+    $html = (string)$html;
+    // حذف کامل بلاک‌های خطرناک همراه محتوا
+    $html = preg_replace('/<(script|style|iframe|object|embed|form|noscript|template|svg|math)\b[^>]*>.*?<\/\1\s*>/is', '', $html);
+    $html = preg_replace('/<(script|style|iframe|object|embed|form|noscript|template|svg|math|link|meta|base|input|button|select|textarea|title)\b[^>]*\/?>/is', '', $html);
+    $allowed = '<a><b><strong><i><em><u><s><p><br><div><span><table><thead><tbody><tfoot><tr><td><th><ul><ol><li><img><h1><h2><h3><h4><h5><h6><blockquote><pre><code><small><sub><sup><hr><figure><figcaption><dl><dt><dd><font><center>';
+    $html = strip_tags($html, $allowed);
+    // حذف handlerها و style خطرناک و آدرس‌های اسکریپتی
+    $html = preg_replace('/\son\w+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
+    $html = preg_replace('/\sstyle\s*=\s*("[^"]*"|\'[^\']*\')/i', '', $html);
+    $html = preg_replace('/(href|src|xlink:href)\s*=\s*"\s*(javascript:|vbscript:|data\s*:\s*text\/html)[^"]*"/i', '$1="#"', $html);
+    $html = preg_replace("/(href|src|xlink:href)\\s*=\\s*'\\s*(javascript:|vbscript:)[^']*'/i", '$1="#"', $html);
+    return $html;
+}
+function mail_inline_cids($html, $attachments) {
+    foreach ($attachments as $a) {
+        if (!$a['inline'] && empty($a['cid'])) continue;
+        if (empty($a['cid']) || strpos($a['mime'], 'image/') !== 0) continue;
+        if (($a['size'] ?? 0) > 2097152) continue;
+        $uri = 'data:' . $a['mime'] . ';base64,' . base64_encode($a['data']);
+        $html = str_replace('cid:' . $a['cid'], $uri, $html);
+    }
+    return $html;
+}
+function mail_fetch_full($imap, $uid) {
+    $r = $imap->cmd('UID FETCH ' . (int)$uid . ' (UID BODY.PEEK[])');
+    if (!$r['ok']) return null;
+    $blocks = mail_parse_fetch_blocks($r['raw']);
+    foreach ($blocks as $b) { if ($b['literal'] !== null) return $b['literal']; }
+    return null;
+}
+
+/* ---------- کلاینت SMTP روی سوکت ---------- */
+class PtfSmtp {
+    private $sock = null;
+    public $error = '';
+    private function readResp() {
+        $text = ''; $code = 0;
+        while (true) {
+            $line = @fgets($this->sock, 16384);
+            if ($line === false) { $this->error = 'قطع اتصال از سرور ارسال ایمیل (SMTP).'; return [0, $text]; }
+            $text .= $line;
+            if (strlen($line) >= 4 && $line[3] === ' ') { $code = (int)substr($line, 0, 3); break; }
+            if (strlen($line) < 4) { $code = (int)substr($line, 0, 3); break; }
+        }
+        return [$code, $text];
+    }
+    private function sendLine($s) { return @fwrite($this->sock, $s . "\r\n") !== false; }
+    public function send($acc, $fromAddr, $rcpts, $message) {
+        $host = $acc['smtp_host']; $port = (int)$acc['smtp_port']; $enc = $acc['smtp_encryption'];
+        $remote = ($enc === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port;
+        $ctx = stream_context_create(['ssl' => [
+            'verify_peer' => !empty($acc['ssl_verify']),
+            'verify_peer_name' => !empty($acc['ssl_verify']),
+            'allow_self_signed' => empty($acc['ssl_verify']),
+            'SNI_enabled' => true,
+            'peer_name' => $host,
+        ]]);
+        $errno = 0; $errstr = '';
+        $this->sock = @stream_socket_client($remote, $errno, $errstr, 15, STREAM_CLIENT_CONNECT, $ctx);
+        if (!$this->sock) {
+            $this->error = 'اتصال به سرور ارسال ایمیل (' . $host . ':' . $port . ') برقرار نشد' . ($errstr !== '' ? ' — ' . $errstr : '') . '؛ پورت SMTP روی هاست را بررسی کنید.';
+            return false;
+        }
+        stream_set_timeout($this->sock, 20);
+        list($code, $txt) = $this->readResp();
+        if ($code !== 220) { $this->error = 'سرور ارسال ایمیل پاسخ درست نداد: ' . trim($txt); $this->close(); return false; }
+        $this->sendLine('EHLO [127.0.0.1]');
+        list($code, $txt) = $this->readResp();
+        if ($enc === 'tls') {
+            $this->sendLine('STARTTLS');
+            list($code, $txt) = $this->readResp();
+            if ($code !== 220) { $this->error = 'STARTTLS روی سرور ارسال پذیرفته نشد: ' . trim($txt); $this->close(); return false; }
+            if (!@stream_socket_enable_crypto($this->sock, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+                $this->error = 'فعال‌سازی TLS روی اتصال ارسال ناموفق بود.'; $this->close(); return false;
+            }
+            $this->sendLine('EHLO [127.0.0.1]');
+            list($code, $txt) = $this->readResp();
+        }
+        $this->sendLine('AUTH LOGIN');
+        list($code, $txt) = $this->readResp();
+        if ($code !== 334) { $this->error = 'AUTH LOGIN توسط سرور ارسال پذیرفته نشد (ممکن است ارسال بدون احراز یا با روش دیگری باشد): ' . trim($txt); $this->close(); return false; }
+        $this->sendLine(base64_encode($acc['smtp_username']));
+        list($code, $txt) = $this->readResp();
+        if ($code !== 334) { $this->error = 'نام کاربری ارسال ایمیل رد شد: ' . trim($txt); $this->close(); return false; }
+        $this->sendLine(base64_encode($acc['smtp_password']));
+        list($code, $txt) = $this->readResp();
+        if ($code !== 235) { $this->error = 'رمز ارسال ایمیل رد شد: ' . trim($txt); $this->close(); return false; }
+        $this->sendLine('MAIL FROM:<' . $fromAddr . '>');
+        list($code, $txt) = $this->readResp();
+        if ($code !== 250) { $this->error = 'MAIL FROM رد شد: ' . trim($txt); $this->close(); return false; }
+        foreach ($rcpts as $rc) {
+            $this->sendLine('RCPT TO:<' . $rc . '>');
+            list($code, $txt) = $this->readResp();
+            if ($code !== 250 && $code !== 251) { $this->error = 'گیرنده «' . $rc . '» توسط سرور رد شد: ' . trim($txt); $this->close(); return false; }
+        }
+        $this->sendLine('DATA');
+        list($code, $txt) = $this->readResp();
+        if ($code !== 354) { $this->error = 'شروع ارسال متن رد شد: ' . trim($txt); $this->close(); return false; }
+        // dot-stuffing
+        $message = str_replace("\r\n.", "\r\n..", $message);
+        if (strpos($message, "\r\n") !== 0) $message = '.' === substr($message, 0, 1) ? '.' . $message : $message;
+        @fwrite($this->sock, $message . "\r\n.\r\n");
+        list($code, $txt) = $this->readResp();
+        if ($code !== 250) { $this->error = 'سرور ارسال، پیام را نپذیرفت: ' . trim($txt); $this->close(); return false; }
+        $this->sendLine('QUIT');
+        $this->close();
+        return true;
+    }
+    public function close() { if ($this->sock) { @fclose($this->sock); $this->sock = null; } }
+}
+
+/* ---------- اکشن‌ها ---------- */
+$action = (string)($_REQUEST['action'] ?? '');
+
+if ($action === 'status') {
+    $accs = mail_accounts();
+    $meta = [];
+    foreach ($accs as $a) {
+        $meta[] = ['id' => $a['id'], 'label' => $a['label'], 'username' => $a['username'], 'from_name' => $a['from_name'],
+            'has_password' => $a['password'] !== ''];
+    }
+    mail_jok([
+        'configured' => $MAIL_CFG_STATE === 'ok' && count($accs) > 0,
+        'state' => $MAIL_CFG_STATE,
+        'detail' => $MAIL_CFG_DETAIL,
+        'roles' => $MAIL_ROLES,
+        'accounts' => $meta,
+    ]);
+}
+
+if ($action === '') mail_jerr(400, 'action لازم است (status/selftest/folders/list/read/attachment/seen/trash/send).', 400);
+
+/* از اینجا به بعد تنظیمات کامل لازم است */
+mail_require_configured();
+$accountId = (string)($_REQUEST['account'] ?? '');
+
+if ($action === 'selftest') {
+    $acc = mail_account($accountId);
+    $imap = new PtfImap();
+    if (!$imap->connect($acc)) mail_jerr(502, 'mail_connect_failed: ' . $imap->error, 502);
+    $folders = mail_imap_folders($imap);
+    $st = mail_folder_status($imap, array_slice($folders, 0, 5));
+    $inbox = null;
+    foreach ($st as $f) { if ($f['special'] === 'inbox') { $inbox = $f; break; } }
+    $imap->logout();
+    mail_jok([
+        'account' => ['id' => $acc['id'], 'label' => $acc['label'], 'username' => $acc['username']],
+        'folderCount' => count($folders),
+        'inbox' => $inbox ? ['messages' => $inbox['messages'], 'unseen' => $inbox['unseen']] : null,
+        'message' => 'اتصال به سرور ایمیل برقرار شد ✅ — ' . count($folders) . ' پوشه پیدا شد' . ($inbox ? ' و صندوق ورودی ' . $inbox['messages'] . ' ایمیل (' . $inbox['unseen'] . ' خوانده‌نشده) دارد.' : '.'),
+    ]);
+}
+
+if ($action === 'folders') {
+    $acc = mail_account($accountId);
+    $imap = mail_imap_connect($acc);
+    $folders = mail_folder_status($imap, mail_imap_folders($imap));
+    $imap->logout();
+    mail_jok(['folders' => $folders]);
+}
+
+if ($action === 'list') {
+    $acc = mail_account($accountId);
+    $folder = trim((string)($_REQUEST['folder'] ?? 'INBOX'));
+    if ($folder === '' || preg_match('/[\r\n]/', $folder)) mail_jerr(400, 'نام پوشه معتبر نیست.', 400);
+    $limit = max(1, min(50, (int)($_REQUEST['limit'] ?? 30)));
+    $offset = max(0, (int)($_REQUEST['offset'] ?? 0));
+    $q = trim((string)($_REQUEST['q'] ?? ''));
+    $imap = mail_imap_connect($acc);
+    $sel = $imap->cmd('EXAMINE ' . mail_imap_quote($folder));
+    if (!$sel['ok']) { $imap->logout(); mail_jerr(502, 'mail_folder_failed: بازکردن پوشه «' . $folder . '» ناموفق بود: ' . $sel['text'], 502); }
+    $crit = 'ALL';
+    if ($q !== '') {
+        $esc = str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], mb_substr($q, 0, 80));
+        $crit = 'OR OR FROM "' . $esc . '" SUBJECT "' . $esc . '" TEXT "' . $esc . '"';
+    }
+    $sr = $imap->cmd('SEARCH ' . $crit);
+    if (!$sr['ok']) { $imap->logout(); mail_jerr(502, 'mail_search_failed: جستجو/خواندن فهرست پیام‌ها ناموفق بود: ' . $sr['text'], 502); }
+    $uids = [];
+    if (preg_match('/\* SEARCH(.*)/', $sr['raw'], $mm)) {
+        $nums = preg_split('/\s+/', trim($mm[1]));
+        foreach ($nums as $n) { if ($n !== '' && ctype_digit($n)) $uids[] = (int)$n; }
+    }
+    rsort($uids, SORT_NUMERIC);
+    $total = count($uids);
+    $slice = array_slice($uids, $offset, $limit);
+    $msgs = [];
+    if ($slice) {
+        $set = implode(',', $slice);
+        $fr = $imap->cmd('UID FETCH ' . $set . ' (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (SUBJECT FROM TO DATE MESSAGE-ID)])');
+        if ($fr['ok']) {
+            $byUid = [];
+            foreach (mail_parse_fetch_blocks($fr['raw']) as $b) if ($b['uid']) $byUid[$b['uid']] = $b;
+            foreach ($slice as $uid) {
+                $b = $byUid[$uid] ?? null;
+                if (!$b) continue;
+                $hdrs = $b['literal'] !== null ? mail_parse_headers(mail_split_head_body($b['literal'])[0]) : [];
+                $from = mail_parse_address($hdrs['from'] ?? '');
+                $msgs[] = [
+                    'uid' => $uid,
+                    'seen' => !empty($b['seen']),
+                    'flags' => array_values($b['flags']),
+                    'size' => $b['size'],
+                    'date' => mail_iso_date($hdrs['date'] ?? '') ?: mail_iso_date($b['internalDate'] ?: ''),
+                    'subject' => isset($hdrs['subject']) ? mail_decode_header($hdrs['subject']) : '(بدون عنوان)',
+                    'from' => $from['display'],
+                    'fromAddr' => $from['addr'],
+                    'to' => isset($hdrs['to']) ? mail_decode_header($hdrs['to']) : '',
+                    'messageId' => $hdrs['message-id'] ?? '',
+                ];
+            }
+        }
+    }
+    $imap->logout();
+    mail_jok(['folder' => $folder, 'total' => $total, 'offset' => $offset, 'limit' => $limit, 'messages' => $msgs]);
+}
+
+if ($action === 'read') {
+    $acc = mail_account($accountId);
+    $folder = trim((string)($_REQUEST['folder'] ?? 'INBOX'));
+    $uid = (int)($_REQUEST['uid'] ?? 0);
+    if ($uid <= 0 || preg_match('/[\r\n]/', $folder)) mail_jerr(400, 'پارامترهای خواندن ایمیل ناقص است.', 400);
+    $markSeen = (($_REQUEST['markSeen'] ?? '1') !== '0');
+    $imap = mail_imap_connect($acc);
+    $sel = $imap->cmd('SELECT ' . mail_imap_quote($folder));
+    if (!$sel['ok']) { $imap->logout(); mail_jerr(502, 'mail_folder_failed: بازکردن پوشه ناموفق بود: ' . $sel['text'], 502); }
+    $raw = mail_fetch_full($imap, $uid);
+    if ($raw === null || $raw === '') { $imap->logout(); mail_jerr(404, 'mail_not_found: این ایمیل پیدا نشد (شاید حذف شده است).', 404); }
+    $parsed = mail_parse_mime($raw);
+    $h = $parsed['headers'];
+    $from = mail_parse_address($h['from'] ?? '');
+    $replyTo = isset($h['reply-to']) ? mail_parse_address($h['reply-to']) : null;
+    if ($markSeen) $imap->cmd('UID STORE ' . $uid . ' +FLAGS (\Seen)');
+    $imap->logout();
+    $attsMeta = [];
+    foreach ($parsed['attachments'] as $i => $a) {
+        $attsMeta[] = ['i' => $i, 'name' => $a['name'], 'mime' => $a['mime'], 'size' => $a['size'], 'inline' => !empty($a['inline'])];
+    }
+    $html = $parsed['html'] !== '' ? mail_sanitize_html(mail_inline_cids($parsed['html'], $parsed['attachments'])) : '';
+    mail_jok([
+        'uid' => $uid,
+        'subject' => isset($h['subject']) ? mail_decode_header($h['subject']) : '(بدون عنوان)',
+        'from' => $from['display'],
+        'fromAddr' => $from['addr'],
+        'replyToAddr' => $replyTo ? $replyTo['addr'] : '',
+        'to' => isset($h['to']) ? mail_decode_header($h['to']) : '',
+        'cc' => isset($h['cc']) ? mail_decode_header($h['cc']) : '',
+        'date' => mail_iso_date($h['date'] ?? ''),
+        'messageId' => $h['message-id'] ?? '',
+        'references' => $h['references'] ?? '',
+        'bodyText' => $parsed['text'],
+        'bodyHtml' => $html,
+        'attachments' => $attsMeta,
+    ]);
+}
+
+if ($action === 'attachment') {
+    $acc = mail_account($accountId);
+    $folder = trim((string)($_REQUEST['folder'] ?? 'INBOX'));
+    $uid = (int)($_REQUEST['uid'] ?? 0);
+    $idx = (int)($_REQUEST['idx'] ?? -1);
+    if ($uid <= 0 || $idx < 0 || preg_match('/[\r\n]/', $folder)) mail_jerr(400, 'پارامترهای ضمیمه ناقص است.', 400);
+    $imap = mail_imap_connect($acc);
+    $sel = $imap->cmd('EXAMINE ' . mail_imap_quote($folder));
+    if (!$sel['ok']) { $imap->logout(); mail_jerr(502, 'mail_folder_failed: بازکردن پوشه ناموفق بود.', 502); }
+    $raw = mail_fetch_full($imap, $uid);
+    $imap->logout();
+    if ($raw === null || $raw === '') mail_jerr(404, 'mail_not_found: ایمیل پیدا نشد.', 404);
+    $parsed = mail_parse_mime($raw);
+    if (!isset($parsed['attachments'][$idx])) mail_jerr(404, 'mail_attachment_not_found: این ضمیمه پیدا نشد.', 404);
+    $a = $parsed['attachments'][$idx];
+    $fname = preg_replace('/[\r\n"]+/', '_', (string)$a['name']);
+    if ($fname === '') $fname = 'attachment';
+    header('Content-Type: ' . $a['mime']);
+    header('Content-Length: ' . strlen($a['data']));
+    header('Content-Disposition: attachment; filename="' . $fname . '"; filename*=UTF-8\'\'' . rawurlencode($fname));
+    header('Cache-Control: no-store');
+    echo $a['data'];
+    exit;
+}
+
+if ($action === 'seen') {
+    $acc = mail_account($accountId);
+    $folder = trim((string)($_REQUEST['folder'] ?? 'INBOX'));
+    $uidsRaw = (string)($_REQUEST['uids'] ?? '');
+    $seen = (($_REQUEST['seen'] ?? '1') === '1');
+    $uids = [];
+    foreach (explode(',', $uidsRaw) as $x) { $x = (int)trim($x); if ($x > 0) $uids[] = $x; }
+    $uids = array_slice(array_unique($uids), 0, 50);
+    if (!$uids || preg_match('/[\r\n]/', $folder)) mail_jerr(400, 'پارامترهای تغییر وضعیت خوانده‌شدن ناقص است.', 400);
+    $imap = mail_imap_connect($acc);
+    $sel = $imap->cmd('SELECT ' . mail_imap_quote($folder));
+    if (!$sel['ok']) { $imap->logout(); mail_jerr(502, 'mail_folder_failed: بازکردن پوشه ناموفق بود.', 502); }
+    $r = $imap->cmd('UID STORE ' . implode(',', $uids) . ' ' . ($seen ? '+FLAGS' : '-FLAGS') . ' (\Seen)');
+    $imap->logout();
+    if (!$r['ok']) mail_jerr(502, 'mail_seen_failed: تغییر وضعیت خوانده‌شدن ناموفق بود: ' . $r['text'], 502);
+    mail_jok(['updated' => count($uids), 'seen' => $seen]);
+}
+
+if ($action === 'trash') {
+    $acc = mail_account($accountId);
+    $folder = trim((string)($_REQUEST['folder'] ?? 'INBOX'));
+    $uid = (int)($_REQUEST['uid'] ?? 0);
+    if ($uid <= 0 || preg_match('/[\r\n]/', $folder)) mail_jerr(400, 'پارامترهای حذف ناقص است.', 400);
+    $imap = mail_imap_connect($acc);
+    $folders = mail_imap_folders($imap);
+    $trashF = mail_find_folder($folders, 'trash');
+    $sel = $imap->cmd('SELECT ' . mail_imap_quote($folder));
+    if (!$sel['ok']) { $imap->logout(); mail_jerr(502, 'mail_folder_failed: بازکردن پوشه ناموفق بود: ' . $sel['text'], 502); }
+    $moved = false;
+    if ($trashF && $trashF['name'] !== $folder) {
+        $cp = $imap->cmd('UID COPY ' . $uid . ' ' . mail_imap_quote($trashF['name']));
+        $moved = $cp['ok'];
+        if ($moved) $imap->cmd('UID STORE ' . $uid . ' +FLAGS (\Deleted)');
+    } else {
+        $imap->cmd('UID STORE ' . $uid . ' +FLAGS (\Deleted)');
+        $moved = true;
+    }
+    $exp = $imap->cmd('EXPUNGE');
+    $imap->logout();
+    if (!$moved) mail_jerr(502, 'mail_trash_failed: انتقال به زباله‌دان ناموفق بود.', 502);
+    mail_jok(['trashed' => true, 'expunged' => $exp['ok'], 'toTrashFolder' => $trashF ? $trashF['label'] : null]);
+}
+
+if ($action === 'send') {
+    $acc = mail_account($accountId);
+    $to = mail_extract_emails((string)($_REQUEST['to'] ?? ''));
+    $cc = mail_extract_emails((string)($_REQUEST['cc'] ?? ''));
+    $subject = trim((string)($_REQUEST['subject'] ?? ''));
+    $body = (string)($_REQUEST['body'] ?? '');
+    $inReplyTo = trim((string)($_REQUEST['inReplyTo'] ?? ''));
+    $references = trim((string)($_REQUEST['references'] ?? ''));
+    if (!$to) mail_jerr(400, 'گیرنده معتبر نیست. یک یا چند آدرس ایمیل درست بنویسید (با کاما جدا کنید).', 400);
+    $bodyLen = function_exists('mb_strlen') ? mb_strlen($body, 'UTF-8') : strlen($body);
+    if ($bodyLen > 100000) mail_jerr(400, 'متن ایمیل خیلی طولانی است.', 400);
+    $fromAddr = $acc['username'];
+    $hostPart = strpos($fromAddr, '@') !== false ? substr($fromAddr, strpos($fromAddr, '@') + 1) : 'pishtaj.ir';
+    $rand = function_exists('random_bytes') ? bin2hex(random_bytes(8)) : uniqid('', true);
+    $msgId = '<' . time() . '.' . $rand . '@' . $hostPart . '>';
+    $rcpts = array_values(array_unique(array_merge($to, $cc)));
+    $lines = [];
+    $lines[] = 'From: ' . mail_encode_phrase($acc['from_name']) . ' <' . $fromAddr . '>';
+    $lines[] = 'To: ' . implode(', ', $to);
+    if ($cc) $lines[] = 'Cc: ' . implode(', ', $cc);
+    $lines[] = 'Subject: ' . mail_encode_phrase($subject !== '' ? $subject : '(بدون عنوان)');
+    $lines[] = 'Date: ' . date('r');
+    $lines[] = 'Message-ID: ' . $msgId;
+    if ($inReplyTo !== '' && preg_match('/<[^>]+>/', $inReplyTo)) $lines[] = 'In-Reply-To: ' . $inReplyTo;
+    if ($references !== '' && preg_match('/<[^>]+>/', $references)) $lines[] = 'References: ' . trim(preg_replace('/[\r\n]+/', ' ', $references));
+    $lines[] = 'MIME-Version: 1.0';
+    $lines[] = 'Content-Type: text/plain; charset=UTF-8';
+    $lines[] = 'Content-Transfer-Encoding: base64';
+    $message = implode("\r\n", $lines) . "\r\n\r\n" . rtrim(chunk_split(base64_encode($body), 76, "\r\n"), "\r\n");
+    $smtp = new PtfSmtp();
+    if (!$smtp->send($acc, $fromAddr, $rcpts, $message)) {
+        mail_jerr(502, 'mail_send_failed: ارسال ایمیل ناموفق بود — ' . $smtp->error, 502);
+    }
+    // نسخه در پوشه «ارسال‌شده‌ها» (بهترین تلاش؛ نبودنش ارسال را خراب نمی‌کند)
+    $saved = false;
+    try {
+        $imap = new PtfImap();
+        if ($imap->connect($acc)) {
+            $folders = mail_imap_folders($imap);
+            $sentF = mail_find_folder($folders, 'sent');
+            if ($sentF) $saved = $imap->append($sentF['name'], $message);
+            $imap->logout();
+        }
+    } catch (Throwable $e) { $saved = false; }
+    mail_jok(['sent' => true, 'to' => $to, 'cc' => $cc, 'savedCopy' => $saved, 'messageId' => $msgId]);
+}
+
+mail_jerr(400, 'اکشن ناشناخته است: ' . $action, 400);
