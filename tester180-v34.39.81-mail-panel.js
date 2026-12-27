@@ -1,4 +1,4 @@
-/* MAIL-PANEL fixture (v34.39.80, 2026-12-27):
+/* MAIL-PANEL fixture (v34.39.81, 2026-12-27):
    «آیا می‌توانیم ایمیل‌ها را داخل CRM ببینیم به‌جای ست‌کردن ایمیل شرکت روی Outlook؟»
    بله — پنل «📥 ایمیل شرکت» ساخته شد: api/mail.php (IMAP/SMTP سمت سرور، رمز فقط
    در mail-config.php خارج از webroot) + crm/mail.js.
@@ -8,7 +8,7 @@
    ۳) رفتار واقعی crm/mail.js در vm: روتینگ goPanel('mail')، حالت «تنظیم نشده» با
       راهنما، حالت متصل (پوشه‌ها + بج خوانده‌نشده + فهرست)، بازکردن ایمیل و
       علامت خوانده‌شدن، پاسخ (پیش‌پر کردن گیرنده/عنوان)، و اعتبارسنجی گیرنده در ارسال.
-   اجرا: node tester180-v34.39.80-mail-panel.js
+   اجرا: node tester180-v34.39.81-mail-panel.js
 */
 'use strict';
 var fs = require('fs'), vm = require('vm'), assert = require('assert');
@@ -30,10 +30,27 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   ok(mailPhp.indexOf('stream_socket_client') > -1, 'mail.php کلاینت سوکتی است (بدون نیاز به پسوند imap)');
   ok(mailPhp.indexOf("SSL") > -1 || mailPhp.indexOf('ssl://') > -1, 'mail.php اتصال امن دارد');
   ok(mailPhp.indexOf('mail_sanitize_html') > -1, 'mail.php ضداسکریپت HTML ایمیل دارد');
+  /* v34.39.81: پیوست هنگام ارسال + امضاهای چندگانه + دسترسی commercial */
+  ok(mailPhp.indexOf("$MAIL_ROLES = ['admin', 'chairman', 'ceo', 'commercial']") > -1, 'mail.php: نقش commercial در allowlist پیش‌فرض سرور هست');
+  ['sig_list', 'sig_save', 'sig_delete', 'sig_default'].forEach(function (a) {
+    ok(mailPhp.indexOf("'" + a + "'") > -1, 'mail.php اکشن امضا دارد: ' + a);
+  });
+  ok(mailPhp.indexOf('mail-signatures.json') > -1 && mailPhp.indexOf('mail_sig_store_file') > -1, 'mail.php: ذخیره امضاها در crm/data/mail-signatures.json (سمت سرور، per کاربر)');
+  ok(mailPhp.indexOf("$_FILES['files']") > -1, 'mail.php: آپلود پیوست فرم ارسال (files[]) را می‌خواند');
+  ok(mailPhp.indexOf('multipart/mixed') > -1 && mailPhp.indexOf('multipart/alternative') > -1 && mailPhp.indexOf('multipart/related') > -1, 'mail.php: MIME چندبخشی (mixed/alternative/related برای متن+HTML+تصویر امضا+پیوست)');
+  ok(mailPhp.indexOf('Content-Disposition: attachment') > -1, 'mail.php: پیوست‌ها با Content-Disposition: attachment فرستاده می‌شوند');
+  ok(mailPhp.indexOf('signatureId') > -1 && mailPhp.indexOf('mail_sig_find') > -1, 'mail.php: امضای انتخاب‌شده با signatureId در ارسال اعمال می‌شود');
+  ok(mailPhp.indexOf('origUid') > -1 && mailPhp.indexOf('origFolder') > -1, 'mail.php: فوروارد ضمیمه‌های ایمیل اصلی را دوباره پیوست می‌کند (origUid/origFolder)');
   var sample = read('api/mail-config.sample.php');
   ok(sample.indexOf("'accounts'") > -1 && sample.indexOf("'roles'") > -1, 'نمونه تنظیمات accounts/roles دارد');
   var infoSample = read('api/mail-config.info.sample.php');
   ok(infoSample.indexOf('info@pishtaj.ir') > -1 && infoSample.indexOf('mail.pishtaj.ir') > -1, 'فایل آماده info@ روی میزبان mail.pishtaj.ir تنظیم شده');
+  ok(infoSample.indexOf("'commercial'") > -1 && sample.indexOf("'commercial'") > -1, 'نمونه تنظیمات: commercial در roles هست (دسترسی مدیر بازرگانی)');
+  var mailJsSrc = read('crm/mail.js');
+  ok(mailJsSrc.indexOf("['admin', 'chairman', 'ceo', 'commercial']") > -1, 'mail.js: canMailLocal نقش commercial را مجاز می‌داند');
+  ok(mailJsSrc.indexOf('mailAttachChanged') > -1 && mailJsSrc.indexOf("fd.append('files[]'") > -1, 'mail.js: انتخاب فایل پیوست و ارسال files[] با FormData');
+  ok(mailJsSrc.indexOf('mailOpenSignatures') > -1 && mailJsSrc.indexOf('mailSigSaveCurrent') > -1 && mailJsSrc.indexOf('signatureId') > -1, 'mail.js: مدیریت امضا (بازکردن/ذخیره) و signatureId در ارسال');
+  ok(read('crm/perms.js').indexOf("if (panelId === 'mail')") > -1 && read('crm/perms.js').indexOf('commercial') > -1, 'perms.js: پنل mail برای commercial مجاز است');
   ok(/'password'\s*=>\s*''/.test(infoSample), 'فایل آماده info@: رمز خالی است (در گیت رمز واقعی نیست)');
   var idx = read('crm/index.html');
   ok(idx.indexOf("goPanel('mail'") > -1, 'دکمه «ایمیل شرکت» در منو هست');
@@ -41,11 +58,11 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   var mailJsAt = idx.indexOf('src="mail.js?');
   var smsAt = idx.indexOf('src="sms.js?');
   ok(mailJsAt > smsAt, 'mail.js بعد از sms.js لود می‌شود (wrap روتینگ درست)');
-  ok(idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.80'") > -1, 'نسخه CRM به v34.39.80 رفت');
+  ok(idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.81'") > -1, 'نسخه CRM به v34.39.81 رفت');
   var gi = read('.gitignore');
   ok(gi.indexOf('mail-config.php') > -1, 'mail-config.php در .gitignore است (رمز در گیت نمی‌رود)');
   ok(read('crm/rbac.js').indexOf("id === 'mail'") > -1, 'rbac استثنای پنل mail را می‌شناسد');
-  ok(JSON.parse(read('VERSION.json')).crm_version === 'v34.39.80', 'VERSION.json به‌روز است');
+  ok(JSON.parse(read('VERSION.json')).crm_version === 'v34.39.81', 'VERSION.json به‌روز است');
   ok(fs.existsSync(ROOT + '/CRM-MAIL-PANEL-SETUP-FA.md'), 'راهنمای فارسی فعال‌سازی هست');
 
   console.log('== Part 2: سینتکس PHP (php-parser، اختیاری) ==');
@@ -93,6 +110,7 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
       body: new El('body')
     },
     history: { pushState: function () {} },
+    hideModal: function () {},
     scrollTo: function () {},
     alert: function (m) { alerts.push(String(m)); },
     curRole: function () { return 'admin'; },
@@ -176,6 +194,121 @@ async function flush(n) { for (var i = 0; i < (n || 30); i++) await sleep0(); }
   ctx.mailDoSend();
   var sendsAfter = fetchCalls.filter(function (c) { return c.action === 'send'; }).length;
   ok(sendsBefore === sendsAfter && alerts.some(function (a) { return a.indexOf('گیرنده') > -1; }), 'ارسال با گیرنده نامعتبر جلوی سرور گرفته شد');
+
+  /* v34.39.81: مدیریت امضاها (فهرست سرور، ویرایش با تصویر cid، ذخیره) */
+  responses.sig_list = { ok: true, defaultId: 's1', signatures: [
+    { id: 's1', name: 'امضای شرکت', html: '<p>شرکت پیشتاز</p><p><img src="cid:logo1" alt="logo"></p>', images: [{ cid: 'logo1', mime: 'image/png', filename: 'logo.png', data: 'QUJD' }], updated: '2026-12-27T10:00:00+03:30' },
+    { id: 's2', name: 'امضای شخصی', html: '<p>با احترام</p>', images: [], updated: '2026-12-26T10:00:00+03:30' }
+  ] };
+  ctx.mailOpenSignatures();
+  await flush(60);
+  ok(el('mailSigList').innerHTML.indexOf('امضای شرکت') > -1 && el('mailSigList').innerHTML.indexOf('امضای شخصی') > -1, 'امضاها: فهرست امضاهای کاربر از سرور رندر شد');
+  ok(el('mailSigList').innerHTML.indexOf('پیش‌فرض') > -1, 'امضاها: برچسب «پیش‌فرض» روی امضای پیش‌فرض آمد');
+  ctx.mailSigEditIdx(0);
+  ok(el('mailSigName').value === 'امضای شرکت', 'امضاها: ویرایش امضای اول نامش را پر کرد');
+  ok(el('mailSigEdit').innerHTML.indexOf('data:image/png;base64,QUJD') > -1 && el('mailSigEdit').innerHTML.indexOf('cid:logo1') < 0, 'امضاها: تصویر cid در ادیتور به data URI نمایشی تبدیل شد');
+  responses.sig_save = { ok: true, id: 's3', defaultId: 's1' };
+  el('mailSigName').value = 'امضای جدید';
+  el('mailSigEdit').innerHTML = '<p>امضای جدید شرکت پیشتاز</p><p><img src="data:image/png;base64,REVG"></p>';
+  ctx.mailSigSaveCurrent();
+  await flush(60);
+  var sigSaveCall = fetchCalls.filter(function (c) { return c.action === 'sig_save'; })[0];
+  ok(!!sigSaveCall, 'امضاها: ذخیره به اکشن sig_save رفت');
+  var savedImgs = [];
+  try { savedImgs = JSON.parse(sigSaveCall.data.images || '[]'); } catch (e) {}
+  ok(savedImgs.length === 1 && savedImgs[0].mime === 'image/png' && savedImgs[0].data === 'REVG' && !!savedImgs[0].cid, 'امضاها: تصویر data URI به cid+base64 جدا تبدیل شد');
+  ok(sigSaveCall.data.html.indexOf('cid:' + (savedImgs[0] || {}).cid) > -1 && sigSaveCall.data.html.indexOf('data:image') < 0, 'امضاها: HTML ذخیره‌شده ارجاع cid دارد، نه data URI');
+
+  /* v34.39.81: فرم ارسال — انتخاب امضا (پیش‌فرض خودکار) + پیش‌نمایش */
+  ctx.mailComposeNew();
+  await flush(60);
+  ok(el('mailSigSel').innerHTML.indexOf('امضای شرکت') > -1 && el('mailSigSel').innerHTML.indexOf('امضای شخصی') > -1, 'ارسال: select امضا پر شد');
+  ok(el('mailSigSel').value === 's1', 'ارسال: امضای پیش‌فرض (s1) خودکار انتخاب شد');
+  ok(el('mailSigPreview').innerHTML.indexOf('data:image/png;base64,QUJD') > -1, 'ارسال: پیش‌نمایش امضا با تصویر لوگو آمد');
+
+  /* v34.39.81: پیوست فایل در فرم ارسال */
+  ctx.mailAttachChanged({ files: [
+    { name: 'proforma.pdf', size: 2048, lastModified: 1 },
+    { name: 'photo.png', size: 100, lastModified: 2 }
+  ], value: '' });
+  ok(el('mailAttachList').innerHTML.indexOf('proforma.pdf') > -1 && el('mailAttachList').innerHTML.indexOf('photo.png') > -1, 'پیوست: هر دو فایل در فهرست پیوست آمدند');
+  ctx.mailRemoveAttach(0);
+  ok(el('mailAttachList').innerHTML.indexOf('proforma.pdf') < 0 && el('mailAttachList').innerHTML.indexOf('photo.png') > -1, 'پیوست: حذف یکی از فایل‌ها');
+  var alertsBeforeBig = alerts.length;
+  ctx.mailAttachChanged({ files: [{ name: 'big.zip', size: 11 * 1024 * 1024, lastModified: 3 }], value: '' });
+  ok(el('mailAttachList').innerHTML.indexOf('big.zip') < 0 && alerts.slice(alertsBeforeBig).some(function (a) { return a.indexOf('۱۰ مگابایت') > -1; }), 'پیوست: فایل بالای ۱۰ مگابایت رد شد');
+
+  /* v34.39.81: ارسال واقعی با پیوست + امضا */
+  responses.send = { ok: true, to: ['buyer@example.com'], savedCopy: true, attachments: 1, signature: 'امضای شرکت' };
+  el('mailTo').value = 'buyer@example.com';
+  el('mailBody').value = 'سلام، پیوست و امضا را ببینید';
+  ctx.mailDoSend();
+  await flush(80);
+  var sendCalls = fetchCalls.filter(function (c) { return c.action === 'send'; });
+  var lastSend = sendCalls[sendCalls.length - 1];
+  ok(!!lastSend && lastSend.data.signatureId === 's1', 'ارسال: signatureId امضای پیش‌فرض به سرور رفت');
+  ok(!!lastSend && typeof lastSend.data['files[]'] !== 'undefined', 'ارسال: فایل پیوست با کلید files[] به سرور رفت');
+
+  /* v34.39.81: فوروارد، origUid/origFolder را می‌فرستد تا ضمیمه اصلی دوباره پیوست شود */
+  ctx.mailForward();
+  el('mailTo').value = 'second@example.com';
+  ctx.mailDoSend();
+  await flush(80);
+  sendCalls = fetchCalls.filter(function (c) { return c.action === 'send'; });
+  lastSend = sendCalls[sendCalls.length - 1];
+  ok(!!lastSend && lastSend.data.origUid === '9' && lastSend.data.origFolder === 'INBOX', 'فوروارد: origUid/origFolder ایمیل اصلی به سرور رفت');
+
+  /* v34.39.81: دسترسی مدیر بازرگانی (commercial) — vm جدا با نقش‌های مختلف */
+  async function probeRole(role, statusOk) {
+    var cache = {};
+    function E2(id) { this.id = id; this.innerHTML = ''; this.textContent = ''; this.value = ''; this.style = {}; this.disabled = false; this.classList = { add: function () {}, remove: function () {} }; }
+    E2.prototype.insertAdjacentHTML = function (p, h) { this.innerHTML += h; };
+    E2.prototype.focus = function () {};
+    E2.prototype.getAttribute = function () { return ''; };
+    function e2(id) { if (!cache[id]) cache[id] = new E2(id); return cache[id]; }
+    var btn = new E2('mailBtnRole');
+    btn.getAttribute = function () { return "goPanel('mail',this)"; };
+    btn.style.display = 'none';
+    var intervalFn = null;
+    var c2 = {
+      console: console, JSON: JSON, Math: Math, Date: Date, Promise: Promise, Array: Array, Object: Object, String: String, Number: Number, RegExp: RegExp, Error: Error, isNaN: isNaN, parseInt: parseInt,
+      setTimeout: setTimeout, setInterval: function (fn) { intervalFn = fn; return 1; }, clearInterval: function () {},
+      FormData: FormData, URL: URL,
+      document: {
+        getElementById: function (id) { return e2(id); },
+        querySelectorAll: function (sel) { return sel === '.sb-i' ? [btn] : []; },
+        createElement: function () { return new E2('x'); },
+        body: new E2('body')
+      },
+      history: { pushState: function () {} },
+      hideModal: function () {},
+      scrollTo: function () {},
+      alert: function () {},
+      curRole: function () { return role; },
+      ptfAuthToken: function () { return 'tok-role'; },
+      escP: function (s) { return String(s == null ? '' : s); },
+      addLog: function () {},
+      fetch: function () {
+        return Promise.resolve({
+          json: function () { return Promise.resolve(statusOk ? { ok: true, configured: false, accounts: [] } : { ok: false, error: '403 forbidden' }); },
+          headers: { get: function () { return 'application/json'; } },
+          blob: function () { return Promise.resolve(new Blob(['x'])); }
+        });
+      }
+    };
+    c2.window = c2;
+    c2.window.goPanel = function () {};
+    e2('crmL').style.display = 'block';
+    vm.createContext(c2);
+    vm.runInContext(read('crm/mail.js'), c2, { filename: 'mail.js' });
+    if (intervalFn) intervalFn();
+    await flush(30);
+    return btn;
+  }
+  var btnCommercial = await probeRole('commercial', false);
+  ok(btnCommercial.style.display !== 'none', 'commercial: دکمه «ایمیل شرکت» برای مدیر بازرگانی نمایش داده می‌شود');
+  var btnSales = await probeRole('sales', false);
+  ok(btnSales.style.display === 'none', 'sales: با رد سرور (403) دکمه ایمیل پنهان می‌ماند (کنترل منفی)');
 
   console.log('\n🎉 MAIL-PANEL: ' + pass + ' چک passed');
 })().catch(function (e) { console.error('\n❌ FAIL:', e.message); process.exit(1); });
