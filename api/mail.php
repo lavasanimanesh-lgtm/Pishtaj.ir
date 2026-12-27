@@ -1,6 +1,6 @@
 <?php
 /**
- * PTF — پنل «ایمیل شرکت» داخل CRM (v34.39.80)
+ * PTF — پنل «ایمیل شرکت» داخل CRM (v34.39.81)
  * ============================================
  * مشاهده/ارسال ایمیل شرکت مستقیم از داخل CRM — بدون نیاز به ست‌کردن
  * ایمیل روی Outlook هر سیستم.
@@ -27,6 +27,12 @@
  *  seen      علامت خوانده/ناخوانده
  *  trash     انتقال به زباله‌دان (یا حذف مستقیم اگر پوشه زباله نباشد)
  *  send      ارسال ایمیل جدید/پاسخ (SMTP) + ذخیره نسخه در پوشه ارسال‌شده‌ها
+ *            (v34.39.81: با پیوست files[]=… آپلود چندفایلی و signatureId=…
+ *             امضای کاربر؛ در فوروارد با origUid/origFolder ضمیمه‌های اصلی
+ *             دوباره پیوست می‌شوند؛ خروجی multipart/mixed واقعی)
+ *  sig_list / sig_save / sig_delete / sig_default
+ *            امضاهای ایمیل کاربر جاری (v34.39.81؛ ذخیره سرور در
+ *            crm/data/mail-signatures.json، جدا برای هر کاربر؛ تصاویر با cid)
  */
 ini_set('display_errors', '0');
 @set_time_limit(120);
@@ -55,6 +61,7 @@ if (!$mailIdentity) {
     mail_jerr(401, 'نشست شما نامعتبر یا منقضی شده است (عمر نشست ۲۴ ساعت). یک‌بار از CRM خارج شوید و دوباره وارد شوید، سپس دوباره تلاش کنید.', 401);
 }
 $MAIL_ROLE = strtolower((string)($mailIdentity['role'] ?? ''));
+$MAIL_USER = trim((string)($mailIdentity['user'] ?? '')); /* v34.39.81: کلید امضاهای هر کاربر */
 
 /* ---------- تنظیمات (همان الگوی sms_cfg/gsc_cfg) ---------- */
 function mail_cfg(&$state = null, &$detail = null) {
@@ -605,7 +612,7 @@ function mail_collect_leaf($headers, $body, &$result, $ctype = null, $disp = nul
         'inline' => false,
     ];
 }
-function mail_sanitize_html($html) {
+function mail_sanitize_html($html, $allowStyle = false) {
     $html = (string)$html;
     // حذف کامل بلاک‌های خطرناک همراه محتوا
     $html = preg_replace('/<(script|style|iframe|object|embed|form|noscript|template|svg|math)\b[^>]*>.*?<\/\1\s*>/is', '', $html);
@@ -614,7 +621,15 @@ function mail_sanitize_html($html) {
     $html = strip_tags($html, $allowed);
     // حذف handlerها و style خطرناک و آدرس‌های اسکریپتی
     $html = preg_replace('/\son\w+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
-    $html = preg_replace('/\sstyle\s*=\s*("[^"]*"|\'[^\']*\')/i', '', $html);
+    if (!$allowStyle) {
+        $html = preg_replace('/\sstyle\s*=\s*("[^"]*"|\'[^\']*\')/i', '', $html);
+    } else {
+        /* v34.39.81 (امضا): استایل‌های نمایشی (رنگ/تراز/فونت) مجازند؛
+           فقط استایل‌های اسکریپتی/شبکه‌ای حذف می‌شوند. */
+        $html = preg_replace_callback('/\sstyle\s*=\s*("[^"]*"|\'[^\']*\')/i', function ($m) {
+            return preg_match('/expression\s*\(|javascript\s*:|vbscript\s*:|behavior\s*:|-moz-binding|url\s*\(/i', $m[0]) ? '' : $m[0];
+        }, $html);
+    }
     $html = preg_replace('/(href|src|xlink:href)\s*=\s*"\s*(javascript:|vbscript:|data\s*:\s*text\/html)[^"]*"/i', '$1="#"', $html);
     $html = preg_replace("/(href|src|xlink:href)\\s*=\\s*'\\s*(javascript:|vbscript:)[^']*'/i", '$1="#"', $html);
     return $html;
@@ -635,6 +650,117 @@ function mail_fetch_full($imap, $uid) {
     $blocks = mail_parse_fetch_blocks($r['raw']);
     foreach ($blocks as $b) { if ($b['literal'] !== null) return $b['literal']; }
     return null;
+}
+
+/* ---------- v34.39.81: امضاهای ایمیل هر کاربر (شبیه Outlook) ----------
+   ذخیره سمت سرور در crm/data/mail-signatures.json — مثل کش gsc.
+   ساختار: { users: {username: [ {id,name,html,images:[{cid,mime,filename,data}],updated} ]},
+             defaults: {username: sigId} }
+   تصاویر امضا به‌صورت base64 جدا نگه داشته می‌شوند و در HTML با cid: ارجاع داده می‌شوند
+   (در ایمیل ارسالی به‌صورت MIME inline واقعی فرستاده می‌شوند — data URI در ایمیل کار نمی‌کند). */
+function mail_sig_store_file() {
+    $dir = __DIR__ . '/../crm/data';
+    if (!is_dir($dir)) { @mkdir($dir, 0755, true); @file_put_contents($dir . '/.htaccess', "Deny from all\n"); }
+    return $dir . '/mail-signatures.json';
+}
+function mail_sigs_load() {
+    $f = mail_sig_store_file();
+    $empty = ['users' => [], 'defaults' => []];
+    if (!is_file($f)) return $empty;
+    $raw = @file_get_contents($f);
+    if ($raw === false || trim((string)$raw) === '') return $empty;
+    $d = json_decode((string)$raw, true);
+    if (!is_array($d) || !isset($d['users']) || !is_array($d['users'])) {
+        @rename($f, $f . '.corrupt.' . date('YmdHis'));
+        return $empty;
+    }
+    if (!isset($d['defaults']) || !is_array($d['defaults'])) $d['defaults'] = [];
+    return $d;
+}
+function mail_sigs_save($store) {
+    $f = mail_sig_store_file();
+    $tmp = $f . '.tmp.' . bin2hex(function_exists('random_bytes') ? random_bytes(4) : uniqid('', true));
+    $json = json_encode($store, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    if ($json === false || @file_put_contents($tmp, $json, LOCK_EX) === false) return false;
+    return @rename($tmp, $f);
+}
+function mail_sigs_for_user($store, $user) {
+    return isset($store['users'][$user]) && is_array($store['users'][$user]) ? $store['users'][$user] : [];
+}
+function mail_sig_find($store, $user, $id) {
+    foreach (mail_sigs_for_user($store, $user) as $s) {
+        if (($s['id'] ?? '') === $id) return $s;
+    }
+    return null;
+}
+function mail_sig_sanitize_images($rawImages) {
+    $out = []; $total = 0;
+    $allowedMime = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+    if (!is_array($rawImages)) return [$out, ''];
+    foreach ($rawImages as $im) {
+        if (!is_array($im)) continue;
+        $cid = trim((string)($im['cid'] ?? ''));
+        $mime = strtolower(trim((string)($im['mime'] ?? '')));
+        $dataB64 = preg_replace('/\s+/', '', (string)($im['data'] ?? ''));
+        if (!preg_match('/^[A-Za-z0-9._-]{1,80}$/', $cid)) return [null, 'شناسه تصویر امضا معتبر نیست.'];
+        if (!in_array($mime, $allowedMime, true)) return [null, 'فرمت تصویر امضا پشتیبانی نمی‌شود (فقط PNG/JPG/GIF/WEBP).'];
+        $bytes = base64_decode($dataB64, true);
+        if ($bytes === false || $bytes === '') return [null, 'داده تصویر امضا خراب است؛ تصویر را دوباره درج کنید.'];
+        $sz = strlen($bytes);
+        if ($sz > 1048576) return [null, 'حجم هر تصویر امضا حداکثر ۱ مگابایت است (تصویر کوچک‌تر/فشرده‌تر انتخاب کنید).'];
+        $total += $sz;
+        if ($total > 3145728) return [null, 'مجموع حجم تصاویر امضا حداکثر ۳ مگابایت است.'];
+        $fname = basename(str_replace(['\\', '/'], '/', (string)($im['filename'] ?? 'image')));
+        $fname = preg_replace('/[\r\n"]+/', '_', $fname);
+        if ($fname === '' || $fname === '.') $fname = 'image';
+        $out[] = ['cid' => $cid, 'mime' => $mime, 'filename' => $fname, 'data' => base64_encode($bytes)];
+        if (count($out) > 5) return [null, 'در هر امضا حداکثر ۵ تصویر می‌توان گذاشت.'];
+    }
+    return [$out, ''];
+}
+function mail_sig_clean_html($html, $images) {
+    $html = mail_sanitize_html($html, true);
+    $cids = [];
+    foreach ((array)$images as $im) $cids[$im['cid']] = 1;
+    // هر <img> با cid ناشناخته یا data URI باقی‌مانده حذف شود تا در ایمیل گیرنده تصویر خراب نماند
+    $html = preg_replace_callback('/<img\b[^>]*>/i', function ($m) use ($cids) {
+        $tag = $m[0];
+        if (preg_match('/\bsrc\s*=\s*"cid:([^"]+)"/i', $tag, $mm)) {
+            return isset($cids[trim($mm[1])]) ? $tag : '';
+        }
+        if (preg_match('/\bsrc\s*=\s*\'cid:([^\']+)\'/i', $tag, $mm)) {
+            return isset($cids[trim($mm[1])]) ? $tag : '';
+        }
+        if (preg_match('/\bsrc\s*=\s*"data:/i', $tag)) return '';
+        return $tag;
+    }, $html);
+    return $html === null ? '' : $html;
+}
+function mail_text_to_html($text) {
+    $text = str_replace(["\r\n", "\r"], "\n", (string)$text);
+    $paras = preg_split("/\n{2,}/", trim($text));
+    $out = [];
+    foreach ($paras as $p) {
+        if (trim($p) === '') continue;
+        $out[] = '<p>' . str_replace("\n", '<br>', htmlspecialchars($p, ENT_QUOTES, 'UTF-8')) . '</p>';
+    }
+    return implode("\n", $out);
+}
+function mail_b64_block($bytes) {
+    return rtrim(chunk_split(base64_encode((string)$bytes), 76, "\r\n"), "\r\n");
+}
+function mail_mime_boundary($tag) {
+    $r = function_exists('random_bytes') ? bin2hex(random_bytes(8)) : preg_replace('/[^A-Za-z0-9]/', '', uniqid('', true));
+    return '=_ptf_' . $tag . '_' . $r . '_=';
+}
+function mail_filename_param($name, $param = 'filename') {
+    $raw = basename(str_replace(['\\', '/'], '/', (string)$name));
+    $raw = preg_replace('/[\r\n"]+/', '_', $raw);
+    if ($raw === '' || $raw === '.') $raw = 'file';
+    $ascii = preg_replace('/[^\x20-\x7E]/', '_', $raw);
+    $ascii = str_replace(['\\', '"'], '_', $ascii);
+    $param = $param === 'name' ? 'name' : 'filename';
+    return $param . '="' . $ascii . '"; ' . $param . '*=UTF-8\'\'' . rawurlencode($raw);
 }
 
 /* ---------- کلاینت SMTP روی سوکت ---------- */
@@ -737,6 +863,77 @@ if ($action === 'status') {
 }
 
 if ($action === '') mail_jerr(400, 'action لازم است (status/selftest/folders/list/read/attachment/seen/trash/send).', 400);
+
+/* ---------- v34.39.81: اکشن‌های امضاهای کاربر (قبل از نیاز به کانفیگ صندوق) ---------- */
+if (in_array($action, ['sig_list', 'sig_save', 'sig_delete', 'sig_default'], true)) {
+    if ($MAIL_USER === '') mail_jerr(401, 'نام کاربر جاری از توکن خوانده نشد؛ یک‌بار خارج و دوباره وارد شوید.', 401);
+    $store = mail_sigs_load();
+    if ($action === 'sig_list') {
+        mail_jok([
+            'signatures' => mail_sigs_for_user($store, $MAIL_USER),
+            'defaultId' => $store['defaults'][$MAIL_USER] ?? '',
+        ]);
+    }
+    if ($action === 'sig_save') {
+        $id = trim((string)($_REQUEST['id'] ?? ''));
+        $name = trim((string)($_REQUEST['name'] ?? ''));
+        $html = (string)($_REQUEST['html'] ?? '');
+        $makeDefault = (($_REQUEST['makeDefault'] ?? '0') === '1');
+        if ($name === '') mail_jerr(400, 'نام امضا را بنویسید (مثلاً: امضای شرکت).', 400);
+        $nameLen = function_exists('mb_strlen') ? mb_strlen($name, 'UTF-8') : strlen($name);
+        if ($nameLen > 60) mail_jerr(400, 'نام امضا حداکثر ۶۰ نویسه است.', 400);
+        if (strlen($html) > 200000) mail_jerr(400, 'متن امضا زیادی طولانی است.', 400);
+        $rawImages = json_decode((string)($_REQUEST['images'] ?? '[]'), true);
+        if ($rawImages === null && trim((string)($_REQUEST['images'] ?? '')) !== '' && trim((string)($_REQUEST['images'] ?? '')) !== '[]') {
+            mail_jerr(400, 'داده تصاویر امضا خراب است؛ صفحه را تازه و دوباره ذخیره کنید.', 400);
+        }
+        list($images, $imgErr) = mail_sig_sanitize_images(is_array($rawImages) ? $rawImages : []);
+        if ($images === null) mail_jerr(400, $imgErr !== '' ? $imgErr : 'تصاویر امضا معتبر نیستند.', 400);
+        $cleanHtml = mail_sig_clean_html($html, $images);
+        if (trim(strip_tags($cleanHtml)) === '' && !preg_match('/<img\b/i', $cleanHtml)) {
+            mail_jerr(400, 'متن امضا خالی است؛ چیزی بنویسید یا تصویر بگذارید.', 400);
+        }
+        $list = mail_sigs_for_user($store, $MAIL_USER);
+        $existingIdx = -1;
+        foreach ($list as $i => $s) { if (($s['id'] ?? '') === $id && $id !== '') { $existingIdx = $i; break; } }
+        if ($existingIdx < 0) {
+            if (count($list) >= 20) mail_jerr(400, 'حداکثر ۲۰ امضا می‌توان ساخت؛ یکی از قبلی‌ها را حذف کنید.', 400);
+            $id = 'sig' . time() . (function_exists('random_bytes') ? bin2hex(random_bytes(3)) : substr(uniqid('', true), -6));
+            $existingIdx = count($list);
+        }
+        $list[$existingIdx] = [
+            'id' => $id, 'name' => $name, 'html' => $cleanHtml,
+            'images' => $images, 'updated' => date('c'),
+        ];
+        if (!isset($store['users'][$MAIL_USER]) || !is_array($store['users'][$MAIL_USER])) $store['users'][$MAIL_USER] = [];
+        $store['users'][$MAIL_USER] = array_values($list);
+        if ($makeDefault) $store['defaults'][$MAIL_USER] = $id;
+        if (!mail_sigs_save($store)) mail_jerr(502, 'mail_sig_save_failed: ذخیره امضا روی سرور ناموفق بود (دسترسی نوشتن به crm/data را بررسی کنید).', 502);
+        mail_jok(['saved' => true, 'id' => $id, 'defaultId' => $store['defaults'][$MAIL_USER] ?? '']);
+    }
+    if ($action === 'sig_delete') {
+        $id = trim((string)($_REQUEST['id'] ?? ''));
+        if ($id === '') mail_jerr(400, 'شناسه امضا لازم است.', 400);
+        $list = mail_sigs_for_user($store, $MAIL_USER);
+        $kept = [];
+        foreach ($list as $s) { if (($s['id'] ?? '') !== $id) $kept[] = $s; }
+        if (!isset($store['users'][$MAIL_USER])) $store['users'][$MAIL_USER] = [];
+        $store['users'][$MAIL_USER] = $kept;
+        if (($store['defaults'][$MAIL_USER] ?? '') === $id) $store['defaults'][$MAIL_USER] = '';
+        if (!mail_sigs_save($store)) mail_jerr(502, 'mail_sig_delete_failed: حذف امضا روی سرور ناموفق بود.', 502);
+        mail_jok(['deleted' => true, 'id' => $id]);
+    }
+    if ($action === 'sig_default') {
+        $id = trim((string)($_REQUEST['id'] ?? ''));
+        if ($id !== '' && !mail_sig_find($store, $MAIL_USER, $id)) {
+            mail_jerr(404, 'mail_sig_not_found: این امضا پیدا نشد (شاید حذف شده است).', 404);
+        }
+        if (!isset($store['defaults']) || !is_array($store['defaults'])) $store['defaults'] = [];
+        $store['defaults'][$MAIL_USER] = $id;
+        if (!mail_sigs_save($store)) mail_jerr(502, 'mail_sig_default_failed: ذخیره امضای پیش‌فرض ناموفق بود.', 502);
+        mail_jok(['defaultId' => $id]);
+    }
+}
 
 /* از اینجا به بعد تنظیمات کامل لازم است */
 mail_require_configured();
@@ -941,6 +1138,81 @@ if ($action === 'send') {
     if (!$to) mail_jerr(400, 'گیرنده معتبر نیست. یک یا چند آدرس ایمیل درست بنویسید (با کاما جدا کنید).', 400);
     $bodyLen = function_exists('mb_strlen') ? mb_strlen($body, 'UTF-8') : strlen($body);
     if ($bodyLen > 100000) mail_jerr(400, 'متن ایمیل خیلی طولانی است.', 400);
+    /* v34.39.81: بدنه HTML، امضای انتخاب‌شده و پیوست فایل‌ها */
+    $bodyHtmlIn = (string)($_REQUEST['bodyHtml'] ?? '');
+    if (strlen($bodyHtmlIn) > 500000) mail_jerr(400, 'بدنه HTML ایمیل زیادی طولانی است.', 400);
+    $signatureId = trim((string)($_REQUEST['signatureId'] ?? ''));
+    $origUid = (int)($_REQUEST['origUid'] ?? 0);
+    $origFolder = trim((string)($_REQUEST['origFolder'] ?? ''));
+    $sigHtml = ''; $inlineImages = []; $sigNameUsed = '';
+    if ($signatureId !== '') {
+        if ($MAIL_USER === '') mail_jerr(401, 'نام کاربر جاری از توکن خوانده نشد؛ یک‌بار خارج و دوباره وارد شوید.', 401);
+        $sigStore = mail_sigs_load();
+        $sig = mail_sig_find($sigStore, $MAIL_USER, $signatureId);
+        if (!$sig) mail_jerr(400, 'mail_sig_not_found: امضای انتخاب‌شده پیدا نشد؛ در فرم ارسال امضای دیگری انتخاب کنید.', 400);
+        $sigNameUsed = (string)($sig['name'] ?? '');
+        $sigHtml = mail_sig_clean_html((string)($sig['html'] ?? ''), $sig['images'] ?? []);
+        foreach (($sig['images'] ?? []) as $im) {
+            if (strpos($sigHtml, 'cid:' . $im['cid']) === false) continue; /* استفاده‌نشده‌ها فرستاده نشوند */
+            $bytes = base64_decode((string)($im['data'] ?? ''), true);
+            if ($bytes === false) continue;
+            $inlineImages[] = ['cid' => $im['cid'], 'mime' => $im['mime'], 'filename' => $im['filename'] !== '' ? $im['filename'] : 'image', 'data' => $bytes];
+        }
+    }
+    /* پیوست‌های آپلودشده در فرم ارسال */
+    $MAX_FILE = 10 * 1048576; $MAX_TOTAL = 15 * 1048576; $totalAtt = 0;
+    $attachments = [];
+    if (!empty($_FILES['files'])) {
+        $F = $_FILES['files'];
+        $norm = function ($k) use ($F) { return isset($F[$k]) && is_array($F[$k]) ? $F[$k] : (isset($F[$k]) ? [$F[$k]] : []); };
+        $fnames = $norm('name'); $ferrs = $norm('error'); $fsizes = $norm('size'); $ftmps = $norm('tmp_name');
+        foreach ($fnames as $i => $fnameRaw) {
+            $ferr = isset($ferrs[$i]) ? (int)$ferrs[$i] : UPLOAD_ERR_NO_FILE;
+            if ($ferr === UPLOAD_ERR_NO_FILE) continue;
+            $fnameClean = basename(str_replace(['\\', '/'], '/', (string)$fnameRaw));
+            $fnameClean = preg_replace('/[\r\n"]+/', '_', $fnameClean);
+            if ($ferr !== UPLOAD_ERR_OK) mail_jerr(400, 'آپلود فایل «' . $fnameClean . '» ناموفق بود (خطای سرور ' . $ferr . '). اگر فایل بزرگ است، آن را فشرده و کوچک‌تر کنید.', 400);
+            $fsize = isset($fsizes[$i]) ? (int)$fsizes[$i] : (isset($ftmps[$i]) ? (int)@filesize($ftmps[$i]) : 0);
+            if ($fsize > $MAX_FILE) mail_jerr(400, 'حجم فایل «' . $fnameClean . '» بیش از حد مجاز (۱۰ مگابایت) است.', 400);
+            if ($totalAtt + $fsize > $MAX_TOTAL) mail_jerr(400, 'مجموع حجم پیوست‌ها حداکثر ۱۵ مگابایت است.', 400);
+            $bytes = isset($ftmps[$i]) ? @file_get_contents($ftmps[$i]) : false;
+            if ($bytes === false) mail_jerr(400, 'خواندن فایل پیوست «' . $fnameClean . '» ناموفق بود.', 400);
+            $mimeF = function_exists('mime_content_type') ? @mime_content_type($ftmps[$i]) : false;
+            $attachments[] = ['name' => $fnameClean !== '' ? $fnameClean : 'file', 'mime' => $mimeF ? $mimeF : 'application/octet-stream', 'data' => $bytes];
+            $totalAtt += strlen($bytes);
+        }
+    }
+    /* فوروارد: ضمیمه‌های ایمیل اصلی هم دوباره پیوست شوند (بهترین تلاش) */
+    $origAttached = 0;
+    if ($origUid > 0 && $origFolder !== '' && !preg_match('/[\r\n]/', $origFolder)) {
+        try {
+            $imap0 = new PtfImap();
+            if ($imap0->connect($acc)) {
+                $sel0 = $imap0->cmd('SELECT ' . mail_imap_quote($origFolder));
+                if ($sel0['ok']) {
+                    $raw0 = mail_fetch_full($imap0, $origUid);
+                    if ($raw0 !== null && $raw0 !== '') {
+                        $p0 = mail_parse_mime($raw0);
+                        foreach ($p0['attachments'] as $a0) {
+                            if (!empty($a0['inline'])) continue;
+                            $d0 = (string)$a0['data'];
+                            if (strlen($d0) > $MAX_FILE || $totalAtt + strlen($d0) > $MAX_TOTAL) continue;
+                            $attachments[] = ['name' => $a0['name'] !== '' ? $a0['name'] : 'file', 'mime' => $a0['mime'] !== '' ? $a0['mime'] : 'application/octet-stream', 'data' => $d0];
+                            $totalAtt += strlen($d0); $origAttached++;
+                        }
+                    }
+                }
+                $imap0->logout();
+            }
+        } catch (Throwable $e0) { /* نبود پیوست اصلی ارسال را خراب نمی‌کند */ }
+    }
+    /* بدنه HTML نهایی: متن کاربر (+ امضا در انتها، مثل Outlook) */
+    $htmlBody = '';
+    if ($bodyHtmlIn !== '') $htmlBody = mail_sanitize_html($bodyHtmlIn, true);
+    if ($sigHtml !== '' || $attachments) {
+        if ($htmlBody === '') $htmlBody = mail_text_to_html($body);
+        if ($sigHtml !== '') $htmlBody .= "\n<br>\n" . $sigHtml;
+    }
     $fromAddr = $acc['username'];
     $hostPart = strpos($fromAddr, '@') !== false ? substr($fromAddr, strpos($fromAddr, '@') + 1) : 'pishtaj.ir';
     $rand = function_exists('random_bytes') ? bin2hex(random_bytes(8)) : uniqid('', true);
@@ -956,9 +1228,70 @@ if ($action === 'send') {
     if ($inReplyTo !== '' && preg_match('/<[^>]+>/', $inReplyTo)) $lines[] = 'In-Reply-To: ' . $inReplyTo;
     if ($references !== '' && preg_match('/<[^>]+>/', $references)) $lines[] = 'References: ' . trim(preg_replace('/[\r\n]+/', ' ', $references));
     $lines[] = 'MIME-Version: 1.0';
-    $lines[] = 'Content-Type: text/plain; charset=UTF-8';
-    $lines[] = 'Content-Transfer-Encoding: base64';
-    $message = implode("\r\n", $lines) . "\r\n\r\n" . rtrim(chunk_split(base64_encode($body), 76, "\r\n"), "\r\n");
+    /* v34.39.81: ساخت MIME چندبخشی — متن ساده + HTML [+ تصاویر inline امضا] [+ پیوست‌ها] */
+    $makePlainPart = function () use ($body) {
+        return "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . mail_b64_block($body);
+    };
+    $makeHtmlPart = function () use ($htmlBody) {
+        return "Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . mail_b64_block($htmlBody);
+    };
+    $hasHtml = ($htmlBody !== '');
+    $hasInline = !empty($inlineImages);
+    $hasAtt = !empty($attachments);
+    if (!$hasHtml && !$hasInline && !$hasAtt) {
+        $lines[] = 'Content-Type: text/plain; charset=UTF-8';
+        $lines[] = 'Content-Transfer-Encoding: base64';
+        $message = implode("\r\n", $lines) . "\r\n\r\n" . mail_b64_block($body);
+    } else {
+        /* بخش بدنه: alternative (plain+html) یا plain؛ در صورت وجود تصویر امضا داخل related می‌رود */
+        if ($hasHtml) {
+            $bAlt = mail_mime_boundary('alt');
+            $altBody = '--' . $bAlt . "\r\n" . $makePlainPart() . "\r\n"
+                . '--' . $bAlt . "\r\n" . $makeHtmlPart() . "\r\n"
+                . '--' . $bAlt . '--';
+            $innerType = 'multipart/alternative; boundary="' . $bAlt . '"';
+        } else {
+            $altBody = $makePlainPart();
+            $innerType = 'text/plain; charset=UTF-8';
+        }
+        if ($hasInline) {
+            $bRel = mail_mime_boundary('rel');
+            $relBody = '--' . $bRel . "\r\n"
+                . 'Content-Type: ' . $innerType . "\r\n\r\n" . $altBody . "\r\n";
+            foreach ($inlineImages as $im) {
+                $relBody .= '--' . $bRel . "\r\n"
+                    . 'Content-Type: ' . $im['mime'] . '; ' . mail_filename_param($im['filename'], 'name') . "\r\n"
+                    . 'Content-Transfer-Encoding: base64' . "\r\n"
+                    . 'Content-ID: <' . preg_replace('/[<>\s]/', '_', (string)$im['cid']) . '>' . "\r\n"
+                    . 'Content-Disposition: inline; ' . mail_filename_param($im['filename']) . "\r\n\r\n"
+                    . mail_b64_block($im['data']) . "\r\n";
+            }
+            $relBody .= '--' . $bRel . '--';
+            $innerType = 'multipart/related; boundary="' . $bRel . '"';
+            $altBody = $relBody;
+        }
+        if ($hasAtt) {
+            $bMix = mail_mime_boundary('mix');
+            $lines[] = 'Content-Type: multipart/mixed; boundary="' . $bMix . '"';
+            $message = implode("\r\n", $lines) . "\r\n\r\n"
+                . '--' . $bMix . "\r\n"
+                . 'Content-Type: ' . $innerType . "\r\n\r\n" . $altBody . "\r\n";
+            foreach ($attachments as $at) {
+                $message .= '--' . $bMix . "\r\n"
+                    . 'Content-Type: ' . $at['mime'] . '; ' . mail_filename_param($at['name']) . "\r\n"
+                    . 'Content-Transfer-Encoding: base64' . "\r\n"
+                    . 'Content-Disposition: attachment; ' . mail_filename_param($at['name']) . "\r\n\r\n"
+                    . mail_b64_block($at['data']) . "\r\n";
+            }
+            $message .= '--' . $bMix . '--';
+        } elseif ($hasInline) {
+            $lines[] = 'Content-Type: ' . $innerType;
+            $message = implode("\r\n", $lines) . "\r\n\r\n" . $altBody;
+        } else {
+            $lines[] = 'Content-Type: ' . $innerType;
+            $message = implode("\r\n", $lines) . "\r\n\r\n" . $altBody;
+        }
+    }
     $smtp = new PtfSmtp();
     if (!$smtp->send($acc, $fromAddr, $rcpts, $message)) {
         mail_jerr(502, 'mail_send_failed: ارسال ایمیل ناموفق بود — ' . $smtp->error, 502);
@@ -974,7 +1307,7 @@ if ($action === 'send') {
             $imap->logout();
         }
     } catch (Throwable $e) { $saved = false; }
-    mail_jok(['sent' => true, 'to' => $to, 'cc' => $cc, 'savedCopy' => $saved, 'messageId' => $msgId]);
+    mail_jok(['sent' => true, 'to' => $to, 'cc' => $cc, 'savedCopy' => $saved, 'messageId' => $msgId, 'attachments' => count($attachments), 'origAttachments' => $origAttached, 'signature' => $sigNameUsed]);
 }
 
 mail_jerr(400, 'اکشن ناشناخته است: ' . $action, 400);

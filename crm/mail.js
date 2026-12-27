@@ -1,5 +1,5 @@
 /* =====================================================================
-   PTF CRM — mail.js — v34.39.80 (MAIL-PANEL)
+   PTF CRM — mail.js — v34.39.81 (MAIL-PANEL)
    پنل «📥 ایمیل شرکت»: دیدن و فرستادن ایمیل شرکت مستقیم داخل CRM،
    به‌جای ست‌کردن ایمیل روی Outlook هر سیستم.
    - فرانت فقط با api/mail.php حرف می‌زند؛ رمز صندوق هرگز به مرورگر نمی‌آید.
@@ -109,6 +109,7 @@
       '<button class="bt bt-o" onclick="mailDoSearch()">🔍 جستجو</button></span>' +
       '<button class="bt bt-o" onclick="mailRefresh()">🔄 بروزرسانی</button>' +
       '<button class="bt bt-o" onclick="mailSelftest(this)">🧪 آزمون اتصال</button>' +
+      '<button class="bt bt-o" onclick="mailOpenSignatures()">✍️ امضاهای من</button>' +
       '</div>' +
       '<div id="mailStatusBox"></div>' +
       '<div id="mailBodyWrap" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start">' +
@@ -319,22 +320,140 @@
       .catch(function (e) { toast(e.message || 'خطا در دریافت ضمیمه', 'error'); });
   };
 
-  /* ============ ارسال / پاسخ / فوروارد ============ */
-  var _composeCtx = { inReplyTo: '', references: '' };
+  /* ============ ارسال / پاسخ / فوروارد + پیوست و امضا (v34.39.81) ============ */
+  var _composeCtx = { inReplyTo: '', references: '', origUid: 0, origFolder: '' };
+  var _composeFiles = [];       /* فایل‌های انتخاب‌شده برای پیوست (File objects) */
+  var _sigs = [];               /* امضاهای کاربر جاری از سرور */
+  var _sigDefaultId = '';
+  var _sigEditId = '';          /* امضای در حال ویرایش (خالی = امضای جدید) */
+  var _sigEditImages = [];      /* تصاویر ادیتور: {cid,mime,filename,data} */
+  var MAX_ATTACH_FILE = 10 * 1024 * 1024;
+  var MAX_ATTACH_TOTAL = 15 * 1024 * 1024;
+  function sigById(id) {
+    for (var i = 0; i < _sigs.length; i++) if (_sigs[i] && _sigs[i].id === id) return _sigs[i];
+    return null;
+  }
+  function sigDisplayHtml(sig) {
+    var html = String((sig && sig.html) || '');
+    var byCid = {};
+    ((sig && sig.images) || []).forEach(function (im) { if (im && im.cid) byCid[im.cid] = im; });
+    var rep = function (m, q, cid) {
+      var im = byCid[cid];
+      return im ? 'src=' + q + 'data:' + im.mime + ';base64,' + im.data + q : m;
+    };
+    html = html.replace(/src\s*=\s*(")cid:([^"]+)\1/gi, rep);
+    html = html.replace(/src\s*=\s*(')cid:([^']+)\1/gi, rep);
+    return html;
+  }
+  function mailLoadSignatures(cb) {
+    api('sig_list', null, function (d) {
+      if (!d.ok) {
+        _sigs = []; _sigDefaultId = '';
+        if (cb) cb(false, d);
+        return;
+      }
+      _sigs = d.signatures || [];
+      _sigDefaultId = d.defaultId || '';
+      if (cb) cb(true, d);
+    });
+  }
+  function mailFillSigSelect(preferredId) {
+    var sel = box('mailSigSel');
+    if (!sel) return;
+    var cur = (typeof preferredId === 'string') ? preferredId : (sel.value || '');
+    var opts = '<option value="">— بدون امضا —</option>' + _sigs.map(function (s) {
+      return '<option value="' + esc(s.id) + '">' + esc(s.name) + (s.id === _sigDefaultId ? ' ⭐ (پیش‌فرض)' : '') + '</option>';
+    }).join('');
+    sel.innerHTML = opts;
+    var want = (cur && sigById(cur)) ? cur : (_sigDefaultId && sigById(_sigDefaultId) ? _sigDefaultId : '');
+    try { sel.value = want; } catch (e) {}
+    mailSigPreviewUpdate();
+  }
+  function mailSigPreviewUpdate() {
+    var prev = box('mailSigPreview');
+    if (!prev) return;
+    var sel = box('mailSigSel');
+    var sig = sel ? sigById(sel.value || '') : null;
+    if (!sig) { prev.innerHTML = ''; prev.style.display = 'none'; return; }
+    prev.innerHTML = sigDisplayHtml(sig);
+    prev.style.display = '';
+  }
+  window.mailSigSelChanged = function () { mailSigPreviewUpdate(); };
+
+  /* --- پیوست‌های فرم ارسال --- */
+  function mailAttachTotal() {
+    return _composeFiles.reduce(function (t, f) { return t + (f.size || 0); }, 0);
+  }
+  function mailAttachAddFile(f) {
+    if (!f || !f.name) return;
+    if (typeof f.size === 'number' && f.size > MAX_ATTACH_FILE) {
+      alert('⚠️ فایل «' + f.name + '» بیش از حد مجاز هر پیوست (۱۰ مگابایت) است و افزوده نشد.');
+      return;
+    }
+    if (typeof f.size === 'number' && mailAttachTotal() + f.size > MAX_ATTACH_TOTAL) {
+      alert('⚠️ مجموع حجم پیوست‌ها حداکثر ۱۵ مگابایت است؛ «' + f.name + '» افزوده نشد.');
+      return;
+    }
+    for (var i = 0; i < _composeFiles.length; i++) {
+      var x = _composeFiles[i];
+      if (x.name === f.name && x.size === f.size && (x.lastModified || 0) === (f.lastModified || 0)) return; /* تکراری */
+    }
+    _composeFiles.push(f);
+  }
+  function mailRenderAttachList() {
+    var elx = box('mailAttachList');
+    if (!elx) return;
+    if (!_composeFiles.length) {
+      elx.innerHTML = '<small style="color:#94a3b8">فایلی انتخاب نشده است — می‌توانید چند فایل با هم انتخاب کنید.</small>';
+      return;
+    }
+    elx.innerHTML = _composeFiles.map(function (f, i) {
+      return '<span style="display:inline-flex;align-items:center;gap:6px;background:#f1f5f9;border:1px solid var(--brd);border-radius:999px;padding:3px 8px 3px 4px;margin:2px;font-size:11.5px">📎 ' +
+        esc(f.name) + ' <small style="color:#94a3b8">(' + esc(fmtSize(f.size)) + ')</small>' +
+        '<button type="button" onclick="mailRemoveAttach(' + i + ')" title="حذف پیوست" style="border:none;background:#fee2e2;color:#b91c1c;border-radius:999px;width:18px;height:18px;line-height:1;cursor:pointer;font-size:11px">✕</button></span>';
+    }).join('') +
+      '<div><small style="color:#64748b">مجموع پیوست‌ها: ' + esc(fmtSize(mailAttachTotal())) + ' از حداکثر ۱۵ مگابایت</small></div>';
+  }
+  window.mailAttachChanged = function (input) {
+    var files = (input && input.files) || [];
+    for (var i = 0; i < files.length; i++) mailAttachAddFile(files[i]);
+    try { if (input) input.value = ''; } catch (e) {}
+    mailRenderAttachList();
+  };
+  window.mailRemoveAttach = function (idx) {
+    if (idx < 0 || idx >= _composeFiles.length) return;
+    _composeFiles.splice(idx, 1);
+    mailRenderAttachList();
+  };
+
   function openCompose(prefill) {
-    _composeCtx = { inReplyTo: prefill.inReplyTo || '', references: prefill.references || '' };
+    _composeCtx = {
+      inReplyTo: prefill.inReplyTo || '', references: prefill.references || '',
+      origUid: prefill.origUid || 0, origFolder: prefill.origFolder || ''
+    };
+    _composeFiles = [];
     var html = '<div class="md-b" style="display:grid;z-index:2600" onclick="if(event.target===this)hideModal()"><div class="md" style="max-width:640px;max-height:92vh;overflow:auto">' +
       '<h3>✉️ ' + esc(prefill.title || 'ایمیل جدید') + '</h3>' +
       '<div class="fld"><label>گیرنده * (چند گیرنده با کاما جدا شود)</label><input id="mailTo" dir="ltr" style="text-align:left" value="' + esc(prefill.to || '') + '" placeholder="name@example.com"></div>' +
       '<div class="fld"><label>رونوشت (Cc)</label><input id="mailCc" dir="ltr" style="text-align:left" value="' + esc(prefill.cc || '') + '"></div>' +
       '<div class="fld"><label>عنوان</label><input id="mailSub" value="' + esc(prefill.subject || '') + '"></div>' +
       '<div class="fld"><label>متن ایمیل</label><textarea id="mailBody" rows="9" style="width:100%;font-family:inherit;font-size:13px;line-height:1.9">' + esc(prefill.body || '') + '</textarea></div>' +
+      '<div class="fld"><label>امضا (در انتهای ایمیل اضافه می‌شود)</label>' +
+      '<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+      '<select id="mailSigSel" onchange="mailSigSelChanged()" style="padding:7px 10px;border:1px solid var(--brd);border-radius:9px;font-family:inherit;font-size:12.5px"><option value="">— بدون امضا —</option></select>' +
+      '<button type="button" class="bt bt-o" style="font-size:11.5px" onclick="mailOpenSignatures()">✍️ مدیریت امضاها</button></span>' +
+      '<div id="mailSigPreview" style="display:none;background:#f8fafc;border:1px dashed var(--brd);border-radius:10px;padding:8px 12px;margin-top:6px;font-size:12.5px;line-height:1.9;max-height:180px;overflow:auto"></div></div>' +
+      '<div class="fld"><label>📎 پیوست فایل (هر فایل حداکثر ۱۰ مگابایت — مجموع حداکثر ۱۵ مگابایت)</label>' +
+      '<input type="file" id="mailFiles" multiple onchange="mailAttachChanged(this)" style="font-family:inherit;font-size:12.5px">' +
+      '<div id="mailAttachList" style="margin-top:4px"></div></div>' +
       '<small style="color:#94a3b8">ارسال از حساب انتخاب‌شده انجام می‌شود و یک نسخه در پوشه «ارسال‌شده‌ها» ذخیره می‌شود.</small>' +
       '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">' +
       '<button class="bt bt-o" onclick="hideModal()">انصراف</button>' +
       '<button class="bt" id="mailSendBtn" onclick="mailDoSend()">📤 ارسال ایمیل</button></div>' +
       '</div></div>';
     document.getElementById('panels').insertAdjacentHTML('beforeend', html);
+    mailRenderAttachList();
+    mailLoadSignatures(function () { mailFillSigSelect(prefill.signatureId || undefined); });
     setTimeout(function () { var t = box('mailTo'); if (t) t.focus(); }, 80);
   }
   window.mailComposeNew = function () {
@@ -358,27 +477,235 @@
     var m = _selMsg; if (!m) return;
     var subj = m.subject || '';
     if (!/^(fwd?|فوروارد):/i.test(subj)) subj = 'فوروارد: ' + subj;
-    openCompose({ title: 'فوروارد ایمیل', subject: subj, body: quotedOriginal(m) });
+    openCompose({ title: 'فوروارد ایمیل', subject: subj, body: quotedOriginal(m), origUid: m.uid || _selUid, origFolder: _folder });
   };
   window.mailDoSend = function () {
     var to = (box('mailTo') || {}).value || '';
     if (!/@/.test(to)) { alert('⚠️ گیرنده معتبر نیست. یک یا چند آدرس ایمیل درست بنویسید.'); return; }
     var btn = box('mailSendBtn');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ در حال ارسال…'; }
-    api('send', {
-      to: to.trim(),
-      cc: ((box('mailCc') || {}).value || '').trim(),
-      subject: ((box('mailSub') || {}).value || '').trim(),
-      body: (box('mailBody') || {}).value || '',
-      inReplyTo: _composeCtx.inReplyTo || '',
-      references: _composeCtx.references || ''
+    /* v34.39.81: ارسال با FormData واقعی تا فایل‌های پیوست هم بروند (api() فقط رشته می‌فرستد) */
+    var fd = new FormData();
+    fd.append('account', _account || '');
+    fd.append('to', to.trim());
+    fd.append('cc', ((box('mailCc') || {}).value || '').trim());
+    fd.append('subject', ((box('mailSub') || {}).value || '').trim());
+    fd.append('body', (box('mailBody') || {}).value || '');
+    var sigSel = box('mailSigSel');
+    fd.append('signatureId', sigSel ? (sigSel.value || '') : '');
+    fd.append('inReplyTo', _composeCtx.inReplyTo || '');
+    fd.append('references', _composeCtx.references || '');
+    if (_composeCtx.origUid) {
+      fd.append('origUid', String(_composeCtx.origUid));
+      fd.append('origFolder', _composeCtx.origFolder || '');
+    }
+    _composeFiles.forEach(function (f) { fd.append('files[]', f); });
+    fetch(API + '?action=send', { method: 'POST', headers: authHeaders(), body: fd })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (btn) { btn.disabled = false; btn.textContent = '📤 ارسال ایمیل'; }
+        if (!d.ok) { alert('❌ ارسال ناموفق بود:\n' + (d.error || 'خطا')); return; }
+        hideModal();
+        var extra = '';
+        if (d.attachments) extra += ' با ' + faNum(d.attachments) + ' پیوست';
+        if (d.signature) extra += ' و امضای «' + d.signature + '»';
+        toast('✅ ایمیل ارسال شد' + extra + (d.savedCopy ? ' و در «ارسال‌شده‌ها» ذخیره شد.' : '.'), 'ok');
+        if (typeof addLog === 'function') { try { addLog('ایمیل ارسال شد به ' + (d.to || []).join('، ')); } catch (e) {} }
+        loadFolders(function () { loadList(false); });
+      })
+      .catch(function () {
+        if (btn) { btn.disabled = false; btn.textContent = '📤 ارسال ایمیل'; }
+        alert('❌ ارسال ناموفق بود: پاسخ سرور خطا بود (احتمالاً 500، تایم‌اوت اتصال به سرور ایمیل یا بزرگ‌بودن پیوست‌ها نسبت به سقف آپلود هاست). فایل‌ها را کوچک‌تر کنید و دوباره بفرستید.');
+      });
+  };
+
+  /* ============ امضاهای ایمیل (v34.39.81 — شبیه Outlook) ============ */
+  function mailRenderSigList(errMsg) {
+    var elx = box('mailSigList');
+    if (!elx) return;
+    if (errMsg) {
+      elx.innerHTML = '<div style="color:#b91c1c;font-size:12px;padding:6px">⚠️ ' + esc(errMsg) + '</div>';
+      return;
+    }
+    if (!_sigs.length) {
+      elx.innerHTML = '<div style="color:#94a3b8;font-size:12px;padding:6px">هنوز امضایی نساخته‌اید. پایین یک امضای جدید بنویسید (متن/تصویر)، نام بگذارید و «ذخیره امضا» را بزنید — مثلاً «امضای شرکت»، «امضای شخصی»، «امضای مدیر بازرگانی».</div>';
+      return;
+    }
+    elx.innerHTML = _sigs.map(function (s, i) {
+      var isDef = (s.id === _sigDefaultId);
+      return '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid var(--brd);border-radius:10px;padding:7px 10px;margin:4px 0;background:' + (s.id === _sigEditId ? '#fff7ed' : '#fff') + '">' +
+        '<b style="font-size:12.5px">' + esc(s.name) + '</b>' +
+        (isDef ? '<span style="font-size:10.5px;background:#ecfdf5;color:#065f46;border-radius:999px;padding:1px 8px;font-weight:800">⭐ پیش‌فرض</span>' : '') +
+        '<small style="color:#94a3b8">' + esc(fmtDateTime(s.updated)) + '</small>' +
+        '<span style="margin-right:auto;display:flex;gap:5px">' +
+        '<button type="button" class="bt bt-o" style="font-size:11px;padding:4px 9px" onclick="mailSigEditIdx(' + i + ')">✏️ ویرایش</button>' +
+        (isDef ? '' : '<button type="button" class="bt bt-o" style="font-size:11px;padding:4px 9px" onclick="mailSigSetDefaultIdx(' + i + ')">⭐ پیش‌فرض کن</button>') +
+        '<button type="button" class="bt bt-o" style="font-size:11px;padding:4px 9px;color:#dc2626" onclick="mailSigDeleteIdx(' + i + ')">🗑️ حذف</button>' +
+        '</span></div>';
+    }).join('');
+  }
+  function mailSigSetField(id, val) { var e = box(id); if (e) { try { e.value = val; } catch (x) {} } }
+  window.mailSigNew = function () {
+    _sigEditId = '';
+    _sigEditImages = [];
+    mailSigSetField('mailSigName', '');
+    var ed = box('mailSigEdit'); if (ed) ed.innerHTML = '';
+    var cbx = box('mailSigMakeDefault'); if (cbx) { try { cbx.checked = false; } catch (e) {} }
+    mailRenderSigList();
+    setTimeout(function () { var t = box('mailSigName'); if (t && t.focus) t.focus(); }, 60);
+  };
+  window.mailSigEditIdx = function (idx) {
+    var sig = _sigs[idx];
+    if (!sig) return;
+    _sigEditId = sig.id;
+    _sigEditImages = (sig.images || []).map(function (im) {
+      return { cid: im.cid || '', mime: im.mime || 'image/png', filename: im.filename || 'image', data: im.data || '' };
+    });
+    mailSigSetField('mailSigName', sig.name || '');
+    var ed = box('mailSigEdit'); if (ed) ed.innerHTML = sigDisplayHtml(sig);
+    var cbx = box('mailSigMakeDefault'); if (cbx) { try { cbx.checked = (sig.id === _sigDefaultId); } catch (e) {} }
+    mailRenderSigList();
+  };
+  window.mailSigSetDefaultIdx = function (idx) {
+    var sig = _sigs[idx];
+    if (!sig) return;
+    api('sig_default', { id: sig.id }, function (d) {
+      if (!d.ok) { alert('⚠️ ' + (d.error || 'خطا در ثبت امضای پیش‌فرض')); return; }
+      _sigDefaultId = d.defaultId || sig.id;
+      mailRenderSigList();
+      mailFillSigSelect();
+      toast('⭐ «' + sig.name + '» امضای پیش‌فرض شد', 'ok');
+    });
+  };
+  window.mailSigDeleteIdx = function (idx) {
+    var sig = _sigs[idx];
+    if (!sig) return;
+    if (!confirm('امضای «' + sig.name + '» حذف شود؟')) return;
+    api('sig_delete', { id: sig.id }, function (d) {
+      if (!d.ok) { alert('⚠️ ' + (d.error || 'خطا در حذف امضا')); return; }
+      if (_sigEditId === sig.id) { _sigEditId = ''; _sigEditImages = []; mailSigSetField('mailSigName', ''); var ed = box('mailSigEdit'); if (ed) ed.innerHTML = ''; }
+      mailLoadSignatures(function (ok) { mailRenderSigList(ok ? '' : 'خطا در تازه‌سازی فهرست امضاها'); mailFillSigSelect(); });
+      toast('🗑️ امضا حذف شد', 'ok');
+    });
+  };
+  window.mailSigFmt = function (cmd) {
+    var ed = box('mailSigEdit');
+    if (ed && ed.focus) { try { ed.focus(); } catch (e) {} }
+    try { if (typeof document !== 'undefined' && document.execCommand) document.execCommand(cmd, false, null); } catch (e) {}
+  };
+  window.mailSigInsertImage = function (input) {
+    var files = (input && input.files) || [];
+    var allowed = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+    for (var i = 0; i < files.length; i++) {
+      (function (f) {
+        if (!f) return;
+        var mime = (f.type || '').toLowerCase();
+        if (allowed.indexOf(mime) < 0) { alert('⚠️ تصویر «' + f.name + '» پشتیبانی نمی‌شود (فقط PNG/JPG/GIF/WEBP).'); return; }
+        if (typeof f.size === 'number' && f.size > 1024 * 1024) { alert('⚠️ حجم تصویر «' + f.name + '» بیش از ۱ مگابایت است؛ تصویر کوچک‌تری انتخاب کنید.'); return; }
+        if (typeof FileReader === 'undefined') return;
+        var rd = new FileReader();
+        rd.onload = function () {
+          var dataUrl = String(rd.result || '');
+          var comma = dataUrl.indexOf(',');
+          if (comma < 0) return;
+          _sigEditImages.push({
+            cid: '', mime: mime, filename: f.name || 'image',
+            data: dataUrl.slice(comma + 1)
+          });
+          var ed = box('mailSigEdit');
+          if (ed) ed.innerHTML += '<p><img src="' + dataUrl + '" alt="' + esc(f.name || '') + '" style="max-width:100%"></p>';
+        };
+        rd.readAsDataURL(f);
+      })(files[i]);
+    }
+    try { if (input) input.value = ''; } catch (e) {}
+  };
+  function mailSigBuildPayload(htmlIn) {
+    var images = [];
+    function regImage(mime, dataB64) {
+      var mimeL = String(mime || '').toLowerCase();
+      var dataClean = String(dataB64 || '').replace(/\s+/g, '');
+      var found = null;
+      for (var i = 0; i < _sigEditImages.length; i++) {
+        if (String(_sigEditImages[i].data || '').replace(/\s+/g, '') === dataClean) { found = _sigEditImages[i]; break; }
+      }
+      var cid = (found && found.cid) ? found.cid : ('sigimg' + Date.now().toString(36) + images.length + Math.floor(Math.random() * 10000));
+      for (var j = 0; j < images.length; j++) if (images[j].cid === cid) return cid;
+      images.push({
+        cid: cid,
+        mime: (found && found.mime) ? found.mime : mimeL,
+        filename: (found && found.filename) ? found.filename : 'image',
+        data: dataClean
+      });
+      return cid;
+    }
+    var html = String(htmlIn || '');
+    html = html.replace(/src\s*=\s*"data:([^;]+);base64,([^"]*)"/gi, function (m, mime, data) {
+      return 'src="cid:' + regImage(mime, data) + '"';
+    });
+    html = html.replace(/src\s*=\s*'data:([^;]+);base64,([^']*)'/gi, function (m, mime, data) {
+      return 'src="cid:' + regImage(mime, data) + '"';
+    });
+    /* تصاویری که با cid ارجاع داده شده‌اند (ویرایش امضای قبلی) هم به payload برگردند */
+    _sigEditImages.forEach(function (im) {
+      if (!im.cid || html.indexOf('cid:' + im.cid) < 0) return;
+      for (var j = 0; j < images.length; j++) if (images[j].cid === im.cid) return;
+      images.push({ cid: im.cid, mime: im.mime || 'image/png', filename: im.filename || 'image', data: String(im.data || '').replace(/\s+/g, '') });
+    });
+    return { html: html, images: images };
+  }
+  window.mailSigSaveCurrent = function () {
+    var nameEl = box('mailSigName');
+    var name = nameEl ? String(nameEl.value || '').trim() : '';
+    if (!name) { alert('⚠️ نام امضا را بنویسید (مثلاً: امضای شرکت).'); return; }
+    var ed = box('mailSigEdit');
+    var payload = mailSigBuildPayload(ed ? (ed.innerHTML || '') : '');
+    var plain = payload.html.replace(/<[^>]*>/g, '').trim();
+    if (!plain && payload.html.indexOf('<img') < 0) { alert('⚠️ متن امضا خالی است؛ چیزی بنویسید یا تصویر بگذارید.'); return; }
+    var cbx = box('mailSigMakeDefault');
+    var makeDefault = !!(cbx && cbx.checked);
+    var btn = box('mailSigSaveBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ در حال ذخیره…'; }
+    api('sig_save', {
+      id: _sigEditId, name: name, html: payload.html,
+      images: JSON.stringify(payload.images), makeDefault: makeDefault ? '1' : '0'
     }, function (d) {
-      if (btn) { btn.disabled = false; btn.textContent = '📤 ارسال ایمیل'; }
-      if (!d.ok) { alert('❌ ارسال ناموفق بود:\n' + (d.error || 'خطا')); return; }
-      hideModal();
-      toast('✅ ایمیل ارسال شد' + (d.savedCopy ? ' و در «ارسال‌شده‌ها» ذخیره شد.' : '.'), 'ok');
-      if (typeof addLog === 'function') { try { addLog('ایمیل ارسال شد به ' + (d.to || []).join('، ')); } catch (e) {} }
-      loadFolders(function () { loadList(false); });
+      if (btn) { btn.disabled = false; btn.textContent = '💾 ذخیره امضا'; }
+      if (!d.ok) { alert('❌ ذخیره امضا ناموفق بود:\n' + (d.error || 'خطا')); return; }
+      _sigEditId = d.id || _sigEditId;
+      if (makeDefault) _sigDefaultId = _sigEditId;
+      mailLoadSignatures(function (ok) {
+        mailRenderSigList(ok ? '' : 'خطا در تازه‌سازی فهرست امضاها');
+        mailFillSigSelect();
+      });
+      toast('✅ امضای «' + name + '» ذخیره شد', 'ok');
+    });
+  };
+  window.mailOpenSignatures = function () {
+    var html = '<div class="md-b" style="display:grid;z-index:2700" onclick="if(event.target===this)hideModal()"><div class="md" style="max-width:640px;max-height:92vh;overflow:auto">' +
+      '<h3>✍️ امضاهای ایمیل من</h3>' +
+      '<small style="color:#94a3b8">هر کاربر امضاهای خودش را دارد (روی سرور ذخیره می‌شود و روی همه سیستم‌ها در دسترس است). چند امضای متفاوت بسازید — مثلاً امضای شرکت با لوگو، امضای ساده متنی، امضای مدیر بازرگانی — و هنگام ارسال انتخاب کنید یا یکی را «پیش‌فرض» بگذارید.</small>' +
+      '<div id="mailSigList" style="margin-top:8px"><div style="color:#94a3b8;font-size:12px;padding:6px">در حال خواندن امضاها…</div></div>' +
+      '<div class="fld" style="margin-top:10px"><label>نام امضا *</label><input id="mailSigName" placeholder="مثلاً: امضای شرکت / امضای شخصی" style="width:100%"></div>' +
+      '<div class="fld"><label>محتوای امضا (متن بنویسید، قالب‌بندی کنید، تصویر درج کنید)</label>' +
+      '<span style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:5px">' +
+      '<button type="button" class="bt bt-o" style="font-size:11.5px;padding:3px 10px" onclick="mailSigFmt(\'bold\')"><b>B</b></button>' +
+      '<button type="button" class="bt bt-o" style="font-size:11.5px;padding:3px 10px" onclick="mailSigFmt(\'italic\')"><i>I</i></button>' +
+      '<button type="button" class="bt bt-o" style="font-size:11.5px;padding:3px 10px" onclick="mailSigFmt(\'underline\')"><u>U</u></button>' +
+      '<label class="bt bt-o" style="font-size:11.5px;padding:4px 10px;cursor:pointer">🖼️ درج تصویر<input type="file" id="mailSigImg" accept="image/png,image/jpeg,image/gif,image/webp" style="display:none" onchange="mailSigInsertImage(this)"></label>' +
+      '<small style="color:#94a3b8">تصویر هر امضا حداکثر ۱ مگابایت (PNG/JPG)</small>' +
+      '</span>' +
+      '<div id="mailSigEdit" contenteditable="true" style="background:#fff;border:1px solid var(--brd);border-radius:10px;padding:10px 12px;min-height:110px;font-size:13px;line-height:1.9"></div></div>' +
+      '<label style="display:flex;gap:7px;align-items:center;font-size:12.5px;margin-top:6px"><input type="checkbox" id="mailSigMakeDefault"> این امضا، پیش‌فرض ارسال‌های من باشد</label>' +
+      '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:12px;flex-wrap:wrap">' +
+      '<button class="bt bt-o" onclick="mailSigNew()">➕ امضای جدید</button>' +
+      '<span style="display:flex;gap:8px"><button class="bt bt-o" onclick="hideModal()">بستن</button>' +
+      '<button class="bt" id="mailSigSaveBtn" onclick="mailSigSaveCurrent()">💾 ذخیره امضا</button></span></div>' +
+      '</div></div>';
+    document.getElementById('panels').insertAdjacentHTML('beforeend', html);
+    mailLoadSignatures(function (ok, d) {
+      mailRenderSigList(ok ? '' : ((d && d.error) || 'خطا در خواندن امضاها'));
+      if (ok) mailFillSigSelect();
     });
   };
 

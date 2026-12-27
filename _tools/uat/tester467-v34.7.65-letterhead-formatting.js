@@ -16,10 +16,10 @@ var idx = read('crm/index.html');
 var sw = read('crm/sw.js');
 var gate = read('_tools/uat/run-ci-gate.js');
 
-T('VERSION.json = v34.39.80', ver.crm_version === 'v34.39.80', ver.crm_version);
-T('index PTF_CRM_RELEASE = v34.39.80', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.80'") > -1);
-T('sw RELEASE = v34.39.80', sw.indexOf("RELEASE = 'v34.39.80'") > -1);
-T('letters.js cache-bust 34.39.80', /letters\.js\?v=34\.39\.80/.test(idx));
+T('VERSION.json = v34.39.81', ver.crm_version === 'v34.39.81', ver.crm_version);
+T('index PTF_CRM_RELEASE = v34.39.81', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.81'") > -1);
+T('sw RELEASE = v34.39.81', sw.indexOf("RELEASE = 'v34.39.81'") > -1);
+T('letters.js cache-bust 34.39.81', /letters\.js\?v=34\.39\.81/.test(idx));
 
 /* هندلرهای سربرگ (ptfLhp*) */
 T('هندلر فونت سربرگ', lt.indexOf('window.ptfLhpFont = function') > -1);
