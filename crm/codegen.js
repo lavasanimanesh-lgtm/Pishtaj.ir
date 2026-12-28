@@ -228,7 +228,20 @@ function legacyMaxNext(prefix, year){
       'RFQ':'ptf_crm_rfqs','IQI':'ptf_crm_inqitems','LEAD':'ptf_crm_leads',
       'OPX':'ptf_crm_opex','COM':'ptf_crm_commission_records','COMPAY':'ptf_crm_commission_records',
       'CHQ':'ptf_crm_cheques','INV':'ptf_crm_invoices','PAY':'ptf_crm_payables',
-      'CMP':'ptf_crm_buycmp','TO':'ptf_crm_offers','CO':'ptf_crm_offers','TC':'ptf_crm_offers'
+      'CMP':'ptf_crm_buycmp','TO':'ptf_crm_offers','CO':'ptf_crm_offers','TC':'ptf_crm_offers',
+      /* ═══ v34.39.84 (PETTY-CODE-UNIQUENESS — رفع باگ موجودی حساب تنsjoner) ═══
+         ریشه: پیشوندهای PTX (تراکنش‌های تنsjoner)، PTY (رکوردهای هزینه تنsjoner) و
+         PPR (دوره‌های تنsjoner) در keyMap نبودند. نتیجهٔ آن، نامحدود بودن
+         شمارندهٔ `cd` به `window._ptfCodeSeq` محلیِ در-حافظه‌ای (که با هر ریفرش
+         مرورگر به صفر برمی‌گردد) و عدم اسکنِ آرایه‌های واقعی. عملی که داشتیم:
+         هر `genCode('PTX'/'PTY'/'PPR')` در هر جلسهٔ مرورگر، همیشه PTX-1001 می‌آورد.
+         نتیجه، دو تراکنش/هزینه/دوره واقعاً مجزا با `cd`ِ یکسان ساخته می‌شدند:
+         ۱) در محاسبه موجودی (`ptfPettyBalance`)، هر دو جمع می‌ شدند (موجودی بالاتر)
+         ۲) در merge (`ptfSmartMerge`)، بر اساس cd ددوب می‌کردند و یکی بی‌صدا گم می‌شد
+            (موجودی پایین‌تر در دستگاه مقصد). این تغییر، آن سه پیشوند را در اسکن
+            کالبدیِ آرایه‌های دلخواهِ خویش قرار می‌دهد، تا شمارندهٔ `cd` هرگز عقب
+            نرود و با ریفرش صفری نشود. کاملاً backward-compatible با کدهای موجود. */
+      'PTX':'ptf_crm_petty_tx','PTY':'ptf_crm_petty','PPR':'ptf_crm_petty_periods'
     };
     var lk=keyMap[p]||null;
     var max=1000;
@@ -358,7 +371,12 @@ window.ptfCodegenBoot = function(){
   try {
     var pool=getPool();
     var need={};
-    var common=['CUST','SUP','P','RFQ','IQI','LEAD','CHQ','INV','PAY','CMP','TO','CO'];
+    var common=['CUST','SUP','P','RFQ','IQI','LEAD','CHQ','INV','PAY','CMP','TO','CO',
+      /* ═══ v34.39.84 (PETTY-CODE-UNIQUENESS): تراکنش/هزینه/دوره تنsjoner از pool سرور
+         نیز reserved می‌شوند تا شمارندهٔ `cd` در تمام دستگاه‌ها یکسان و تکراری نباشد
+         (قیمتِ pool، شمارندهٔ واحدِ سرور است که فقط جلو می‌رود). بدون این، دو دستگاه
+         ممکن است برای تراکنش‌های مجزا یک `cd` تولید کنند و موجودی حساب خراب شود. */
+      'PTX','PTY','PPR'];
     common.forEach(function(p){
       var arr=pool[p]||[];
       if(arr.length<10) need[p]=20;
