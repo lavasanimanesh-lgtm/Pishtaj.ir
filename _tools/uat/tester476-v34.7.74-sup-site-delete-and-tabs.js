@@ -18,9 +18,9 @@ var brg = read('crm/bridge.js');
 var api = read('api/crm.php');
 var gate = read('_tools/uat/run-ci-gate.js');
 
-T('VERSION.json = v34.39.83', ver.crm_version === 'v34.39.83', ver.crm_version);
-T('cheques.js cache-bust 34.39.83', /cheques\.js\?v=34\.39\.83/.test(idx));
-T('bridge.js cache-bust 34.39.83', /bridge\.js\?v=34\.39\.83/.test(idx));
+T('VERSION.json = v34.39.84', ver.crm_version === 'v34.39.84', ver.crm_version);
+T('cheques.js cache-bust 34.39.84', /cheques\.js\?v=34\.39\.84/.test(idx));
+T('bridge.js cache-bust 34.39.84', /bridge\.js\?v=34\.39\.84/.test(idx));
 
 /* ① انتقال supPendWrap به زیر تب‌ها */
 T('تابع supPendBelowTabs تعریف شد', /function supPendBelowTabs\(\)\s*\{/.test(cheq));
