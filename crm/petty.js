@@ -1943,3 +1943,146 @@ window.ptfPettyAutoCloseCheck = function(){
 
 // اجرای چک خودکار بعد از لود
 setTimeout(window.ptfPettyAutoCloseCheck, 4000);
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   v34.39.84 (PETTY-CODE-UNIQUENESS — رفع داده‌های باقی‌مانده از باگ کد تکراری)
+   ─────────────────────────────────────────────────────────────────────────────────
+   پیش از این، پیشوندهای PTX/PTY/PPR در موتور کدگذاری یکپارچه نبودند → شمارندهٔ
+   `cd` به حافظهٔ در-مرورگرِ `_ptfCodeSeq` محدود و با ریفرش به صفر برمی‌گشت →
+   تراکنش/هزینه/دوره‌های مجزا با `cd`ِ یکسان ساخته می‌شدند. منطق محاسبه موجودی
+   (`ptfPettyBalance`) و merge (`ptfSmartMerge`) بر اساس `cd` کار می‌کنند، لذا همین
+   تکرار، موجودی را در محل (جمع‌دوگانه) و در دستگاه‌های دیگر (ddup/گم‌شدنِ یکی)
+   خراب می‌کرد.
+
+   این تابع، داده‌های آلودهٔ باقی‌مانده از آن باگ را **ایمن** رفع می‌کند:
+   - برای هر `cd`ی که در یک آرایه بیشتر از یک رکورد دارد، **یک رکورد** (نفس
+     اولین، یعنی قدیمی‌ترین با حفظ ترتیب) روی همان `cd` می‌ماند و رکوردهای
+     تکراریِ بعدی، کدهای یکتا و جدید می‌گیرند (هر کدام یک `cd` نو).
+   - **هیچ رکورد حذف نمی‌شود** و مبالغ دست‌نخورده می‌ماند → محاسبه موجودی تغییر
+     نمی‌کند (تنها `cd`ها یکتا می‌شوند تا merge درست کار کند).
+   - ارجاعاتِ کراس (`acctTx`، `ref`، `pettyIds`/`txIds`، `costEvents`) را تغییر
+       نمی‌دهیم: `cd`ِ اصلی بعد از رفع همچنان متعلق به رکورد canonical است و
+       ارجاعات به آن همچنان معتبر و قابل‌پیگیری می‌مانند؛ تغییرشان ارجاعات
+       صحیحِ مبتنی بر canonical را خراب می‌کرد.
+
+   نصاب: تابع فقط در صورت موفقیتِ کاملِ تمام مراحل (اسکن، طرح تعویض، ذخیرهِ
+   همه‌ی آرایه‌ها) نتایج را به‌صورت دائمی ذخیره می‌کند — با خطا، هیچ تغییری
+   انجام نمی‌شود. */
+window.ptfPettyRepairDuplicateCodes = function (opts) {
+  opts = opts || {};
+  if (opts.confirm !== 'PTF-PETTY-DEDUP') {
+    return { ok: false, why: 'confirmation_required', msg: 'برای اجرای رفع کدهای تکراری تنخواه، confirmation: PTF-PETTY-DEDUP لازم است.' };
+  }
+  var ARRAYS = [
+    { key: 'ptf_crm_petty_tx',     prefix: 'PTX' },
+    { key: 'ptf_crm_petty',        prefix: 'PTY' },
+    { key: 'ptf_crm_petty_periods', prefix: 'PPR' }
+  ];
+  function toArr(k) { var a = getData(k); return Array.isArray(a) ? a : []; }
+  function maxNumFor(prefix, existingCodes) {
+    var max = 1000;
+    (existingCodes || []).forEach(function (c) {
+      var m = String(c || '').match(/^([A-Z]+)-(\d+)$/i);
+      if (m && String(m[1]).toUpperCase() === prefix) { var n = parseInt(m[2], 10); if (n > max) max = n; }
+    });
+    return max;
+  }
+  var report = { ok: true, repaired: [], unchanged: [], errors: [] };
+  var plan = []; // {key, fromCd, toCd, index}
+
+  // مرحله ۱: درکش کلامی — جمع‌آوری کدهای تکراری و طرح تعویض (بدون نوشتن)
+  ARRAYS.forEach(function (spec) {
+    try {
+      var arr = toArr(spec.key);
+      var byCd = {};
+      arr.forEach(function (r, i) {
+        if (!r || typeof r !== 'object') return;
+        var cd = String(r.cd || '').trim();
+        if (!cd) return;
+        (byCd[cd] = byCd[cd] || []).push(i);
+      });
+      Object.keys(byCd).forEach(function (cd) {
+        var idxs = byCd[cd];
+        if (idxs.length <= 1) return;
+        // keep first (oldest position = earliest in unshifted list) on original cd
+        for (var k = 1; k < idxs.length; k++) {
+          plan.push({ key: spec.key, prefix: spec.prefix, fromCd: cd, toCd: '', index: idxs[k] });
+        }
+      });
+    } catch (e) { report.errors.push({ key: spec.key, stage: 'scan', error: String(e) }); }
+  });
+
+  if (!plan.length) {
+    report.unchanged = ARRAYS.map(function (s) { return { key: s.key, count: toArr(s.key).length }; });
+    return report;
+  }
+
+  // مرحله ۲: اختصاص کدهای جدید یکتا (با احتساب maxِ موجود + پیش‌وند)
+  var usedCodes = {};
+  ARRAYS.forEach(function (spec) {
+    toArr(spec.key).forEach(function (r) { if (r && r.cd) usedCodes[String(r.cd)] = true; });
+  });
+  // به‌ترتیب، کدها را فقط بعد از استک‌کردن هر کد روی آرایه‌های محلی اصلی می‌گیریم
+  // (با این که از maxِ کل استفاده می‌کنیم، در نهایت می‌گذاریم روی usedCodes)
+  var maxes = {};
+  ARRAYS.forEach(function (spec) {
+    var codes = [];
+    toArr(spec.key).forEach(function (r) { if (r && r.cd) codes.push(String(r.cd)); });
+    maxes[spec.prefix] = maxNumFor(spec.prefix, codes);
+  });
+  plan.forEach(function (p) {
+    var m = maxes[p.prefix];
+    do { m++; p.toCd = p.prefix + '-' + m; } while (usedCodes[p.toCd]);
+    usedCodes[p.toCd] = true;
+    maxes[p.prefix] = m;
+  });
+
+  // مرحله ۳: ساخت نسخه‌های جدید آرایه‌ها با `cd`های تعویض‌شده (در حافظه)
+  var next = {};
+  ARRAYS.forEach(function (spec) {
+    var arr = toArr(spec.key).map(function (r) {
+      if (!r || typeof r !== 'object') return r;
+      return Object.assign({}, r);
+    });
+    next[spec.key] = arr;
+  });
+  plan.forEach(function (p) { next[p.key][p.index].cd = p.toCd; });
+
+  // مرحله ۴: ارجاعاتِ کراس را **الگوریتمی تغییر نمی‌دهیم**. دلیل: cdِ قدیمی بعد از
+  //   رفع، هنوز متعلق به رکورد canonical (نخستین/تک‌واری) است و الزاماً باقی می‌ماند.
+  //   بنابراین ارجاعاتی که به cdِ قدیمی داشتند (acctTx، ref، pettyIds/txIds،
+  //   costEvents[].pettyCd/.cd) همچنان معتبر و قابل‌پیگیری هستند؛ تغییر دادنشان
+  //   ارجاعات صحیحِ مبتنی بر canonical را خراب می‌کرد. رکوردهای تکراری، فقط در
+  //   خودشان، کد یکتای تازه می‌گیرند.
+
+  // مرحله ۵: ذخیرهِ نهایی — همه موفقیت‌آمیز باشد
+  try {
+    var allOk = true;
+    ARRAYS.forEach(function (spec) {
+      if (typeof setData !== 'function') { allOk = false; return; }
+      var ok = setData(spec.key, next[spec.key]);
+      if (ok === false) allOk = false;
+    });
+    if (!allOk) {
+      report.ok = false;
+      report.errors.push({ stage: 'persist', error: 'ذخیره کامل نشد — هیچ تغییری انجام نشد' });
+      return report;
+    }
+  } catch (eP) {
+    report.ok = false;
+    report.errors.push({ stage: 'persist', error: String(eP) });
+    return report;
+  }
+
+  // گزارش نهایی
+  ARRAYS.forEach(function (spec) {
+    var arr = toArr(spec.key);
+    var dupCount = 0;
+    var seen = {};
+    arr.forEach(function (r) { if (r && r.cd) { if (seen[r.cd]) dupCount++; seen[r.cd] = 1; } });
+    if (dupCount === 0) report.unchanged.push({ key: spec.key, count: arr.length });
+  });
+  plan.forEach(function (p) { report.repaired.push({ key: p.key, fromCd: p.fromCd, toCd: p.toCd }); });
+  try { if (typeof audit === 'function') audit('تنساهم', 'رفع کدهای تکراری تنساهم — ' + report.repaired.length + ' رکورد دوباره کدی شد', 'petty-dedup'); } catch (eA) {}
+  return report;
+};
