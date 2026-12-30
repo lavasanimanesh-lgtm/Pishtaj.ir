@@ -63,7 +63,7 @@
     });
   }
   var RFQ_CATS = ['پایپینگ', 'شیرآلات', 'برق', 'ابزار دقیق', 'پمپ و کمپرسور', 'گسکت و آب‌بندی', 'سایر'];
-  /* v34.39.85 (MAIL-TO-RFQ): فهرست حوزه‌ها برای پنل ایمیل هم لازم است؛
+  /* v34.39.86 (MAIL-TO-RFQ): فهرست حوزه‌ها برای پنل ایمیل هم لازم است؛
      یک مرجع، دو مصرف — تا فهرست‌ها از هم جدا نشوند. */
   window.PTF_RFQ_CATS = RFQ_CATS;
   var RFQ_STATUSES = [
@@ -1074,7 +1074,7 @@
         var cr = r.crBy || '';
         var crAt = r.crAt || '';
         if (r.src === 'site') return '<div style="font-size:12px;color:#0369a1;background:#e0f2fe;border:1px solid #bae6fd;border-radius:9px;padding:6px 9px;margin:-4px 0 10px">🌐 <b>ثبت‌شده از وب‌سایت</b>' + (r.siteSubmittedAt ? ' — ' + escP(r.siteSubmittedAt) : '') + '</div>';
-        /* v34.39.85 (MAIL-TO-RFQ): درخواستی که از پنل ایمیل ساخته شده — فرستنده/موضوع/تاریخ ایمیل مبدأ */
+        /* v34.39.86 (MAIL-TO-RFQ): درخواستی که از پنل ایمیل ساخته شده — فرستنده/موضوع/تاریخ ایمیل مبدأ */
         if (r.src === 'email') return '<div style="font-size:12px;color:#0e7490;background:#ecfeff;border:1px solid #a5f3fc;border-radius:9px;padding:6px 9px;margin:-4px 0 10px;line-height:1.9">📧 <b>ثبت‌شده از ایمیل شرکت</b>' +
           (r.emailFrom ? ' — از: <span dir="ltr">' + escP(r.emailFrom) + '</span>' : '') +
           (r.emailSubject ? '<br>موضوع ایمیل: ' + escP(r.emailSubject) : '') +
@@ -1661,7 +1661,7 @@
     var _srcFlt = _srcSel ? String(_srcSel.value || '') : (window._ptfRfqSrcFlt || '');
     window._ptfRfqSrcFlt = _srcFlt;
     if (_srcFlt === 'site') rfqs = rfqs.filter(function (r0) { return r0.src === 'site'; });
-    /* v34.39.85: «از ایمیل» منبع جدا شد؛ «داخلی» دیگر درخواست‌های ایمیل را در خود ندارد */
+    /* v34.39.86: «از ایمیل» منبع جدا شد؛ «داخلی» دیگر درخواست‌های ایمیل را در خود ندارد */
     else if (_srcFlt === 'email') rfqs = rfqs.filter(function (r0) { return r0.src === 'email'; });
     else if (_srcFlt === 'internal') rfqs = rfqs.filter(function (r0) { return r0.src !== 'site' && r0.src !== 'email'; });
     var offers = getData('ptf_crm_offers');

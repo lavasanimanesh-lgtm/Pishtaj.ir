@@ -46,5 +46,29 @@
     "date": "2026-09-20",
     "reason": "Existing radar level page SEO improvement; shared header/footer unchanged.",
     "report": "docs/existing-radar-seo-2026-09-20.md"
+  },
+  "knowledge-center/index.html": {
+    "sha256": "b89f31cf8fcd2966b724b6dc8c7273bdeabcf46840eacc76e96a81b6f08f077a",
+    "date": "2026-12-07",
+    "reason": "v34.39.86 refineries piping KC article: added a link to the new guide so it is not orphaned; shared header/footer unchanged.",
+    "report": "docs/kc-refineries-piping-page-2026-12-07.md"
+  },
+  "knowledge-center/kc-oil-refinery-equipment.html": {
+    "sha256": "aeb1d98081bb50ae1fdb3010e3c6ae29aec760b3cc578becd85653cf5605810c",
+    "date": "2026-12-07",
+    "reason": "v34.39.86 refineries piping KC article: added a link to the new guide so it is not orphaned; shared header/footer unchanged.",
+    "report": "docs/kc-refineries-piping-page-2026-12-07.md"
+  },
+  "knowledge-center/kc-refinery-distillation-column-tray-design.html": {
+    "sha256": "c0cd653c269aff3d9c3914fb9dae8ce86fb0abb6eb7d85e0ff14f968f228208e",
+    "date": "2026-12-07",
+    "reason": "v34.39.86 refineries piping KC article: added a link to the new guide so it is not orphaned; shared header/footer unchanged.",
+    "report": "docs/kc-refineries-piping-page-2026-12-07.md"
+  },
+  "suppliers/refinery-supplier.html": {
+    "sha256": "595da8b4cbabe782d775edc4ad2eb27d8dcf479545a84fccda2804847d0ceaaf",
+    "date": "2026-12-07",
+    "reason": "v34.39.86 refineries piping KC article: added a link to the new guide so it is not orphaned; shared header/footer unchanged.",
+    "report": "docs/kc-refineries-piping-page-2026-12-07.md"
   }
 }

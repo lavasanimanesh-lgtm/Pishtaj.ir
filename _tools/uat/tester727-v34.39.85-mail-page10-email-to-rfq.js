@@ -117,13 +117,17 @@ T('A18 سرور همچنان فقط پیشوند rfqatt/ را می‌پذیرد 
   /const SD_RFQ_ROLES = \['admin', 'chairman', 'ceo', 'commercial', 'sales', 'buyer', 'accountant'\]/.test(PHP_SALES) &&
   /\$allowedCategories = \['inq', 'ds', 'img', 'dwg', 'oth', 'cat'\]/.test(PHP_SALES));
 
-T('A19 نسخه هم‌تراز است (index/sw/cms/VERSION = 34.39.85)',
-  /mail\.js\?v=34\.39\.85/.test(INDEX) &&
-  /window\.PTF_CRM_RELEASE = 'v34\.39\.85'/.test(INDEX) &&
-  /var ASSET_VERSION = '34\.39\.85';/.test(SW) &&
-  /var CACHE = 'ptf-crm-v34\.39\.85';/.test(SW) &&
-  /window\.PTF_CMS_JS_VER = 'v34\.39\.85';/.test(CMS) &&
-  VERSION.crm_version === 'v34.39.85');
+/* v34.39.86: این چک از این پس دینامیک است — نسخه از خود VERSION.json خوانده می‌شود
+   تا هر بامپ بعدی، این تستر را نشکند (قبلاً نسخه سخت‌کد بود). */
+var CURV = String(VERSION.crm_version || '').replace(/^v/, '');
+var CURV_RE = CURV.replace(/\./g, '\\.');
+T('A19 نسخه هم‌تراز است (index/sw/cms/VERSION = ' + CURV + ')',
+  new RegExp('mail\\.js\\?v=' + CURV_RE).test(INDEX) &&
+  new RegExp("window\\.PTF_CRM_RELEASE = 'v" + CURV_RE + "'").test(INDEX) &&
+  new RegExp("var ASSET_VERSION = '" + CURV_RE + "';").test(SW) &&
+  new RegExp("var CACHE = 'ptf-crm-v" + CURV_RE + "'").test(SW) &&
+  new RegExp("window\\.PTF_CMS_JS_VER = 'v" + CURV_RE + "';").test(CMS) &&
+  !!CURV);
 
 T('A20 مسیر دوم نیز موجود است: افزودن پیوست‌های ایمیل به یک درخواستِ ثبت‌شده',
   /window\.mailAttachToExistingRfq = function/.test(MAIL) &&

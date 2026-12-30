@@ -21,7 +21,7 @@ function load_counters($file){
  if(!isset($counters['yearSeq'])) $counters['yearSeq']=[];
  $data_dir = __DIR__ . '/../crm/data';
   $keys_map=['CUST'=>'ptf_crm_customers','SUP'=>'ptf_crm_suppliers','P'=>'ptf_crm_products','RFQ'=>'ptf_crm_rfqs','IQI'=>'ptf_crm_inqitems','LEAD'=>'ptf_crm_leads','OPX'=>'ptf_crm_opex','COM'=>'ptf_crm_commission_records','COMPAY'=>'ptf_crm_commission_records',
-    /* ═══ v34.39.85 (PETTY-CODE-UNIQUENESS — رفع باگ موجودی حساب تندا؇) ═══
+    /* ═══ v34.39.86 (PETTY-CODE-UNIQUENESS — رفع باگ موجودی حساب تندا؇) ═══
        PTX/PTY/PPR را هم در اسکنِ داده واقعی سرور قرار می‌دهیم، تا شمارندهٔ server
        هرگز از maxِ `cd`های واقعیِ آرایه‌های تندا؇ عقب نرود (در صورت از دست رفتن
        یا resetِ فایل counters). بدون این، reserve دوباره PTX-1001 می‌داد و کد تکراری
