@@ -17,7 +17,7 @@ var financeWriteGuardSource = fs.readFileSync('crm/finance-write-guard.js', 'utf
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
 
 function codegenRuntimeChecks() {
-  /* v34.39.84: PTX/PTY/PPR هم‌اکنون در لیست رزرو سرور codegen قرار دارند
+  /* v34.39.85: PTX/PTY/PPR هم‌اکنون در لیست رزرو سرور codegen قرار دارند
      (PETTY-CODE-UNIQUENESS) — sandbox باید آن‌ها را هم در pool داشته باشد تا boot
      reserve/fetch تحریک نکند (چکِ «OPX generation must not trigger a server refill»). */
   var common = ['CUST','SUP','P','RFQ','IQI','LEAD','CHQ','INV','PAY','CMP','TO','CO','PTX','PTY','PPR'];
