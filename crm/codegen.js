@@ -229,7 +229,7 @@ function legacyMaxNext(prefix, year){
       'OPX':'ptf_crm_opex','COM':'ptf_crm_commission_records','COMPAY':'ptf_crm_commission_records',
       'CHQ':'ptf_crm_cheques','INV':'ptf_crm_invoices','PAY':'ptf_crm_payables',
       'CMP':'ptf_crm_buycmp','TO':'ptf_crm_offers','CO':'ptf_crm_offers','TC':'ptf_crm_offers',
-      /* ═══ v34.39.85 (PETTY-CODE-UNIQUENESS — رفع باگ موجودی حساب تنsjoner) ═══
+      /* ═══ v34.39.86 (PETTY-CODE-UNIQUENESS — رفع باگ موجودی حساب تنsjoner) ═══
          ریشه: پیشوندهای PTX (تراکنش‌های تنsjoner)، PTY (رکوردهای هزینه تنsjoner) و
          PPR (دوره‌های تنsjoner) در keyMap نبودند. نتیجهٔ آن، نامحدود بودن
          شمارندهٔ `cd` به `window._ptfCodeSeq` محلیِ در-حافظه‌ای (که با هر ریفرش
@@ -372,7 +372,7 @@ window.ptfCodegenBoot = function(){
     var pool=getPool();
     var need={};
     var common=['CUST','SUP','P','RFQ','IQI','LEAD','CHQ','INV','PAY','CMP','TO','CO',
-      /* ═══ v34.39.85 (PETTY-CODE-UNIQUENESS): تراکنش/هزینه/دوره تنsjoner از pool سرور
+      /* ═══ v34.39.86 (PETTY-CODE-UNIQUENESS): تراکنش/هزینه/دوره تنsjoner از pool سرور
          نیز reserved می‌شوند تا شمارندهٔ `cd` در تمام دستگاه‌ها یکسان و تکراری نباشد
          (قیمتِ pool، شمارندهٔ واحدِ سرور است که فقط جلو می‌رود). بدون این، دو دستگاه
          ممکن است برای تراکنش‌های مجزا یک `cd` تولید کنند و موجودی حساب خراب شود. */

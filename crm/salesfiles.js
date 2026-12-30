@@ -1367,6 +1367,8 @@
     var h = '<div id="sfDrawer-' + escP(r.cd) + '" style="padding:4px 14px 12px;border-top:1px solid var(--brd)">' + sfFinancialStrip(r, d) +
       '<div role="tablist" aria-label="بخش‌های پرونده" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px">' +
       paneBtn('sum', '🧭 خلاصه') + paneBtn('docs', '📄 اسناد') + paneBtn('ops', '🧰 عملیات') + '</div>' +
+      /* v34.39.86 (CASE-STATUS-PDF): فرم وضعیت کامل پرونده — یک دکمه، سند A4 (خلاصه + جزئیات) */
+      '<div style="display:flex;justify-content:flex-end;margin:-4px 0 8px"><button type="button" class="bt bt-o" style="font-size:11.5px;padding:4px 10px;color:#0e7490;border-color:#a5f3fc" onclick="event.stopPropagation();sfCaseStatusPrint(\'' + ptfOnClickArg(r.cd) + '\')" title="فرم وضعیت پرونده — چاپ یا ذخیره PDF">🖨 فرم وضعیت پرونده</button></div>' +
       '<div data-sf-pane="docs" style="display:' + (pane === 'docs' ? '' : 'none') + '">';
     var KINDS = { TO: 'پیشنهاد فنی', CO: 'پیشنهاد مالی', TC: 'پیشنهاد فنی-مالی' };
     d.offers.forEach(function (o) {
@@ -2513,6 +2515,7 @@
       /* v34.38.14 (RESTORE): تایم‌لاین اصلی پرونده و وضعیت پیش از مختومه همراه آرشیو
          نگه داشته می‌شود تا «به جریان انداختن» از بایگانی، پرونده را با حافظهٔ کامل
          برگرداند (پیش از این تایم‌لاین با بایگانی برای همیشه از دست می‌رفت). */
+      dueISO: r.dueISO || '', dueFa: r.dueFa || '', /* v34.39.86 (CASE-STATUS-PDF): تحویل تعهدی باید در سند وضعیتِ بایگانی هم باشد */
       originTimeline: (r.timeline || []).slice(),
       origSt: r.st || 'open',
       t: faDateTime(),
@@ -2790,6 +2793,7 @@
       linkedOffers: Array.isArray(p.linkedOffers) ? p.linkedOffers.slice() : [],
       rootOfferId: p.rootOfferId || '',
       st: 'open',
+      dueISO: p.dueISO || '', dueFa: p.dueFa || '', /* v34.39.86 */
       t: p.t || faDateTime(),
       by: who,
       createdAt: isoNow,

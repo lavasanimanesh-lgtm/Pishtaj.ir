@@ -1,5 +1,5 @@
 /* =====================================================================
-   PTF CRM — mail.js — v34.39.85 (MAIL-PANEL)
+   PTF CRM — mail.js — v34.39.86 (MAIL-PANEL)
    پنل «📥 ایمیل شرکت»: دیدن و فرستادن ایمیل شرکت مستقیم داخل CRM،
    به‌جای ست‌کردن ایمیل روی Outlook هر سیستم.
    - فرانت فقط با api/mail.php حرف می‌زند؛ رمز صندوق هرگز به مرورگر نمی‌آید.
@@ -9,7 +9,7 @@
    تنظیمات: api/mail-config.sample.php → mail-config.php (خارج از webroot)
    راهنما: CRM-MAIL-PANEL-SETUP-FA.md
 
-   v34.39.85 (MAIL-PAGE-10 + MAIL-TO-RFQ — دستور کارفرما):
+   v34.39.86 (MAIL-PAGE-10 + MAIL-TO-RFQ — دستور کارفرما):
      ① فهرست ایمیل فقط ۱۰ ایمیل در هر صفحه نشان داده می‌شود و بقیه با
         «صفحه‌شماره» در پایین فهرست در دسترس‌اند (قبلاً ۳۰ تایی و فقط
         دو دکمهٔ جدیدتر/قدیمی‌تر بود). عدد صفحه فقط سمت مرورگر است؛
@@ -31,7 +31,7 @@
   var _msgs = [];
   var _total = 0;
   var _offset = 0;
-  /* v34.39.85 (MAIL-PAGE-10): اندازهٔ صفحه = ۱۰ ایمیل (دستور کارفرما: «فقط ۱۰ ایمیل
+  /* v34.39.86 (MAIL-PAGE-10): اندازهٔ صفحه = ۱۰ ایمیل (دستور کارفرما: «فقط ۱۰ ایمیل
      اخیر در فهرست، بقیه در صفحات دیگر»). سمت سرور سقف ۵۰ است و offset را می‌پذیرد،
      پس این تنها تغییر لازم برای صفحه‌بندی است. */
   var _pageSize = 10;
@@ -44,7 +44,7 @@
   var _statusDetail = '';
   var _serverAllowed = false; /* نتیجهٔ پروب status برای نقش‌های غیرارشد */
 
-  /* ═══ v34.39.85 (MAIL-TO-RFQ): پیوند «ایمیل → درخواست» ═══
+  /* ═══ v34.39.86 (MAIL-TO-RFQ): پیوند «ایمیل → درخواست» ═══
      هر تبدیل با کلید account|folder|uid در localStorage همین دستگاه ذخیره می‌شود تا
      در فهرست و خوانندهٔ ایمیل نشان «↳ درخواست RFQ-…» ظاهر شود و کاربر بداند این
      ایمیل قبلاً به درخواست تبدیل شده است (از تبدیل دوباره جلوگیری نمی‌کنیم؛ فقط
@@ -294,7 +294,7 @@
     });
   }
 
-  /* v34.39.85 (MAIL-PAGE-10): شمارهٔ صفحه‌های فهرست.
+  /* v34.39.86 (MAIL-PAGE-10): شمارهٔ صفحه‌های فهرست.
      قاعده: همیشه صفحهٔ اول و آخر + دو صفحهٔ اطراف صفحهٔ جاری، و «…» برای فاصله.
      خروجی HTML آمادهٔ درج در نوار پایین فهرست است. */
   function mailPageCount(totalOverride) {
@@ -330,7 +330,7 @@
     } else {
       setHtml('mailListBox', _msgs.map(function (m) {
         var sel = (m.uid === _selUid);
-        /* v34.39.85: نشان «تبدیل‌شده به درخواست» روی ردیف فهرست */
+        /* v34.39.86: نشان «تبدیل‌شده به درخواست» روی ردیف فهرست */
         var lnk = _linkMap[mailLinkKey(m.uid)] || null;
         return '<div onclick="mailOpenUid(' + m.uid + ')" style="display:flex;gap:10px;align-items:flex-start;padding:10px 8px;border-bottom:1px solid var(--brd);cursor:pointer;border-radius:8px;background:' + (sel ? '#fff7ed' : 'transparent') + '" onmouseover="this.style.background=\'#f8fafc\'" onmouseout="this.style.background=\'' + (sel ? '#fff7ed' : 'transparent') + '\'">' +
           '<span style="flex:0 0 auto;margin-top:3px;width:9px;height:9px;border-radius:50%;background:' + (m.seen ? '#e2e8f0' : '#ef4b1a') + '" title="' + (m.seen ? 'خوانده‌شده' : 'خوانده‌نشده') + '"></span>' +
@@ -406,7 +406,7 @@
         '<button class="bt bt-o" style="font-size:12px" onclick="mailToggleSeen(false)">✉️ خوانده‌نشده کن</button>' +
         '<button class="bt bt-o" style="font-size:12px;color:#dc2626" onclick="mailDeleteCurrent()">🗑️ حذف (زباله‌دان)</button>' +
         '</div>' +
-        /* v34.39.85 (MAIL-TO-RFQ): دو مسیر — ساخت درخواست جدید از این ایمیل، یا
+        /* v34.39.86 (MAIL-TO-RFQ): دو مسیر — ساخت درخواست جدید از این ایمیل، یا
            افزودن پیوست‌های همین ایمیل به یک درخواست ثبت‌شده. */
         (mailBtnAllowed()
           ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;border-top:1px dashed var(--brd);padding-top:9px">' +
@@ -466,7 +466,7 @@
   };
 
   /* ═══════════════════════════════════════════════════════════════════
-     v34.39.85 (MAIL-TO-RFQ) — «ثبت درخواست از ایمیل» + انتقال پیوست‌ها
+     v34.39.86 (MAIL-TO-RFQ) — «ثبت درخواست از ایمیل» + انتقال پیوست‌ها
      ───────────────────────────────────────────────────────────────────
      چرا این‌طور پیاده شد (بدون هیچ تغییر در سرور):
        ① رکورد درخواست با همان قرارداد «ثبت درخواست جدید» ساخته می‌شود
@@ -1440,7 +1440,7 @@
     _offset = next;
     loadList(false);
   };
-  /* v34.39.85 (MAIL-PAGE-10): پرش مستقیم به شمارهٔ صفحه از نوار صفحه‌شماره */
+  /* v34.39.86 (MAIL-PAGE-10): پرش مستقیم به شمارهٔ صفحه از نوار صفحه‌شماره */
   window.mailGoPage = function (page) {
     var pages = mailPageCount();
     var p = Math.max(1, Math.min(pages, parseInt(page, 10) || 1));

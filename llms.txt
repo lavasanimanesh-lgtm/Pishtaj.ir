@@ -86,6 +86,7 @@
 ## منابع مرجع مهندسی و مقایسه‌های فنی
 
 - [مرکز دانش مهندسی (۴۰۰+ راهنمای استاندارد ASME/API/ASTM/IEC)](https://pishtaj.ir/knowledge-center/)
+- [لوله و متریال تخصصی پالایشگاهی — استاندارد، بازرسی و خرید](https://pishtaj.ir/knowledge-center/specialized-pipes-and-materials-for-refineries.html)
 - [مقایسه‌های مهندسی و تطبیق استانداردها](https://pishtaj.ir/comparisons/)
 - [وبلاگ تخصصی زنجیره تامین و خرید پروژه‌ای](https://pishtaj.ir/blog/)
 - [نسخه انگلیسی (English EPC Portal)](https://pishtaj.ir/en/)
