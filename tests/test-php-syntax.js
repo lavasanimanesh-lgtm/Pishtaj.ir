@@ -8,7 +8,7 @@ const { test } = require('./lib/assert');
 const { ROOT } = require('./lib/crm-env');
 
 const ENGINE = new parser({ parser: { extractDoc: true, php7: true }, ast: { withPositions: true } });
-const FILES = ['api/rfq-notify-lib.php', 'api/crm.php'];
+const FILES = ['api/rfq-notify-lib.php', 'api/crm.php', 'api/notify-bot.php', 'api/codegen.php', 'api/storage-lib.php', 'api/storage.php'];
 
 test('۰-د-۱) قرارداد «خارج از حوزه» در موتور سروری وجود دارد', () => {
   const src = fs.readFileSync(path.join(ROOT, 'api/rfq-notify-lib.php'), 'utf8');

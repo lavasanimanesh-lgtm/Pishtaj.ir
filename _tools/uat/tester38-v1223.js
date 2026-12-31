@@ -28,7 +28,7 @@ T('ابری: کلید ثابت جایگزین‌شونده (بدون uniqid ان
 T('نام بک‌آپ ابری فقط ۲ کلید مجاز', stphp.indexOf('crm-backup-(latest|monthly)') > -1);
 T('هرس ابری backup_prune (حذف انباشت قدیمی)', stphp.indexOf("case 'backup_prune'") > -1 && stphp.indexOf('in_array($k, $keep, true)') > -1);
 T('backup_prune در فهرست اکشن‌های حساس', stphp.indexOf("'backup_prune']") > -1);
-T('save_backup بعد از آپلود موفق هرس را صدا می‌زند', crmphp.indexOf('backup_prune') > -1);
+T('پس از آپلود موفق، هرس با فهرست کامل و محدوده امن انجام می‌شود', crmphp.indexOf('ptf_storage_list_objects') > -1 && crmphp.indexOf("empty($list['truncated'])") > -1 && crmphp.indexOf("strpos($key, 'backups/') !== 0") > -1);
 T('get_backup فایل gz را شفاف باز می‌کند', crmphp.indexOf('readgzfile($f)') > -1);
 T('get_backup نام‌های weekly/monthly را می‌پذیرد', crmphp.indexOf('weekly-latest|monthly-latest') > -1);
 T('list_backups فایل‌های gz را هم می‌بیند', crmphp.indexOf("glob($bdir . '/*.json.gz')") > -1);

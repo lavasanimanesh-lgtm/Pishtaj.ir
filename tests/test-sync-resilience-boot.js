@@ -12,21 +12,25 @@ const { execFileSync } = require('child_process');
 const { test, ok, eq } = require('./lib/assert');
 
 const CHILD = path.join(__dirname, 'lib', 'sync-boot-child.js');
+const AUTH_CHILD = path.join(__dirname, 'lib', 'sync-auth-boot-child.js');
 
-function runBoot() {
+function runChild(child) {
   let out = '';
   try {
-    out = execFileSync(process.execPath, [CHILD], { encoding: 'utf8', timeout: 240000, stdio: ['ignore', 'pipe', 'pipe'] });
+    out = execFileSync(process.execPath, [child], { encoding: 'utf8', timeout: 240000, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e) {
     out = String((e && e.stdout) || '') || '';
     const line0 = out.trim().split('\n').filter((l) => l.trim().charAt(0) === '{').pop();
-    if (!line0) throw new Error('بوت اپ اجرا نشد: ' + ((e && e.message) || e));
+    if (!line0) throw new Error('سناریوی بوت اجرا نشد: ' + ((e && e.message) || e));
     return JSON.parse(line0);
   }
   const line = out.trim().split('\n').filter((l) => l.trim().charAt(0) === '{').pop();
   if (!line) throw new Error('خروجی بوت قابل خواندن نبود: ' + out.slice(0, 300));
   return JSON.parse(line);
 }
+
+function runBoot() { return runChild(CHILD); }
+function runAuthBoot() { return runChild(AUTH_CHILD); }
 
 test('۹-الف) تایم‌اوت، نگهبان قفل و کورسور در بوت واقعی اپ (شبکهٔ کنترل‌شده)', () => {
   const res = runBoot();
@@ -61,6 +65,14 @@ test('۹-الف) تایم‌اوت، نگهبان قفل و کورسور در ب
   /* کلاس‌بندی پاسخ در همان صفحه (نه فقط در محیط تست) */
   const cls = get('classifier wired into real page');
   ok(cls.ok && String(cls.detail).indexOf('empty_array_shield') > -1, 'کلاس‌بندی «رد بی‌ضرر» در صفحهٔ واقعی');
+});
+
+test('۹-ب) نشست بدون توکن، readiness کاذب و retry ناموفق نمی‌سازد', () => {
+  const res = runAuthBoot();
+  ok(res.ok, 'bootstrapped/snapshotReady باید پس از شکست auth false بمانند: ' + JSON.stringify(res));
+  eq(res.bootstrapped, false, 'bootstrapped در شکست auth');
+  eq(res.snapshotReady, false, 'snapshotReady در شکست auth');
+  ok(res.bootstrapAttempt > 0, ' retry شکست auth ثبت و برنامه‌ریزی شده است');
 });
 
 module.exports = {};

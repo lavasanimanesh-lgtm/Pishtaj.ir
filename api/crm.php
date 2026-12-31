@@ -1,15 +1,7 @@
 <?php
-// Clean up any remaining numerical kc files on the server (v33.2.0)
-// v34.0.6-alpha (بدهی فنی #۲ در ارزیابی): این یک عملیات یک‌بارِ مهاجرت بود ولی در هر
-// ریکوئست روی تمامِ pathها glob+unlink اجرا می‌شد. حالا فقط یک‌بار اجرا و سپس با
-// نشانگر (marker) علامت‌گذاری می‌شود تا I/O بیهودهٔ هر درخواست حذف شود.
-$kc_dir = __DIR__ . '/../knowledge-center';
-if (is_dir($kc_dir) && !file_exists($kc_dir . '/.kc-cleanup-done')) {
-    foreach (glob($kc_dir . '/kc-[0-9]*.html') as $f) {
-        @unlink($f);
-    }
-    @file_put_contents($kc_dir . '/.kc-cleanup-done', date('c'));
-}
+/* Numerical knowledge-center cleanup is deliberately not run during HTTP requests.
+   A migration that deletes files must be an explicit, audited CLI/deployment step;
+   running glob+unlink before authentication could delete content on the first request. */
 
 // API سامانه مدیریت یکپارچه استعلامات (CRM API) — نسخه اسپرینت ۶۹
 // پل ارتباطی سایت ↔ CRM: ثبت تامین‌کننده/استعلام از سایت + رهگیری + رویدادهای لحظه‌ای
@@ -1631,15 +1623,33 @@ function sync_key_write($sdir, $k, $v, $rev = 0) {
     return $okFile;
 }
 
+/* Counts are derived from the actual backup payload, never trusted from a client. */
+function ptf_backup_counts($data) {
+    $counts = [];
+    if (!is_array($data)) return $counts;
+    foreach ($data as $key => $value) {
+        $decoded = is_array($value) ? $value : json_decode((string)$value, true);
+        $counts[$key] = is_array($decoded) ? count($decoded) : 1;
+    }
+    return $counts;
+}
+
 /* ===== v33.16.0 (فاز ۲ بکاپ): چرخش بک‌آپ مشترک (سپر shrink + چرخش + آروان) =====
    هم برای بک‌آپ کامل (save_backup) و هم برای بک‌آپ دلتا (save_backup_delta) استفاده می‌شود. */
 function ptf_rotate_backup($bdir, $raw, $j) {
+    if (is_array($j['data'] ?? null)) {
+        $j['counts'] = ptf_backup_counts($j['data']);
+        $normalized = json_encode($j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (is_string($normalized)) $raw = $normalized;
+    }
     $canGz = function_exists('gzencode');
     $blob = $canGz ? gzencode($raw, 6) : $raw;
     $ext  = $canGz ? '.json.gz' : '.json';
     /* v15.0 (US-384 — سپر بک‌آپ): اگر شمار رکوردهای کلیدهای حیاتی نسبت به بک‌آپ موجود
        >۵۰٪ افت کرده باشد، نسخه جدید «قرنطینه» می‌شود و چرخشی‌ها دست نمی‌خورند. */
-    $allow_shrink = !empty($j['allow_shrink']);
+    /* The shrink safeguard is server-authoritative. A backup writer must not be
+       able to disable it by adding allow_shrink to the request payload. */
+    $allow_shrink = false;
     $suspect = [];
     if (!$allow_shrink) {
         $exF = null;
@@ -1647,17 +1657,24 @@ function ptf_rotate_backup($bdir, $raw, $j) {
         if ($exF) {
             $exRaw = (substr($exF, -3) === '.gz' && function_exists('gzdecode')) ? @gzdecode(@file_get_contents($exF)) : @file_get_contents($exF);
             $ex = $exRaw ? json_decode($exRaw, true) : null;
-            $exC = is_array($ex['counts'] ?? null) ? $ex['counts'] : [];
-            $newC = is_array($j['counts'] ?? null) ? $j['counts'] : [];
-            /* v34.38.12: فهرست دستیِ ۸ کلیدی، ptf_crm_rfqsmart را نمی‌پایید و افت ۶۸→۱
-               بدون قرنطینه در همهٔ بک‌آپ‌های چرخشی نشست. حالا هر مجموعه‌ای که در بک‌آپ
-               قبلی شمارش دارد پایش می‌شود (کلیدهای جدید خودکار پوشش داده می‌شوند). */
-            $guardKeys = [];
-            foreach (array_keys($exC) as $gk) if (is_string($gk) && strpos($gk, 'ptf_crm_') === 0) $guardKeys[$gk] = true;
-            foreach (['ptf_crm_customers','ptf_crm_rfqs','ptf_crm_offers','ptf_crm_suppliers','ptf_crm_products','ptf_crm_invoices','ptf_crm_deals','ptf_crm_projects'] as $gk) $guardKeys[$gk] = true;
-            foreach (array_keys($guardKeys) as $gk) {
-                $pv = (int)($exC[$gk] ?? 0); $nv = (int)($newC[$gk] ?? 0);
-                if ($pv >= 4 && $nv < $pv / 2) $suspect[] = $gk;
+            if (!is_array($ex) || !is_array($ex['data'] ?? null)) {
+                /* An unreadable previous snapshot is not a reason to overwrite
+                   the only copy. Quarantine the new candidate for inspection. */
+                $suspect[] = 'previous_backup_invalid';
+            } else {
+                /* Recalculate both sides from stored data; forged counts cannot hide a drop. */
+                $exC = ptf_backup_counts($ex['data']);
+                $newC = ptf_backup_counts($j['data'] ?? []);
+                /* v34.38.12: فهرست دستیِ ۸ کلیدی، ptf_crm_rfqsmart را نمی‌پایید و افت ۶۸→۱
+                   بدون قرنطینه در همهٔ بک‌آپ‌های چرخشی نشست. حالا هر مجموعه‌ای که در بک‌آپ
+                   قبلی شمارش دارد پایش می‌شود (کلیدهای جدید خودکار پوشش داده می‌شوند). */
+                $guardKeys = [];
+                foreach (array_keys($exC) as $gk) if (is_string($gk) && strpos($gk, 'ptf_crm_') === 0) $guardKeys[$gk] = true;
+                foreach (['ptf_crm_customers','ptf_crm_rfqs','ptf_crm_offers','ptf_crm_suppliers','ptf_crm_products','ptf_crm_invoices','ptf_crm_deals','ptf_crm_projects'] as $gk) $guardKeys[$gk] = true;
+                foreach (array_keys($guardKeys) as $gk) {
+                    $pv = (int)($exC[$gk] ?? 0); $nv = (int)($newC[$gk] ?? 0);
+                    if ($pv >= 4 && $nv < $pv / 2) $suspect[] = $gk;
+                }
             }
         }
     }
@@ -1682,36 +1699,68 @@ function ptf_rotate_backup($bdir, $raw, $j) {
     $isNewMonth = !file_exists($mo) || date('Y-m', filemtime($mo)) !== date('Y-m');
     if ($isNewMonth) file_put_contents($mo, $blob, LOCK_EX);
     // آپلود ابری با کلید ثابت + هرس
+    /* Upload directly with the server-side S3 credentials. Calling storage.php
+       over HTTP would require a user token and a Host-derived URL; neither is
+       safe or reliable for a scheduled/server-to-server backup job. */
     $arvan = 'local-only';
-    $storage = __DIR__ . '/storage.php';
-    if (file_exists($storage)) {
-        $base = (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . dirname($_SERVER['SCRIPT_NAME'] ?? '/api/x') . '/storage.php';
-        $upload = function ($name, $body) use ($base) {
-            $ch = curl_init($base . '?action=presign_put_backup');
-            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 8,
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                CURLOPT_POSTFIELDS => json_encode(['name' => $name])]);
-            $pr = json_decode(curl_exec($ch) ?: '', true);
-            curl_close($ch);
-            if (!$pr || empty($pr['ok']) || empty($pr['url'])) return false;
-            $ch2 = curl_init($pr['url']);
-            curl_setopt_array($ch2, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => 'PUT', CURLOPT_TIMEOUT => 30, CURLOPT_POSTFIELDS => $body]);
-            curl_exec($ch2);
-            $code = curl_getinfo($ch2, CURLINFO_HTTP_CODE);
-            curl_close($ch2);
-            return $code >= 200 && $code < 300;
-        };
-        if ($upload('crm-backup-latest' . $ext, $blob)) $arvan = 'arvan';
-        if ($arvan === 'arvan' && $isNewMonth) $upload('crm-backup-monthly' . $ext, $blob);
-        if ($arvan === 'arvan') {
-            $ch3 = curl_init($base . '?action=backup_prune');
-            curl_setopt_array($ch3, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 15,
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POSTFIELDS => '{}']);
-            curl_exec($ch3);
-            curl_close($ch3);
+    $cloud = ['configured' => false, 'ok' => true, 'uploads' => [], 'prune' => ['ok' => true, 'deleted' => 0, 'failed' => 0]];
+    $cloudConfigured = (bool)ptf_storage_normalize_cfg(ptf_storage_load_cfg());
+    $cloud['configured'] = $cloudConfigured;
+    $latestName = 'crm-backup-latest' . $ext;
+    $monthlyName = 'crm-backup-monthly' . $ext;
+    if ($cloudConfigured) {
+        $put = ptf_storage_put_string($blob, 'backups/' . $latestName);
+        $cloud['uploads']['latest'] = ['ok' => !empty($put['ok']), 'http' => (int)($put['code'] ?? $put['http'] ?? 0), 'error' => $put['error'] ?? ''];
+        if (!empty($put['ok'])) {
+            $arvan = 'arvan';
+            if ($isNewMonth) {
+                $monthlyPut = ptf_storage_put_string($blob, 'backups/' . $monthlyName);
+                $cloud['uploads']['monthly'] = ['ok' => !empty($monthlyPut['ok']), 'http' => (int)($monthlyPut['code'] ?? $monthlyPut['http'] ?? 0), 'error' => $monthlyPut['error'] ?? ''];
+                /* Never delete the previous monthly object when its replacement
+                   was not uploaded. Pruning is only safe after every required
+                   upload has succeeded. */
+                $cloud['ok'] = !empty($monthlyPut['ok']);
+            }
+            if (!empty($cloud['ok'])) {
+                $list = ptf_storage_list_objects('backups/');
+                if (empty($list['ok']) || !empty($list['truncated'])) {
+                    $cloud['ok'] = false;
+                    $cloud['prune']['ok'] = false;
+                    $cloud['prune']['error'] = $list['error'] ?? 'فهرست فضای ابری ناقص است';
+                } else {
+                    $keep = ['backups/crm-backup-latest.json.gz', 'backups/crm-backup-monthly.json.gz',
+                             'backups/crm-backup-latest.json', 'backups/crm-backup-monthly.json'];
+                    foreach ($list['objects'] as $object) {
+                        $key = (string)($object['key'] ?? '');
+                        if (strpos($key, 'backups/') !== 0 || in_array($key, $keep, true)) continue;
+                        $deleted = ptf_storage_delete_object($key);
+                        if (!empty($deleted['ok'])) $cloud['prune']['deleted']++;
+                        else {
+                            $cloud['prune']['failed']++;
+                            $cloud['prune']['ok'] = false;
+                            $cloud['prune']['error'] = $deleted['error'] ?? ('حذف ' . $key . ' ناموفق بود');
+                        }
+                    }
+                    $cloud['ok'] = empty($cloud['prune']['failed']);
+                }
+            }
+        } else {
+            $cloud['ok'] = false;
         }
     }
-    return ['ok' => true, 'mode' => $arvan, 't' => date('Y-m-d H:i:s')];
+    $result = ['ok' => true, 'mode' => $arvan, 't' => date('Y-m-d H:i:s'), 'cloud' => $cloud];
+    if ($cloudConfigured && empty($cloud['ok'])) {
+        /* The local hourly/daily copies are already safely written. Do not
+           report the requested server+cloud backup as successful, and do not
+           mark delta keys as sent in the browser. */
+        $result['ok'] = false;
+        $result['error'] = 'بک‌آپ محلی ثبت شد، اما عملیات فضای ابری کامل نشد';
+        if (!empty($cloud['prune']['error'])) $result['error'] .= '؛ ' . $cloud['prune']['error'];
+        elseif (!empty($cloud['uploads']['monthly']['error'])) $result['error'] .= '؛ ' . $cloud['uploads']['monthly']['error'];
+        elseif (!empty($cloud['uploads']['latest']['error'])) $result['error'] .= '؛ ' . $cloud['uploads']['latest']['error'];
+        http_response_code(502);
+    }
+    return $result;
 }
 
 /* ═══ v34.39.79 (USER-DELETE-GHOST-001 — «کاربر حذف‌شده بازمی‌گردد») ═══
@@ -2994,6 +3043,7 @@ switch($action) {
     // ===== US-146: بک‌آپ خودکار ساعتی (ذخیره سروری + تلاش آپلود آروان) =====
     case 'save_backup':
         verify_request();
+        role_guard('users_write'); // فقط نقش‌های مدیریتی مجاز به جایگزینی بک‌آپ‌اند
         $raw = file_get_contents('php://input');
         if (strlen($raw) > 50 * 1048576) { echo json_encode(['ok' => false, 'error' => 'حجم بک‌آپ بیش از حد']); break; }
         $j = json_decode($raw, true);
@@ -3008,6 +3058,7 @@ switch($action) {
         /* v33.16.0 (فاز ۲ بکاپ): دریافت فقط کلیدهای تغییرکرده و ادغام با آخرین بکاپ کامل —
            حجم ارسال و زمان پردازش به‌شدت کاهش می‌یابد؛ فایل نهایی همچنان کامل است. */
         verify_request();
+        role_guard('users_write'); // دلتا نیز می‌تواند آخرین بک‌آپ کامل را جایگزین کند
         $raw = file_get_contents('php://input');
         if (strlen($raw) > 30 * 1048576) { echo json_encode(['ok' => false, 'error' => 'حجم دلتا بیش از حد']); break; }
         $j = json_decode($raw, true);
@@ -3024,9 +3075,8 @@ switch($action) {
         /* اپلای دلتا */
         foreach ($j['delta'] as $k => $v) { $ex['data'][$k] = $v; }
         if (!empty($j['removed']) && is_array($j['removed'])) { foreach ($j['removed'] as $k) { unset($ex['data'][$k]); } }
-        /* بازمحاسبه counts */
-        $ex['counts'] = [];
-        foreach ($ex['data'] as $k => $v) { $dd = json_decode((string)$v, true); $ex['counts'][$k] = is_array($dd) ? count($dd) : 1; }
+        /* بازمحاسبه counts از دادهٔ واقعی، نه از مقدار ارسالی کلاینت */
+        $ex['counts'] = ptf_backup_counts($ex['data']);
         $ex['t'] = date('Y-m-d H:i:s');
         if (!empty($j['tFa'])) $ex['tFa'] = $j['tFa'];
         if (!empty($j['by'])) $ex['by'] = $j['by'];
@@ -3039,6 +3089,7 @@ switch($action) {
 
     case 'list_backups':
         verify_request();
+        role_guard('users_write'); // فهرست بک‌آپ نیز بخشی از مدیریت بازیابی است
         $bdir = $data_dir . '/backups';
         $out = [];
         if (is_dir($bdir)) {
@@ -3236,7 +3287,14 @@ switch($action) {
         $massBlocked = []; /* v34.38.12 MASS-DELETE-SHIELD: کلید ⇒ گزارش حذف انبوهِ مسدودشده */
         $staleKept = []; /* v34.39.62 STALE-PUSH: کلید ⇒ شناسه‌هایی که push بدون base می‌خواست بی‌سنگ‌قبر حذف کند */
         $offersAdopted = []; /* v34.39.66 RIAL-COMPANION-ADOPT: کلید ⇒ شمارهٔ همراه‌هایی که مهر سرور گرفتند */
-        $allow_wipe = !empty($j['allow_wipe']); /* فقط مسیر Go-Live (US-377) این فلگ را می‌فرستد */
+        /* A client can never turn off the data-loss safeguards by setting this flag.
+           Only the two top administrative roles may explicitly request a wipe. */
+        $allow_wipe = !empty($j['allow_wipe']);
+        if ($allow_wipe && !in_array($client_role, ['admin','chairman'], true)) {
+            http_response_code(403);
+            echo json_encode(['ok'=>false,'error'=>'wipe_permission_denied'], JSON_UNESCAPED_UNICODE);
+            break;
+        }
         $restore = !empty($j['restore']); /* بازگردانی کامل سرور */
         if ($restore && !in_array($client_role, ['admin','chairman'], true)) { http_response_code(403); echo json_encode(['ok'=>false,'error'=>'restore_permission_denied']); break; }
         $base = (isset($j['base']) && is_array($j['base'])) ? $j['base'] : null; /* v15.0: نسخه‌ای که کلاینت از هر کلید می‌شناسد */
