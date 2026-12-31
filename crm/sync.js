@@ -2845,7 +2845,8 @@
         if (readyDone) return;
         readyDone = true;
         try { if (typeof window.ptfBootSplashReady === 'function') window.ptfBootSplashReady(res, degradedMsg); } catch (eSplashReady) {}
-        announceSnapshotReady(res);
+        /* نگهبان دوم در مرز اعلان: حتی فراخوانی آینده هم فقط پاسخ موفق pull را ready می‌کند. */
+        if (res && res.ok !== false) announceSnapshotReady(res);
       }
       /* v34.39.78 (AUTO-MIGRATE-BACKGROUND): «انتقال یک‌باره» دیگر پردهٔ ورود را
          نگه ندارد. پیش از این، هر کاربر/دستگاهِ همگرانشده تا پایان آپلود کاملِ
