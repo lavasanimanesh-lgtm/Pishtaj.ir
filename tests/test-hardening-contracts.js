@@ -62,4 +62,18 @@ test('P1: counter و کلاینت‌های CRM قرارداد احراز هوی�
   ok(backup.includes('canManageBackups'), 'هماهنگی نقش کلاینت بک‌آپ');
 });
 
+test('P1: deployment markers هستند، اما سایر text artifacts مسدود می‌مانند', () => {
+  const htaccess = read('.htaccess');
+  const match = htaccess.match(/<FilesMatch "([^"]+)"/);
+  ok(!!match, 'قاعدهٔ FilesMatch ریشه موجود است');
+  if (!match) return;
+  const rule = new RegExp(match[1]);
+  for (const name of ['__deploy__.txt', '__diag__.txt', 'manifest.json', 'robots.txt', 'llms.txt']) {
+    ok(!rule.test(name), name + ' باید برای عملیات/SEO قابل‌خواندن باشد');
+  }
+  for (const name of ['private.txt', 'backup.json', 'error_log.txt']) {
+    ok(rule.test(name), name + ' باید همچنان مسدود باشد');
+  }
+});
+
 module.exports = {};
