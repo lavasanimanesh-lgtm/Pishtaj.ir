@@ -7,7 +7,9 @@ ErrorDocument 404 /404.html
 # SEO: canonical supplier hub (legacy /tamin-tajhizat/ -> /suppliers/)
 RewriteRule ^tamin-tajhizat/?$ /suppliers/ [R=301,L]
 
-<FilesMatch "^(?!manifest\.json$).*\.(?:json|log|zip|gz|bak|sql|md)$">
+# Public SEO/IndexNow files are the only text exceptions; logs, CMS data and
+# other text artifacts must not be downloadable from the public webroot.
+<FilesMatch "^(?!(?:manifest\.json|robots\.txt|llms\.txt|f8a3c91e74d205b69e1c4a82d70f35b1\.txt)$).*\.(?:json|log|txt|zip|gz|bak|sql|md)$">
   Require all denied
 </FilesMatch>
 

@@ -24,7 +24,7 @@ T('سرور: send با مقصد شخصی (chat_id + app)', bot.indexOf("$pChat =
 T('کلاینت: اعلان شخصی (toUsers بدون toRoles) → فقط چت خود کاربر', ms.indexOf('personalOnly') > -1 && ms.indexOf("(opt.toUsers || []).length > 0 && (opt.toRoles || []).length === 0") > -1);
 T('اعلان شخصی هرگز به گروه نمی‌رود', ms.indexOf('ptfBotSendPersonal(txt, pr)') > -1);
 T('اعلان نقشی/مدیریتی → گروه (مثل قبل)', ms.indexOf('} else {') > -1 && ms.indexOf('ptfBotSend(txt);') > -1);
-T('UI جفت‌سازی: کد یکتا + بررسی', ms.indexOf('ptfBotPairStart') > -1 && ms.indexOf("'PTF-' + me.toUpperCase()") > -1 && ms.indexOf('ptfBotPairCheck') > -1);
+T('UI جفت‌سازی: کد تصادفی سرور + بررسی احرازشده', ms.indexOf('ptfBotPairStart') > -1 && ms.indexOf('action=pair_start') > -1 && ms.indexOf('ptfBotPairCheck') > -1 && ms.indexOf('action=pair&code=') > -1);
 T('ذخیره جفت‌ها + سینک بین دستگاه‌ها (settings)', ms.indexOf('ptf_bot_pairs') > -1 && ms.indexOf('st.botPairs = p2') > -1);
 T('پیام تایید اتصال به خود کاربر', ms.indexOf('اتصال چت شخصی شما به CRM') > -1);
 T('وضعیت اتصال در باکس تنظیمات', ms.indexOf('چت شخصی شما متصل است') > -1);

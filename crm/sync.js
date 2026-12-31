@@ -2780,21 +2780,11 @@
   /* ---------- مهاجرت اولیه: seed یا دریافت ---------- */
   function initialSync() {
     /* v34.5.2: یک رفت‌وبرگشت به‌جای data_rev + snapshot کامل.
-       pull با since=0 و krevs محلی: کلیدهای تازه فقط دلتا؛ سرور خالی (rev=0/fresh) → seed. */
-    if (!hasSyncToken()) {
-      retryPullAfterAuth(function (res) {
-        state.bootstrapped = true; window._ptfSyncBootstrapped = true;
-        /* خطای auth/network هرگز readiness کاذب تولید نمی‌کند. */
-        if (res && res.ok !== false) announceSnapshotReady(res);
-        /* v34.38.24 (INFLIGHT-JOURNAL): بازپخش فرمان‌های اتمیکِ نیمه‌کارهٔ نشست قبل —
-           «خواندم»/کارت‌هایی که mid-flight با هارد رفرش گم شده بودند (همان
-           idempotencyKey → WAL سرور اثر دوباره ندارد). */
-        try { if (typeof window.ptfSalesDomainReplayInflight === 'function') window.ptfSalesDomainReplayInflight(); } catch (eReplayB1) {}
-      }, true);
-      return;
-    }
+       pull با since=0 و krevs محلی: کلیدهای تازه فقط دلتا؛ سرور خالی (rev=0/fresh) → seed.
+       هر دو مسیر (token موجود و refresh-auth) باید همین handler را اجرا کنند:
+       readiness فقط بعد از پاسخ موفق pull اعلام می‌شود. */
     state.initialReconcile = true;
-    pullCheck(function (res) {
+    function onInitialSync(res) {
       if (!res || res.ok === false) {
         /* تا snapshot کامل موفق نشود bootstrapped/cursor معتبر اعلام نمی‌شوند؛
            polling دلتا نباید روی local snapshot ناقص سوار شود. */
@@ -2898,7 +2888,9 @@
         return;
       }
       if (Object.keys(state.dirty).length) schedulePush();
-    }, true);
+    }
+    if (!hasSyncToken()) retryPullAfterAuth(onInitialSync, true);
+    else pullCheck(onInitialSync, true);
   }
 
   /* ---------- شروع ---------- */

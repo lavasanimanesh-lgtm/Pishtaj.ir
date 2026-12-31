@@ -83,7 +83,7 @@ SECTION('US-146: بک‌آپ خودکار');
 T('اکشن save_backup سروری', apiCode.indexOf("case 'save_backup'") > -1);
 T('بک‌آپ ساعتی جایگزین (hourly-latest)', apiCode.indexOf('hourly-latest.json') > -1);
 T('نسخه روزانه چرخشی (US-282: ۳ روز اخیر)', apiCode.indexOf("'/daily-'") > -1 && apiCode.indexOf('count($files) - 3') > -1);
-T('تلاش آپلود آروان (presign→PUT، کلید ثابت US-282)', apiCode.indexOf('presign_put') > -1 && apiCode.indexOf("'crm-backup-latest'") > -1);
+T('آپلود ابری مستقیم سمت سرور با امضای S3 و کلید ثابت', apiCode.indexOf('ptf_storage_put_string') > -1 && apiCode.indexOf("'backups/' . $latestName") > -1);
 T('پوشه بک‌آپ محافظت‌شده', apiCode.indexOf("backups'") > -1);
 T('get_backup فقط ادمین/رییس + ضد path traversal', apiCode.indexOf("role_guard('users_write'); // فقط ادمین") > -1 && apiCode.indexOf('basename(') > -1 && apiCode.indexOf('hourly-latest|weekly-latest|monthly-latest|daily-') > -1);
 // کلاینت

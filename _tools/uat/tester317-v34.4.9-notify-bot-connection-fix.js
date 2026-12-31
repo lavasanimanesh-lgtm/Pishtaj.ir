@@ -38,7 +38,7 @@ T('پشتیبانی از هر سه اکشن status، send و pair',
   bot.indexOf("case 'status'") > -1 && bot.indexOf("case 'send'") > -1 && bot.indexOf("case 'pair'") > -1);
 T('پشتیبانی از API رسمی تلگرام و بله (tapi.bale.ai)',
   bot.indexOf('https://api.telegram.org/bot') > -1 && bot.indexOf('https://tapi.bale.ai/bot') > -1);
-T('کلاینت CRM مسیر تست اتصال بات را به درستی فراخوانی می‌کند',
-  ms.indexOf("fetch('../api/notify-bot.php?action=status')") > -1 && ms.indexOf('ptfBotStatus') > -1);
+T('کلاینت CRM مسیر تست اتصال بات احرازشده را به درستی فراخوانی می‌کند',
+  ms.indexOf("fetch('../api/notify-bot.php?action=status', { headers: ptfBotAuthHeaders(false) })") > -1 && ms.indexOf('ptfBotStatus') > -1);
 
 DONE('tester317-v34.4.9');

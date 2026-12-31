@@ -16,19 +16,19 @@ T('نوشتن روی نسخه جدیدتر رد می‌شود (Lost Update نا�
 T('نسخه فعلی سرور در پاسخ تعارض برمی‌گردد (برای ادغام)', php.indexOf('$conflictData[$k] = file_get_contents($cf);') > -1);
 T('krevs (نسخه per-key) در پاسخ push', php.indexOf("'krevs' => $krevs") > -1);
 T('سازگاری عقب‌رو: کلاینت قدیمی بدون base مثل قبل پذیرفته', php.indexOf('$base !== null && array_key_exists($k, $base)') > -1);
-T('فلگ restore سپر داده‌صفر را برای بازگردانی ادمین کنار می‌زند', php.indexOf("$restore = !empty($j['restore']);") > -1 && php.indexOf('if (!$allow_wipe && !$restore) {') > -1);
+T('فلگ restore سپر داده‌صفر را برای بازگردانی ادمین کنار می‌زند', php.indexOf("$restore = !empty($j['restore']);") > -1 && php.indexOf('restore_permission_denied') > -1 && php.indexOf('if (!$restore && !$allow_wipe && !$isSharedUnion)') > -1);
 T('مسیر Go-Live (allow_wipe) از چک تعارض معاف', php.indexOf('!$restore && !$allow_wipe && $base !== null') > -1);
 
 SECTION('کلاینت: گیت بوت + مبنای نسخه + ادغام تعارض');
 T('push تا پایان سینک اولیه ممنوع (ریشه دقیق کیس استادی)', sy.indexOf('bootstrapped') > -1 && sy.indexOf('if (!state.bootstrapped) { schedulePush(); return; }') > -1);
 T('initialSync: اول pull کامل بعد اجازه push', sy.indexOf('state.initialReconcile = true;') > -1 && sy.indexOf('state.bootstrapped = true; window._ptfSyncBootstrapped = true;') > -1);
-T('سرور خالی (seed) و حالت به‌روز → bootstrapped فوری', (sy.match(/state\.bootstrapped = true/g) || []).length >= 4);
-T('آفلاین/خطا → قفل نمی‌ماند (کار محلی آزاد)', /\.catch\(function \(\) \{ state\.bootstrapped = true;[^\n]*setSyncBadge\('offline'\);/.test(sy)); /* v16.7: فلگ عمومی BUG-018 به همین خط اضافه شد — چک معادل */
+T('bootstrapped فقط پس از pull موفق و در خطا fail-closed است', sy.indexOf('state.bootstrapped = true; window._ptfSyncBootstrapped = true;') > -1 && sy.indexOf('state.bootstrapped = false; window._ptfSyncBootstrapped = false;') > -1);
+T('خطای bootstrap retry پلکانی دارد و readiness کاذب نمی‌سازد', sy.indexOf('setTimeout(function () { if (!state.bootstrapped && !state.pushing && !state.pullRequesting) initialSync(); }, bootDelay);') > -1);
 T('krevs per-key در push ارسال می‌شود', sy.indexOf("body: JSON.stringify({ by: curSession().name, data: data, base: base })") > -1);
 /* v33.20.0 (آینهٔ خالدار): مبنای merge تعارضی از rd(k) می‌آید (حافظه/IDB → fallback localStorage) — معنای چک ثابت: مقدار فعلی این دستگاه با نسخه سرور ادغام می‌شود */
 T('پاسخ تعارض → ptfSmartMerge + ارسال مجدد (رکورد هیچ‌کس گم نمی‌شود)', sy.indexOf('d.conflicts || []') > -1 && /window\.ptfSmartMerge\(k, (localStorage\.getItem\(k\)|rd\(k\)), srvStr\)/.test(sy) && sy.indexOf("state.dirty[k] = true; /* نتیجه ادغام دوباره push می‌شود") > -1);
-T('کلیدهای موفق پاک، کلیدهای متعارض dirty می‌مانند', sy.indexOf('if (confl.indexOf(k) < 0) delete state.dirty[k];') > -1);
-T('krevs بعد از pull از meta سرور به‌روز می‌شود', sy.indexOf("mm[k].rev != null) km2[k] = +mm[k].rev || 0;") > -1);
+T('کلیدهای موفق فقط با ACK و همان نسخه محلی پاک می‌شوند', sy.indexOf('savedKeys.forEach(function (k)') > -1 && sy.indexOf('sameSyncJson(rd(k), submittedLocal[k])') > -1 && sy.indexOf('state.dirty[k] = true;') > -1);
+T('krevs بعد از pull با applyServerMeta و گارد نسخه کهنه به‌روز می‌شود', sy.indexOf('applyServerMeta(d.meta, d.rev);') > -1 && sy.indexOf('meta[k].rev == null') > -1 && sy.indexOf('gr < current') > -1);
 T('beacon خروج هم با base (بازنویسی هنگام بستن تب ناممکن)', sy.indexOf('navigator.sendBeacon') > -1 && sy.indexOf('data: data, base: bb') > -1);
 T('audit تعارض ثبت می‌شود', sy.indexOf('تعارض همزمانی سینک') > -1);
 
@@ -100,11 +100,12 @@ if (mMerge) {
 
 /* ============ ریشه ۲: مسموم شدن بک‌آپ چرخشی («بک‌آپ قبلی هم خراب بود») ============ */
 SECTION('سرور: سپر بک‌آپ — قرنطینه نسخه مشکوک');
-T('مقایسه counts کلیدهای حیاتی با hourly-latest موجود', php.indexOf("$allow_shrink = !empty($j['allow_shrink']);") > -1 && php.indexOf('$pv >= 4 && $nv < $pv / 2') > -1);
+T('مقایسه counts کلیدهای حیاتی با hourly-latest موجود؛ فلگ مخرب مشتری بی‌اثر است', php.indexOf('$allow_shrink = false;') > -1 && php.indexOf("$allow_shrink = !empty($j['allow_shrink']);") === -1 && php.indexOf('$pv >= 4 && $nv < $pv / 2') > -1);
 T('نسخه مشکوک قرنطینه می‌شود نه جایگزین (suspect-*)', php.indexOf("'/suspect-' . date('Y-m-d-His') . $ext") > -1 && php.indexOf("'mode' => 'quarantined'") > -1);
-T('بک‌آپ‌های چرخشی سالم دست نمی‌خورند (break قبل از hourly)', php.indexOf("echo json_encode(['ok' => true, 'mode' => 'quarantined'") > -1);
+T('بک‌آپ‌های چرخشی سالم دست نمی‌خورند (return قبل از hourly)', php.indexOf("return ['ok' => true, 'mode' => 'quarantined'") > -1 && php.indexOf("return ['ok' => true, 'mode' => 'quarantined'") < php.indexOf("file_put_contents($bdir . '/hourly-latest'"));
 T('حداکثر ۳ فایل قرنطینه (هرس)', php.indexOf("glob($bdir . '/suspect-*.json')") > -1);
 T('get_backup: فایل suspect برای بررسی ادمین قابل دریافت', php.indexOf('suspect-\\d{4}-\\d{2}-\\d{2}-\\d{6}') > -1);
+T('بک‌آپ پایه ناخوانا قرنطینه می‌شود و تنها کپی قبلی بازنویسی نمی‌شود', php.indexOf('previous_backup_invalid') > -1 && php.indexOf("is_array($ex['data'] ?? null)") > -1);
 T('gz بک‌آپ موجود برای مقایسه شفاف باز می‌شود', php.indexOf('@gzdecode(@file_get_contents($exF))') > -1);
 
 /* ============ ریشه ۳: بازگردانی که «اثر نکرد» ============ */

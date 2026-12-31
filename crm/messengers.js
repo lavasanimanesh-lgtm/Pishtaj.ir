@@ -291,17 +291,26 @@
   bootBtns();
 
   /* ---------- US-333: بات اعلان تلگرام/بله — کلاینت ---------- */
+  function ptfBotAuthHeaders(json) {
+    if (typeof ptfApiAuthHeaders === 'function') return ptfApiAuthHeaders(json);
+    var h = json ? { 'Content-Type': 'application/json' } : {};
+    try {
+      var t = (typeof ptfAuthToken === 'function' ? ptfAuthToken() : '');
+      if (t) h['X-CRM-Token'] = t;
+    } catch (e) {}
+    return h;
+  }
   /* اعلان‌های مهم (چک/ارجاع/مختومه) علاوه بر کارتابل به گروه شرکت هم می‌روند.
      سرور: api/notify-bot.php (توکن‌ها در bot-config.php خارج از webroot) */
   window.ptfBotSend = function (text, cb) {
     fetch('../api/notify-bot.php?action=send', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: ptfBotAuthHeaders(true),
       body: JSON.stringify({ text: text })
     }).then(function (r) { return r.json(); }).then(function (d) { if (cb) cb(d); })
       .catch(function () { if (cb) cb({ ok: false, error: 'offline' }); });
   };
   window.ptfBotStatus = function (cb) {
-    fetch('../api/notify-bot.php?action=status').then(function (r) { return r.json(); }).then(cb)
+    fetch('../api/notify-bot.php?action=status', { headers: ptfBotAuthHeaders(false) }).then(function (r) { return r.json(); }).then(cb)
       .catch(function () { cb({ ok: false, error: 'خطای اتصال' }); });
   };
   /* v34.39.60 (BOT-MSG-P1-6): «بات وصل است ولی پیام نیامده» باید دیده شود.
@@ -340,7 +349,9 @@
              → فقط به چت خصوصی همان کاربر (اگر جفت‌سازی کرده باشد)؛ گروه نمی‌بیند
            - اعلان مدیریتی/عمومی (toRoles) → گروه شرکت
            - حسابدار طبق RBAC فقط اعلان‌های نقش خودش (accountant) را می‌گیرد — بات هم همان را رعایت می‌کند */
-        var CRITICAL = ['cheque', 'referral', 'inv_ref', 'sign_req', 'sign_no', 'contact_req', 'reminder', 'management_action', 'petty_period', 'qc_ncr', 'delivery_next', 'data_risk'];
+        /* Keep the v13.8 notification coverage (cheque/system/admin/referral/
+           payment/buyq/status/reminder) plus the later data-safety kinds. */
+        var CRITICAL = ['cheque', 'system', 'admin', 'referral', 'payment', 'buyq', 'status', 'inv_ref', 'sign_req', 'sign_no', 'contact_req', 'reminder', 'management_action', 'petty_period', 'qc_ncr', 'delivery_next', 'data_risk'];
         if (opt && CRITICAL.indexOf(opt.kind || '') > -1 && localStorage.getItem('ptf_bot_enabled') === '1') {
           var KIND_ICON = { cheque: '🏦', system: '⚙️', admin: '👑', referral: '📨', payment: '💰', buyq: '🛒', status: '📊', reminder: '⏰' };
           var txt = (KIND_ICON[opt.kind] || '🔔') + ' ' + (opt.title || '') + (opt.body ? '\n' + opt.body : '');
@@ -484,7 +495,7 @@
   /* ============ v14.1 (US-355): اعلان شخصی بات ============ */
   window.ptfBotSendPersonal = function (text, pair, cb) {
     fetch('../api/notify-bot.php?action=send', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: ptfBotAuthHeaders(true),
       body: JSON.stringify({ text: text, chat_id: pair.chat_id, app: pair.app || 'telegram' })
     }).then(function (r) { return r.json(); }).then(function (d) { if (cb) cb(d); })
       .catch(function () { if (cb) cb({ ok: false }); });
@@ -507,25 +518,31 @@
   } catch (e) {}
 
   window.ptfBotPairStart = function () {
-    var me = curSession().user;
-    var code = 'PTF-' + me.toUpperCase() + '-' + Math.floor(1000 + Math.random() * 9000);
-    window._botPairCode = code;
-    var html = '<div class="md-b" style="display:grid;z-index:2500" onclick="if(event.target===this)this.remove()"><div class="md" style="max-width:480px">' +
-      '<h3>🔗 اتصال چت شخصی من به بات</h3>' +
-      '<div style="font-size:12.5px;line-height:2.2;color:var(--tx,#334155)">' +
-      '۱. در تلگرام (یا بله) بات شرکت را باز کنید: <b dir="ltr">@PTF_CRM_bot</b><br>' +
-      '۲. این کد را برای بات <b>بفرستید</b> (Start را زده باشید):<br>' +
-      '<div style="text-align:center;margin:8px 0"><code style="background:var(--bg,#f1f5f9);border:1px dashed var(--brd);border-radius:10px;padding:8px 18px;font-size:16px;font-weight:900;letter-spacing:1px;direction:ltr;display:inline-block">' + code + '</code> ' +
-      '<button class="bt bt-o" style="font-size:11px;padding:4px 10px" onclick="navigator.clipboard.writeText(\'' + code + '\');ptfToast&&ptfToast(\'کپی شد\',\'ok\')">📋 کپی</button></div>' +
-      '۳. سپس دکمه زیر را بزنید:</div>' +
-      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">' +
-      '<button class="bt bt-o" onclick="this.closest(\'.md-b\').remove()">انصراف</button>' +
-      '<button class="bt" onclick="ptfBotPairCheck(this)">✅ کد را فرستادم — بررسی کن</button></div></div></div>';
-    document.getElementById('panels').insertAdjacentHTML('beforeend', html);
+    fetch('../api/notify-bot.php?action=pair_start', { headers: ptfBotAuthHeaders(false) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.ok || !d.code) {
+          alert('❌ ' + ((d && d.error) || 'سرویس جفت‌سازی در دسترس نیست'));
+          return;
+        }
+        var code = d.code;
+        window._botPairCode = code;
+        var html = '<div class="md-b" style="display:grid;z-index:2500" onclick="if(event.target===this)this.remove()"><div class="md" style="max-width:480px">' +
+          '<h3>🔗 اتصال چت شخصی من به بات</h3>' +
+          '<div style="font-size:12.5px;line-height:2.2;color:var(--tx,#334155)">' +
+          '۱. در تلگرام (یا بله) بات شرکت را باز کنید: <b dir="ltr">@PTF_CRM_bot</b><br>' +
+          '۲. این کد را برای بات <b>بفرستید</b> (Start را زده باشید):<br>' +
+          '<div style="text-align:center;margin:8px 0"><code style="background:var(--bg,#f1f5f9);border:1px dashed var(--brd);border-radius:10px;padding:8px 18px;font-size:16px;font-weight:900;letter-spacing:1px;direction:ltr;display:inline-block">' + code + '</code> ' +
+          '<button class="bt bt-o" style="font-size:11px;padding:4px 10px" onclick="navigator.clipboard.writeText(\'' + code + '\');ptfToast&&ptfToast(\'کپی شد\',\'ok\')">📋 کپی</button></div>' +
+          '۳. سپس دکمه زیر را بزنید:</div>' +
+          '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">' +
+          '<button class="bt bt-o" onclick="this.closest(\'.md-b\').remove()">انصراف</button>' +
+          '<button class="bt" onclick="ptfBotPairCheck(this)">✅ کد را فرستادم — بررسی کن</button></div></div></div>';
+        document.getElementById('panels').insertAdjacentHTML('beforeend', html);
+      }).catch(function () { alert('❌ خطای اتصال به سرویس جفت‌سازی'); });
   };
   window.ptfBotPairCheck = function (btn) {
     btn.disabled = true; btn.textContent = '⏳ در حال بررسی…';
-    fetch('../api/notify-bot.php?action=pair&code=' + encodeURIComponent(window._botPairCode || ''))
+    fetch('../api/notify-bot.php?action=pair&code=' + encodeURIComponent(window._botPairCode || ''), { headers: ptfBotAuthHeaders(false) })
       .then(function (r) { return r.json(); }).then(function (d) {
         if (d.ok && d.chat_id) {
           var p2 = botPairs();

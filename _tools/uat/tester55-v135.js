@@ -24,10 +24,12 @@ T('سرور notify-bot.php: status و send', bot.indexOf("case 'status'") > -1 &
 T('کانفیگ خارج از webroot (الگوی sms-config)', bot.indexOf("'/bot-config.php'") > -1 && bot.indexOf('dirname(__DIR__, 2)') > -1);
 T('تلگرام Bot API رسمی', bot.indexOf('https://api.telegram.org/bot') > -1);
 T('بله Bot API (tapi.bale.ai)', bot.indexOf('https://tapi.bale.ai/bot') > -1);
-T('گارد same-origin + rate limit ۳۰/ساعت', bot.indexOf('Cross-origin blocked') > -1 && bot.indexOf("> 30") > -1);
+T('گارد same-origin + rate limit اتمیک ۳۰/ساعت برای هر کاربر/IP/اکشن', bot.indexOf('Cross-origin blocked') > -1 && bot.indexOf("flock($lock, LOCK_EX)") > -1 && bot.indexOf("<= 30") > -1 && bot.indexOf("hash('sha256'") > -1);
 T('htaccess: notify-bot مجاز', /storage\|crm\|[^"]*notify-bot/.test(ht));
 T('کلاینت: هوک notify اعلان‌های مهم (v13.8: گسترش به ارجاع/پرداخت/...)', ms.indexOf("'cheque', 'system', 'admin', 'referral'") > -1 && ms.indexOf('ptf_bot_enabled') > -1);
-T('باکس تنظیمات: تست اتصال + پیام آزمایشی + کلید فعال‌سازی', ms.indexOf('تست اتصال بات') > -1 && ms.indexOf('ارسال پیام آزمایشی') > -1);
+/* v34.39.60 intentionally labels this «تست وضعیت بات» because connection
+   health and delivery-queue health are reported separately. */
+T('باکس تنظیمات: تست وضعیت + پیام آزمایشی + کلید فعال‌سازی', ms.indexOf('تست وضعیت بات') > -1 && ms.indexOf('ارسال پیام آزمایشی') > -1 && ms.indexOf('ptf_bot_enabled') > -1);
 T('راهنمای گام‌به‌گام کارفرما موجود', fs.existsSync(path.join(ROOT, 'BOT-SETUP-GUIDE.md')));
 T('راهنما: هشدار عدم ارسال توکن در چت', fs.readFileSync(path.join(ROOT, 'BOT-SETUP-GUIDE.md'), 'utf-8').indexOf('هرگز در چت') > -1);
 

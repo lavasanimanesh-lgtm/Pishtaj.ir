@@ -92,20 +92,22 @@ function load_counters($file){
 }
 function format_code($p,$n,$y=null){ $p=strtoupper(trim($p)); $y=$y?:fa_year(); $n=(int)$n; if(in_array($p,['TO','CO','TC'])) return sprintf('PTF-%s-%s-%04d',$p,$y,$n); if($p==='P'||$p==='PROD'||$p==='PRODUCT') return 'P-'.$n; return $p.'-'.$n; }
 function rate_limit($file){
- $ip=$_SERVER['REMOTE_ADDR']??'unknown'; $now=time(); $data=[]; if(file_exists($file)){ $raw=@file_get_contents($file); $data=json_decode($raw,true); if(!is_array($data))$data=[]; }
- foreach($data as $k=>$v){ if(!isset($v['t'])||$now-$v['t']>60) unset($data[$k]); }
- $cnt=isset($data[$ip])?(int)$data[$ip]['c']:0; if($cnt>=60) return false; $data[$ip]=['c'=>$cnt+1,'t'=>$now]; @file_put_contents($file,json_encode($data),LOCK_EX); return true;
+ $lock=@fopen($file.'.lock','c+'); if(!$lock||!@flock($lock,LOCK_EX)){ if($lock)@fclose($lock); return false; }
+ try{
+  $ip=$_SERVER['REMOTE_ADDR']??'unknown'; $now=time(); $data=[]; if(file_exists($file)){ $raw=@file_get_contents($file); $data=json_decode($raw,true); if(!is_array($data))$data=[]; }
+  foreach($data as $k=>$v){ if(!isset($v['t'])||$now-$v['t']>60) unset($data[$k]); }
+  $cnt=isset($data[$ip])?(int)$data[$ip]['c']:0; if($cnt>=60) return false; $data[$ip]=['c'=>$cnt+1,'t'=>$now]; @file_put_contents($file,json_encode($data),LOCK_EX); return true;
+ } finally { @flock($lock,LOCK_UN); @fclose($lock); }
 }
 $action=$_GET['action']??$_POST['action']??'next';
 try{
  $token=auth_get_header_token();
  $info=$token?auth_verify_token($token):false;
- // v30.1: reserve/reconcile/status نیاز به توکن
- $needTokenActions=['reserve','blocks','reconcile'];
- if(in_array($action,$needTokenActions)){
-  if(!$info){ ob_clean(); http_response_code(401); echo json_encode(['ok'=>false,'error'=>'token required for codegen (v30.1)','needLogin'=>true],JSON_UNESCAPED_UNICODE); exit; }
- }
- if($token && !$info){ ob_clean(); http_response_code(401); echo json_encode(['ok'=>false,'error'=>'invalid token - please login again'],JSON_UNESCAPED_UNICODE); exit; }
+ /* All counter operations, including status/next, are CRM-internal data. */
+ if(!$info){ ob_clean(); http_response_code(401); echo json_encode(['ok'=>false,'error'=>'token required for codegen','needLogin'=>true],JSON_UNESCAPED_UNICODE); exit; }
+ $codegenRole=strtolower((string)($info['role']??''));
+ $codegenAllowedRoles=['admin','chairman','ceo','commercial','sales','buyer','accountant','collector'];
+ if(!in_array($codegenRole,$codegenAllowedRoles,true)){ ob_clean(); http_response_code(403); echo json_encode(['ok'=>false,'error'=>'permission_denied'],JSON_UNESCAPED_UNICODE); exit; }
  if(!rate_limit($rate_file)){ ob_clean(); http_response_code(429); echo json_encode(['ok'=>false,'error'=>'rate limit - 60/min'],JSON_UNESCAPED_UNICODE); exit; }
  if($action==='reserve'||$action==='blocks'){
   $input=json_decode(file_get_contents('php://input'),true); if(!$input)$input=$_POST; $blocks=$input['blocks']??[]; if(empty($blocks)&&isset($_GET['prefix'])) $blocks=[strtoupper($_GET['prefix'])=>(int)($_GET['count']??1)]; $year=(int)($input['year']??0)?:fa_year();

@@ -10,6 +10,85 @@
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/rfq-notify-lib.php';
+require_once __DIR__ . '/auth.php';
+
+/* Pairing challenges and personal chat bindings are server-side state. The
+   browser may display a code, but it can never grant itself a chat_id. */
+function bot_pair_file() {
+    $dir = __DIR__ . '/../crm/data';
+    if (!is_dir($dir)) @mkdir($dir, 0750, true);
+    if (!file_exists($dir . '/.htaccess')) @file_put_contents($dir . '/.htaccess', "Deny from all\n");
+    return $dir . '/bot_pairs.json';
+}
+function bot_pair_rows($file) {
+    if (!is_file($file)) return [];
+    $raw = @file_get_contents($file);
+    $rows = json_decode((string)$raw, true);
+    return is_array($rows) ? $rows : [];
+}
+function bot_pair_transact($callback) {
+    $file = bot_pair_file();
+    $lock = @fopen($file . '.lock', 'c+');
+    if (!$lock || !@flock($lock, LOCK_EX)) {
+        if ($lock) @fclose($lock);
+        return false;
+    }
+    try {
+        $rows = bot_pair_rows($file);
+        $result = call_user_func_array($callback, [&$rows]);
+        $tmp = $file . '.tmp.' . bin2hex(random_bytes(6));
+        $json = json_encode($rows, JSON_UNESCAPED_UNICODE);
+        if ($json === false || @file_put_contents($tmp, $json, LOCK_EX) === false || !@rename($tmp, $file)) {
+            @unlink($tmp);
+            return false;
+        }
+        return $result;
+    } finally {
+        @flock($lock, LOCK_UN);
+        @fclose($lock);
+    }
+}
+function bot_personal_pair_allowed($identity, $chatId, $app) {
+    $user = (string)($identity['user'] ?? '');
+    return (bool)bot_pair_transact(function (&$rows) use ($user, $chatId, $app) {
+        foreach ($rows as $row) {
+            if (empty($row['paired'])) continue;
+            if ((string)($row['user'] ?? '') !== $user) continue;
+            if ((string)($row['chat_id'] ?? '') !== (string)$chatId) continue;
+            if ((string)($row['app'] ?? '') !== (string)$app) continue;
+            return true;
+        }
+        return false;
+    });
+}
+function bot_rate_limit($identity, $action) {
+    $dir = __DIR__ . '/../crm/data';
+    if (!is_dir($dir)) @mkdir($dir, 0750, true);
+    $file = $dir . '/bot_rate.json';
+    $lock = @fopen($file . '.lock', 'c+');
+    if (!$lock || !@flock($lock, LOCK_EX)) {
+        if ($lock) @fclose($lock);
+        return false;
+    }
+    try {
+        $now = time();
+        $rows = is_file($file) ? (json_decode((string)@file_get_contents($file), true) ?: []) : [];
+        if (!is_array($rows)) $rows = [];
+        foreach ($rows as $key => $row) {
+            if (!is_array($row) || $now - (int)($row['start'] ?? 0) > 3600) unset($rows[$key]);
+        }
+        $key = hash('sha256', (string)($identity['user'] ?? '') . '|' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown') . '|' . $action);
+        if (!isset($rows[$key]) || !is_array($rows[$key])) $rows[$key] = ['n' => 0, 'start' => $now];
+        $rows[$key]['n'] = (int)($rows[$key]['n'] ?? 0) + 1;
+        $rows[$key]['t'] = $now;
+        $json = json_encode($rows, JSON_UNESCAPED_UNICODE);
+        if ($json === false || @file_put_contents($file, $json, LOCK_EX) === false) return false;
+        return (int)$rows[$key]['n'] <= 30;
+    } finally {
+        @flock($lock, LOCK_UN);
+        @fclose($lock);
+    }
+}
 
 function bot_cfg() {
     $paths = [
@@ -49,18 +128,42 @@ if ($ref && $host) {
     }
 }
 
-$cfg = bot_cfg();
-$action = $_GET['action'] ?? '';
-
-if (!$cfg) {
-    echo json_encode(['ok' => false, 'error' => 'bot-config.php یافت نشد — طبق BOT-SETUP-GUIDE.md بسازید و خارج از public_html آپلود کنید'], JSON_UNESCAPED_UNICODE);
+$action = $_GET['action'] ?? ($_POST['action'] ?? '');
+$botIdentity = auth_verify_token(auth_get_header_token());
+if (!$botIdentity) {
+    http_response_code(401);
+    echo json_encode(['ok' => false, 'error' => 'authentication_required', 'needLogin' => true], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+$botRole = strtolower((string)($botIdentity['role'] ?? ''));
+$botAllRoles = ['admin', 'chairman', 'ceo', 'commercial', 'sales', 'buyer', 'accountant', 'collector'];
+$botSeniorRoles = ['admin', 'chairman', 'ceo', 'commercial'];
+if (!in_array($botRole, $botAllRoles, true)) {
+    http_response_code(403);
+    echo json_encode(['ok' => false, 'error' => 'permission_denied'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+/* Health/queue details and messages to the company group are administrative. */
+if ($action === 'status' && !in_array($botRole, $botSeniorRoles, true)) {
+    http_response_code(403);
+    echo json_encode(['ok' => false, 'error' => 'permission_denied'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+$botInput = json_decode(file_get_contents('php://input'), true);
+if (!is_array($botInput)) $botInput = [];
+$botHasPersonalDestination = trim((string)($botInput['chat_id'] ?? '')) !== '';
+if ($action === 'send' && !$botHasPersonalDestination && !in_array($botRole, $botSeniorRoles, true)) {
+    http_response_code(403);
+    echo json_encode(['ok' => false, 'error' => 'group_send_permission_denied'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-/* rate limit ساده: ۳۰ پیام در ساعت */
-$rlf = sys_get_temp_dir() . '/ptf_bot_rl.json';
-$rl = file_exists($rlf) ? (json_decode(file_get_contents($rlf), true) ?: ['n' => 0, 't' => time()]) : ['n' => 0, 't' => time()];
-if (time() - $rl['t'] > 3600) $rl = ['n' => 0, 't' => time()];
+$cfg = bot_cfg();
+if (!$cfg) {
+    http_response_code(503);
+    echo json_encode(['ok' => false, 'error' => 'bot-config.php یافت نشد — طبق BOT-SETUP-GUIDE.md بسازید و خارج از public_html آپلود کنید'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 function bot_post($url, $payload) {
     $ch = curl_init($url);
@@ -138,11 +241,47 @@ switch ($action) {
             'info' => 'کانال‌های فعال: ' . implode('، ', $chans) . "\nاعلان خودکار درخواست‌ها در گروه تلگرام: " . ($rfqAuto ? 'فعال' : 'غیرفعال — تنظیمات گروه/ربات را بررسی کنید')], JSON_UNESCAPED_UNICODE);
         break;
 
-    /* v14.1 (US-355): جفت‌سازی چت شخصی کاربر — کاربر کد یکتا را به بات می‌فرستد،
-       اینجا در getUpdates دنبالش می‌گردیم و chat_id خصوصی‌اش را برمی‌گردانیم */
+    /* A random, expiring challenge is issued by the server and bound to the
+       authenticated username. This prevents guessing or pairing another user. */
+    case 'pair_start':
+        try {
+            $code = 'PTF-' . strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($botIdentity['user'] ?? ''))) . '-' . bin2hex(random_bytes(8));
+        } catch (Throwable $e) {
+            http_response_code(503);
+            echo json_encode(['ok' => false, 'error' => 'pairing_unavailable'], JSON_UNESCAPED_UNICODE);
+            break;
+        }
+        $expires = time() + 900;
+        $user = (string)($botIdentity['user'] ?? '');
+        $saved = bot_pair_transact(function (&$rows) use ($code, $user, $expires) {
+            if ($user === '') return false;
+            $rows[] = ['code' => $code, 'user' => $user, 'expires' => $expires, 'paired' => false, 'chat_id' => '', 'app' => '', 'name' => ''];
+            return true;
+        });
+        if (!$saved) { http_response_code(503); echo json_encode(['ok' => false, 'error' => 'pairing_store_unavailable']); break; }
+        echo json_encode(['ok' => true, 'code' => $code, 'expires' => $expires], JSON_UNESCAPED_UNICODE);
+        break;
+
     case 'pair':
         $code = preg_replace('/[^A-Za-z0-9\-]/', '', $_GET['code'] ?? '');
-        if (strlen($code) < 6) { echo json_encode(['ok' => false, 'error' => 'کد نامعتبر']); break; }
+        if (strlen($code) < 20) { echo json_encode(['ok' => false, 'error' => 'کد نامعتبر']); break; }
+        $user = (string)($botIdentity['user'] ?? '');
+        $challenge = bot_pair_transact(function (&$rows) use ($code, $user) {
+            foreach ($rows as $i => $row) {
+                if ((string)($row['code'] ?? '') !== $code) continue;
+                if ((string)($row['user'] ?? '') !== $user) return ['error' => 'permission_denied'];
+                if (!empty($row['paired'])) return ['error' => 'already_paired'];
+                if ((int)($row['expires'] ?? 0) < time()) { unset($rows[$i]); return ['error' => 'expired']; }
+                return ['index' => $i];
+            }
+            return ['error' => 'not_found'];
+        });
+        if (!is_array($challenge) || isset($challenge['error'])) {
+            $message = is_array($challenge) ? ($challenge['error'] ?? 'not_found') : 'store_unavailable';
+            http_response_code($message === 'permission_denied' ? 403 : 400);
+            echo json_encode(['ok' => false, 'error' => $message], JSON_UNESCAPED_UNICODE);
+            break;
+        }
         $found = null;
         if (!empty($cfg['telegram_token'])) {
             $r = bot_post('https://api.telegram.org/bot' . $cfg['telegram_token'] . '/getUpdates', ['limit' => 100]);
@@ -164,23 +303,46 @@ switch ($action) {
                 }
             }
         }
-        echo $found ? json_encode(['ok' => true] + $found, JSON_UNESCAPED_UNICODE)
-                    : json_encode(['ok' => false, 'error' => 'کد پیدا نشد — مطمئن شوید کد را برای بات فرستاده‌اید و دوباره بزنید'], JSON_UNESCAPED_UNICODE);
+        if (!$found) {
+            echo json_encode(['ok' => false, 'error' => 'کد پیدا نشد — مطمئن شوید کد را برای بات فرستاده‌اید و دوباره بزنید'], JSON_UNESCAPED_UNICODE);
+            break;
+        }
+        /* Commit the binding only if the same user's challenge is still valid. */
+        $saved = bot_pair_transact(function (&$rows) use ($code, $user, $found) {
+            foreach ($rows as $i => $row) {
+                if ((string)($row['code'] ?? '') !== $code || (string)($row['user'] ?? '') !== $user || !empty($row['paired'])) continue;
+                if ((int)($row['expires'] ?? 0) < time()) return false;
+                $rows[$i]['chat_id'] = (string)$found['chat_id'];
+                $rows[$i]['app'] = (string)$found['app'];
+                $rows[$i]['name'] = (string)$found['name'];
+                $rows[$i]['paired'] = true;
+                $rows[$i]['paired_at'] = time();
+                $rows[$i]['expires'] = 0;
+                return true;
+            }
+            return false;
+        });
+        if (!$saved) { http_response_code(409); echo json_encode(['ok' => false, 'error' => 'challenge_expired_or_reused']); break; }
+        echo json_encode(['ok' => true] + $found, JSON_UNESCAPED_UNICODE);
         break;
 
     case 'send':
-        if (++$rl['n'] > 30) { echo json_encode(['ok' => false, 'error' => 'سقف ۳۰ پیام در ساعت'], JSON_UNESCAPED_UNICODE); break; }
-        file_put_contents($rlf, json_encode($rl));
-        $in = json_decode(file_get_contents('php://input'), true) ?: [];
+        $in = $botInput;
         $text = trim(mb_substr((string)($in['text'] ?? ''), 0, 3500));
         if ($text === '') { echo json_encode(['ok' => false, 'error' => 'متن خالی']); break; }
         $sent = [];
         $errs = [];
-        /* v14.1 (US-355): مقصد شخصی — فقط به چت خصوصی همان کاربر، نه گروه */
+        /* Personal destinations must be a pairing bound to this exact user. */
         $pChat = preg_replace('/[^\d\-]/', '', (string)($in['chat_id'] ?? ''));
-        $pApp = $in['app'] ?? '';
+        $pApp = (string)($in['app'] ?? 'telegram');
         if ($pChat !== '') {
-            if ($pApp !== 'bale' && !empty($cfg['telegram_token'])) {
+            if (!in_array($pApp, ['telegram', 'bale'], true) || !bot_personal_pair_allowed($botIdentity, $pChat, $pApp)) {
+                http_response_code(403);
+                echo json_encode(['ok' => false, 'error' => 'personal_pairing_required'], JSON_UNESCAPED_UNICODE);
+                break;
+            }
+            if (!bot_rate_limit($botIdentity, $action)) { http_response_code(429); echo json_encode(['ok' => false, 'error' => 'سقف ۳۰ پیام در ساعت'], JSON_UNESCAPED_UNICODE); break; }
+            if ($pApp === 'telegram' && !empty($cfg['telegram_token'])) {
                 $rp = bot_post('https://api.telegram.org/bot' . $cfg['telegram_token'] . '/sendMessage', ['chat_id' => $pChat, 'text' => $text]);
                 if (bot_delivered($rp)) $sent[] = 'telegram-personal';
                 else $errs[] = 'tg-p:' . $rp['code'] . (!empty($rp['err']) ? ' (' . $rp['err'] . ')' : '');
@@ -193,6 +355,12 @@ switch ($action) {
             echo json_encode(['ok' => count($sent) > 0, 'sent' => $sent, 'errors' => $errs], JSON_UNESCAPED_UNICODE);
             break;
         }
+        if (!in_array($botRole, $botSeniorRoles, true)) {
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'error' => 'group_send_permission_denied'], JSON_UNESCAPED_UNICODE);
+            break;
+        }
+        if (!bot_rate_limit($botIdentity, $action)) { http_response_code(429); echo json_encode(['ok' => false, 'error' => 'سقف ۳۰ پیام در ساعت'], JSON_UNESCAPED_UNICODE); break; }
         /* تلگرام: Bot API رسمی */
         if (!empty($cfg['telegram_token']) && !empty($cfg['telegram_chat_id'])) {
             $r = bot_post('https://api.telegram.org/bot' . $cfg['telegram_token'] . '/sendMessage',

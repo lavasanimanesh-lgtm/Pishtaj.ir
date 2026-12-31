@@ -12,7 +12,9 @@
     return h;
   }
   function canRestoreBackup() { try { return ['admin','chairman'].indexOf(curRole()) > -1; } catch (e) { return false; } }
+  function canManageBackups() { try { return ['admin','chairman','ceo','commercial'].indexOf(curRole()) > -1; } catch (e) { return false; } }
   window.ptfCanRestoreBackup = canRestoreBackup;
+  window.ptfCanManageBackups = canManageBackups;
 
   /* ═════════ v34.38.9 (BACKUP-BLIND-SPOT — ریشهٔ «دکمهٔ بازیابی تماس‌ها چیزی پیدا نمی‌کند») ═════════
      RCA: از فاز B (client-server.js v34.8.9 STORAGE-INDEPENDENCE) هر کلید کسب‌وکاریِ
@@ -202,6 +204,11 @@
   }
   function pushBackup(manual, cb, attempt) {
     attempt = attempt || 0;
+    if (!canManageBackups()) {
+      if (manual) alert('⛔ ثبت بک‌آپ سروری فقط برای نقش‌های مدیریتی مجاز است.');
+      cb && cb({ ok: false, error: 'permission_denied' });
+      return;
+    }
     /* v34.38.9 (BACKUP-BLIND-SPOT): تصویر کور نفرست. */
     if (mirrorPending()) {
       if (manual) alert('⏳ آینهٔ داده هنوز از IndexedDB بارگذاری نشده است. چند ثانیه بعد دوباره «بک‌آپ فوری» را بزنید تا تصویر کامل ثبت شود.');
@@ -386,6 +393,11 @@
   };
   /* ارسال دلتا به سرور؛ اگر سرور بکاپ پایه نداشت → fallback به بکاپ کامل */
   function pushBackupDelta(manual, cb) {
+    if (!canManageBackups()) {
+      if (manual) alert('⛔ ثبت دلتا بک‌آپ فقط برای نقش‌های مدیریتی مجاز است.');
+      cb && cb({ ok: false, error: 'permission_denied' });
+      return;
+    }
     if (mirrorPending()) {
       if (manual) alert('⏳ آینهٔ داده هنوز بارگذاری نشده است — بک‌آپ دلتا به تعویق افتاد تا تصویر ناقص ثبت نشود.');
       cb && cb({ ok: false, error: 'mirror_not_hydrated', deferred: true });
@@ -430,6 +442,7 @@
 
   /* هستهٔ تصمیم بکاپ خودکار — v33.16.0: دلتا به‌جای بکاپ کامل */
   window.ptfBackupMaybeAuto = function () {
+    if (!canManageBackups()) return { ok: true, skipped: 'role_not_allowed' };
     if (!curSession() || !curSession().user) return { ok: false, why: 'no_session' };
     if (!backupChangedSinceLast()) return { ok: true, skipped: 'no_change' };
     pruneQueues();

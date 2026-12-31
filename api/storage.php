@@ -15,6 +15,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/storage-lib.php';
 header('Cache-Control: no-store');
 $storageIdentity = auth_verify_token(auth_get_header_token());
 if (!$storageIdentity) {
@@ -106,7 +107,8 @@ if (!$cfg) {
 function hmac($key, $data, $raw = true) { return hash_hmac('sha256', $data, $key, $raw); }
 
 function sig_v4($cfg, $method, $key, $queryExtra = [], $expiry = 3600) {
-    $host = parse_url($cfg['endpoint'], PHP_URL_HOST);
+    $host = ptf_storage_host_header($cfg);
+    if ($host === '') return '';
     $now = gmdate('Ymd\THis\Z');
     $date = gmdate('Ymd');
     $scope = "$date/{$cfg['region']}/s3/aws4_request";
@@ -134,7 +136,8 @@ function sig_v4($cfg, $method, $key, $queryExtra = [], $expiry = 3600) {
 
 /* ---------- درخواست امضاشده سروری (برای status/delete/list) ---------- */
 function s3_request($cfg, $method, $path, $query = '') {
-    $host = parse_url($cfg['endpoint'], PHP_URL_HOST);
+    $host = ptf_storage_host_header($cfg);
+    if ($host === '') return ['code' => 0, 'body' => '', 'err' => 'invalid storage endpoint'];
     $now = gmdate('Ymd\THis\Z');
     $date = gmdate('Ymd');
     $scope = "$date/{$cfg['region']}/s3/aws4_request";
@@ -153,6 +156,9 @@ function s3_request($cfg, $method, $path, $query = '') {
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CUSTOMREQUEST => $method,
         CURLOPT_TIMEOUT => 20,
+        CURLOPT_CONNECTTIMEOUT => 15,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_HTTPHEADER => [
             "Authorization: $auth",
             "x-amz-content-sha256: $payloadHash",
@@ -337,18 +343,25 @@ switch ($action) {
     case 'backup_prune':
         $keep = ['backups/crm-backup-latest.json.gz', 'backups/crm-backup-monthly.json.gz',
                  'backups/crm-backup-latest.json',    'backups/crm-backup-monthly.json'];
-        $r = s3_request($cfg, 'GET', '/' . $cfg['bucket'], 'list-type=2&max-keys=1000&prefix=' . rawurlencode('backups/'));
-        if ($r['code'] !== 200) { echo json_encode(['ok' => false, 'http' => $r['code']]); break; }
-        preg_match_all('#<Key>(.*?)</Key>#s', $r['body'], $m);
-        $deleted = 0;
-        foreach (($m[1] ?? []) as $k) {
-            $k = html_entity_decode($k);
-            if (in_array($k, $keep, true)) continue;
-            $uri = '/' . $cfg['bucket'] . '/' . str_replace('%2F', '/', rawurlencode($k));
-            $d = s3_request($cfg, 'DELETE', $uri);
-            if (in_array($d['code'], [200, 204])) $deleted++;
+        /* Use the same paginated, namespace-aware, fail-closed listing as the
+           server-side backup job. A partial response must never trigger deletes. */
+        $list = ptf_storage_list_objects('backups/');
+        if (empty($list['ok']) || !empty($list['truncated'])) {
+            http_response_code(502);
+            echo json_encode(['ok' => false, 'error' => $list['error'] ?? 'فهرست فضای ابری ناقص است'], JSON_UNESCAPED_UNICODE);
+            break;
         }
-        echo json_encode(['ok' => true, 'deleted' => $deleted]);
+        $deleted = 0;
+        $failed = 0;
+        foreach ($list['objects'] as $object) {
+            $k = (string)($object['key'] ?? '');
+            if ($k === '' || strpos($k, 'backups/') !== 0 || in_array($k, $keep, true)) continue;
+            $d = ptf_storage_delete_object($k);
+            if (!empty($d['ok'])) $deleted++;
+            else $failed++;
+        }
+        if ($failed > 0) http_response_code(502);
+        echo json_encode(['ok' => $failed === 0, 'deleted' => $deleted, 'failed' => $failed], JSON_UNESCAPED_UNICODE);
         break;
 
     case 'presign_get':
@@ -433,15 +446,15 @@ switch ($action) {
                 . ($token ? '&continuation-token=' . rawurlencode($token) : '');
             $r = s3_request($cfg, 'GET', '/' . $cfg['bucket'], $q);
             if ($r['code'] !== 200) { echo json_encode(['ok' => false, 'http' => $r['code']]); break 2; }
-            preg_match_all('#<Key>(.*?)</Key>.*?<LastModified>(.*?)</LastModified>.*?<Size>(\d+)</Size>#s', $r['body'], $m, PREG_SET_ORDER);
-            foreach ($m as $x) {
-                $files[] = ['key' => html_entity_decode($x[1]), 'lastModified' => $x[2], 'size' => (int)$x[3]];
+            $page = ptf_storage_parse_list_page($r['body']);
+            if (empty($page['ok'])) {
+                http_response_code(502);
+                echo json_encode(['ok' => false, 'error' => $page['error'] ?? 'فهرست فضای ابری نامعتبر است', 'truncated' => true]);
+                break 2;
             }
-            $token = '';
-            if (strpos($r['body'], '<IsTruncated>true</IsTruncated>') !== false &&
-                preg_match('#<NextContinuationToken>(.*?)</NextContinuationToken>#', $r['body'], $tm)) {
-                $token = html_entity_decode($tm[1]);
-            }
+            $files = array_merge($files, $page['objects']);
+            $token = (string)$page['nextToken'];
+            $truncated = !empty($page['truncated']);
             $pages++;
         } while ($token && $pages < 30);
         if ($token) $truncated = true;
@@ -486,16 +499,22 @@ switch ($action) {
             $q = 'list-type=2&max-keys=1000' . ($token ? '&continuation-token=' . rawurlencode($token) : '');
             $r = s3_request($cfg, 'GET', '/' . $cfg['bucket'], $q);
             if ($r['code'] !== 200) { echo json_encode(['ok' => false, 'http' => $r['code']]); exit; }
-            preg_match_all('#<Size>(\d+)</Size>#', $r['body'], $sm);
-            foreach ($sm[1] as $s) { $total += (int)$s; $count++; }
-            $token = '';
-            if (strpos($r['body'], '<IsTruncated>true</IsTruncated>') !== false &&
-                preg_match('#<NextContinuationToken>(.*?)</NextContinuationToken>#', $r['body'], $tm)) {
-                $token = html_entity_decode($tm[1]);
+            $page = ptf_storage_parse_list_page($r['body']);
+            if (empty($page['ok'])) {
+                http_response_code(502);
+                echo json_encode(['ok' => false, 'error' => $page['error'] ?? 'فهرست فضای ابری نامعتبر است', 'truncated' => true]);
+                exit;
             }
+            foreach ($page['objects'] as $object) { $total += (int)($object['size'] ?? 0); $count++; }
+            $token = (string)$page['nextToken'];
             $pages++;
         } while ($token && $pages < 30);
-        echo json_encode(['ok' => true, 'bytes' => $total, 'count' => $count, 'bucket' => $cfg['bucket']]);
+        if ($token) {
+            http_response_code(502);
+            echo json_encode(['ok' => false, 'error' => 'فهرست فضای ابری کامل نشد', 'bytes' => $total, 'count' => $count, 'truncated' => true]);
+            break;
+        }
+        echo json_encode(['ok' => true, 'bytes' => $total, 'count' => $count, 'bucket' => $cfg['bucket'], 'truncated' => false]);
         break;
 
     /* ---------- US-178: بایگانی فشرده پرونده — دانلود از آروان → zip → آپلود → حذف اصل‌ها ---------- */
