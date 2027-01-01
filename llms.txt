@@ -87,6 +87,8 @@
 
 - [مرکز دانش مهندسی (۴۰۰+ راهنمای استاندارد ASME/API/ASTM/IEC)](https://pishtaj.ir/knowledge-center/)
 - [لوله و متریال تخصصی پالایشگاهی — استاندارد، بازرسی و خرید](https://pishtaj.ir/knowledge-center/specialized-pipes-and-materials-for-refineries.html)
+- [راهنمای جامع خرید لوله‌های آلیاژی و استنلس استیل صنعتی](https://pishtaj.ir/knowledge-center/alloy-and-stainless-steel-pipes-guide.html)
+- [راهنمای جامع متریال و استانداردهای فلنج و اتصالات پایپینگ صنعتی](https://pishtaj.ir/knowledge-center/material-and-standards-of-flanges-and-fittings.html)
 - [مقایسه‌های مهندسی و تطبیق استانداردها](https://pishtaj.ir/comparisons/)
 - [وبلاگ تخصصی زنجیره تامین و خرید پروژه‌ای](https://pishtaj.ir/blog/)
 - [نسخه انگلیسی (English EPC Portal)](https://pishtaj.ir/en/)
