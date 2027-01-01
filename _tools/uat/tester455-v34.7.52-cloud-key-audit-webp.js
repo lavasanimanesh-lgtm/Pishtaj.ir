@@ -15,10 +15,10 @@ var gate = read('_tools/uat/run-ci-gate.js');
 var surplus = read('crm/surplus.js');
 var php = read('api/storage.php');
 
-T('VERSION.json = v34.39.88', ver.crm_version === 'v34.39.88', ver.crm_version);
-T('index PTF_CRM_RELEASE = v34.39.88', /window\.PTF_CRM_RELEASE = 'v34\.39\.88'/.test(idx));
-T('sw RELEASE = v34.39.88', sw.indexOf("RELEASE = 'v34.39.88'") > -1);
-T('storage.js cache-bust 34.39.88', /storage\.js\?v=34\.39\.88/.test(idx));
+T('VERSION.json = v34.39.89', ver.crm_version === 'v34.39.89', ver.crm_version);
+T('index PTF_CRM_RELEASE = v34.39.89', /window\.PTF_CRM_RELEASE = 'v34\.39\.89'/.test(idx));
+T('sw RELEASE = v34.39.89', sw.indexOf("RELEASE = 'v34.39.89'") > -1);
+T('storage.js cache-bust 34.39.89', /storage\.js\?v=34\.39\.89/.test(idx));
 
 T('compressImage WebP سپس JPEG می‌سازد', st.indexOf("cv.toBlob(function (webp)") > -1 && st.indexOf("'image/jpeg', 0.82") > -1 && st.indexOf('function pickBest') > -1);
 T('کوچک‌ترین خروجی انتخاب می‌شود', st.indexOf('opts.sort(function (a, b) { return a.size - b.size; })') > -1);

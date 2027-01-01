@@ -8,7 +8,7 @@
   if (window.__ptfSettingsAccordionLoaded) return;
   window.__ptfSettingsAccordionLoaded = true;
 
-  /* v34.39.88: باز بودن یک بخش accordion نباید با هر رندر مجدد پنل
+  /* v34.39.89: باز بودن یک بخش accordion نباید با هر رندر مجدد پنل
      تنظیمات از دست برود. state فقط در حافظهٔ جلسه نگه داشته می‌شود. */
   function settingsUiState() {
     var s = window._ptfSettingsUiState;

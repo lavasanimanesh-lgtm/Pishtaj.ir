@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /* ══════════════════════════════════════════════════════════════════════════
-   tester726 — v34.39.88 · USER-DELETE-GHOST-001 («کاربر حذف‌شده هر ورود پیام می‌سازد»)
+   tester726 — v34.39.89 · USER-DELETE-GHOST-001 («کاربر حذف‌شده هر ورود پیام می‌سازد»)
 
    گزارش کارفرما:
      «یک کاربری تعریف کرده بودیم به عنوان حسابدار مجموعه که بعدا حذفش کردم، اما الان
@@ -370,7 +370,7 @@ echo "\\n__STATE__".json_encode([
       r.json.ok === false && /خالی/.test(String(r.json.error || '')), JSON.stringify(r.json).slice(0, 200));
   }
 
-  console.log('\n— tester726 (v34.39.88: USER-DELETE-GHOST-001 — حذف کامل کاربر و پایانِ پیام تکراری) —');
+  console.log('\n— tester726 (v34.39.89: USER-DELETE-GHOST-001 — حذف کامل کاربر و پایانِ پیام تکراری) —');
   console.log((fail ? '⛔ ' : '✅ ') + pass + ' PASS / ' + fail + ' FAIL');
   process.exit(fail ? 1 : 0);
 })();

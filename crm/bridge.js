@@ -1647,7 +1647,7 @@
     } catch (e) { return false; }
   };
 
-  /* v34.39.88 (RFQ-DIRECT-OFFER): صدور پیشنهاد فقط برای نقشی مجاز است که
+  /* v34.39.89 (RFQ-DIRECT-OFFER): صدور پیشنهاد فقط برای نقشی مجاز است که
      پنل پیشنهادها را در RBAC دارد. همین گارد هم در رندر ردیف و هم در خود
      offerFromRfq اعمال می‌شود تا فراخوانی مستقیم از کنسول مسیر ناامن نشود. */
   window.ptfRfqCanCreateOffer = function () {
@@ -1768,7 +1768,7 @@
         customerInqLine = '<div style="font-size:10.5px;color:#0e7490;margin-top:2px">↳ درخواست کارفرما: <span dir="ltr">' + escP(String(r.inqNo).trim()) + '</span></div>';
       }
       var hasOff = ptfRfqHasOffer(r, offers, offerInq);
-      /* v34.39.88: صدور TO و CO از هر ردیف، با همان مسیر موجود
+      /* v34.39.89: صدور TO و CO از هر ردیف، با همان مسیر موجود
          offerFromRfq → offerNew → offerForm → offerSave؛ وضعیت درخواست
          را دستی تغییر نمی‌دهد. */
       var _offerBtn = window.ptfRfqOfferButtons(r) + ' ';
@@ -2663,7 +2663,7 @@
   };
 
   window.offerFromRfq = function (cd, requestedKind) {
-    /* v34.39.88 (RFQ-DIRECT-OFFER): دکمهٔ ردیف و صف انتظار هر دو از همین
+    /* v34.39.89 (RFQ-DIRECT-OFFER): دکمهٔ ردیف و صف انتظار هر دو از همین
        تابع عبور می‌کنند. ذخیره همچنان در offerSave موجود و فرمان register_offer
        سرور است؛ اینجا هیچ stTO/stCO یا مسیر ذخیرهٔ موازی ساخته نمی‌شود. */
     if (!window.ptfRfqCanCreateOffer()) {

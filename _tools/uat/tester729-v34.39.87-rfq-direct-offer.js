@@ -1,4 +1,4 @@
-/* tester729 — v34.39.88 (RFQ-DIRECT-OFFER)
+/* tester729 — v34.39.89 (RFQ-DIRECT-OFFER)
    اجرای واقعی renderRfq و offerFromRfq در vm؛ دکمهٔ مستقیم باید همان فرم و
    ذخیرهٔ موجود پیشنهاد را باز کند، نه یک مسیر وضعیت/ذخیرهٔ موازی بسازد. */
 require('./harness');
@@ -130,5 +130,5 @@ T('سرور register_offer با همان whitelist نقش‌های مجاز off 
 T('نقش‌های غیرمجاز در whitelist سرور نیستند', !!winRoles && ['buyer', 'accountant', 'collector'].every(function (r) { return winRoles[1].indexOf("'" + r + "'") === -1; }));
 T('سرور نوع نامعتبر پیشنهاد را با 422 رد می‌کند', /invalid_offer_kind/.test(serverSource) && /\['TO','CO','TC'\]/.test(serverSource));
 
-DONE('tester729-v34.39.88-rfq-direct-offer');
+DONE('tester729-v34.39.89-rfq-direct-offer');
 process.exit(RESULTS.fail ? 1 : 0);
