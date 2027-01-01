@@ -1896,11 +1896,20 @@
   var _go = window.goPanel;
   window.goPanel = function (id, btn) {
     if (id === 'petty') {
+      /* این wrapper پنل پایه را برای switch اجرایی نمی‌کند؛ بنابراین همین
+         state/hash را که goPanel پایه برای همهٔ پنل‌ها می‌نویسد تکرار کن. */
+      if (!btn && typeof window.ptfFindPanelButton === 'function') btn = window.ptfFindPanelButton(id);
+      window.ptfActivePanel = id;
+      if (!window._ptfNavIsRefresh) { try { window.scrollTo(0, 0); } catch (eScroll) {} }
+      if (!window._ptfNavFromPop && !window._ptfNavIsRefresh) {
+        try { history.pushState({ panel: id }, '', '#' + id); } catch (eHistory) {}
+      }
       var btns = document.querySelectorAll('.sb-i'); for (var i = 0; i < btns.length; i++) btns[i].classList.remove('act');
       if (btn) btn.classList.add('act'); document.getElementById('pgTitle').textContent = '🏛 هاب مالی';
-      /* v34.39.46 (FINHUB-PERF): هر بار باز شدن پنل از تب تنخواه شروع شود تا
-         رندر تنبل تب‌های سنگین اثر کند (تب قبلی در _finHubTab مانده بود) */
-      window._finHubTab = 'petty';
+      /* ورود معمولی به هاب از تب تنخواه شروع می‌شود؛ اما sync پس از save/pull
+         از همان goPanel برای بازسازی پنل عبور می‌کند و نباید تب فعال کاربر را
+         به پیش‌فرض یا تب دیگری برگرداند. */
+      if (!window._ptfNavIsRefresh || !window._finHubTab) window._finHubTab = 'petty';
       document.getElementById('panels').innerHTML = buildPetty(); renderPetty(); return;
     }
     _go(id, btn);

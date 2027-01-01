@@ -29,6 +29,10 @@
     'body.ptf-dark .login-c p,body.ptf-dark .sc span,body.ptf-dark small,body.ptf-dark .fld label{color:var(--ptf-text-muted)!important}' +
     'body.ptf-dark input,body.ptf-dark select,body.ptf-dark textarea,body.ptf-dark .fld input,body.ptf-dark .fld select,body.ptf-dark .fld textarea,body.ptf-dark .sb2 input,body.ptf-dark .ptfdlg input,body.ptf-dark .ptfdlg select,body.ptf-dark .ptfdlg textarea{background:var(--ptf-surface-soft)!important;color:var(--ptf-text)!important;border-color:var(--ptf-border)!important;caret-color:var(--ptf-text)}' +
     'body.ptf-dark input::placeholder,body.ptf-dark textarea::placeholder{color:#aebdd0!important;opacity:1}' +
+    /* در تم روز نیز placeholder پیش‌فرض مرورگر (#757575) روی سطوح روشن
+       به زیر ۴٫۵ می‌رسد؛ رنگ semantic تیره‌تر، کنتراست را در همهٔ پس‌زمینه‌های
+       validation و search حفظ می‌کند و به تم شب دست نمی‌زند. */
+    'body:not(.ptf-dark) input::placeholder,body:not(.ptf-dark) textarea::placeholder{color:#5b6472!important;opacity:1}' +
     'body.ptf-dark option{background:var(--ptf-surface);color:var(--ptf-text)}' +
     'body.ptf-dark .bt.bt-o,body.ptf-dark .ba,body.ptf-dark .ptfdlg .cancel{background:var(--ptf-surface-soft)!important;color:var(--ptf-text-muted)!important;border-color:var(--ptf-border)!important}' +
     'body.ptf-dark .bt{background:linear-gradient(135deg,#c2410c,#b45309)!important;color:#fff!important}' +

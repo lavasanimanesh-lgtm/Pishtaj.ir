@@ -29,7 +29,14 @@ var sandbox = {
   window: null,
   localStorage: ls,
   document: { getElementById: function () { return null; }, body: { insertAdjacentHTML: function () {} } },
-  getData: function (k) { return store[k] || []; },
+  /* قرارداد getData واقعی CRM: برای کلید شیء‌ای supplier finance نیز JSONِ
+     localStorage را برمی‌گرداند، نه آرایهٔ خالیِ مخصوص کلیدهای collection. */
+  getData: function (k) {
+    if (k === 'ptf_crm_supplier_finance') {
+      try { return JSON.parse(ls.getItem(k) || '{}'); } catch (e) { return []; }
+    }
+    return store[k] || [];
+  },
   setData: function (k, v) { store[k] = v; },
   dedupNorm: function (v) { return String(v || '').toLowerCase().replace(/\s+/g, ' ').trim(); },
   ptfTodayISO: function () { return '2026-07-22'; },

@@ -246,22 +246,24 @@
     margin-right: 2px;
   }
 
-  /* Invalid input */
-  .fld input:invalid:not(:placeholder-shown):not(:focus),
-  .field input:invalid:not(:placeholder-shown):not(:focus),
-  .fld textarea:invalid:not(:placeholder-shown):not(:focus),
-  .field textarea:invalid:not(:placeholder-shown):not(:focus),
-  .fld select:invalid:not(:focus),
-  .field select:invalid:not(:focus) {
+  /* Invalid input — رنگٔ خطای روشن فقط در تم روز اعمال شود؛ در تم شب
+     لایهٔ semantic theme-contrast پس‌زمینهٔ خوانا را حفظ می‌کند. */
+  body:not(.ptf-dark) .fld input:invalid:not(:placeholder-shown):not(:focus),
+  body:not(.ptf-dark) .field input:invalid:not(:placeholder-shown):not(:focus),
+  body:not(.ptf-dark) .fld textarea:invalid:not(:placeholder-shown):not(:focus),
+  body:not(.ptf-dark) .field textarea:invalid:not(:placeholder-shown):not(:focus),
+  body:not(.ptf-dark) .fld select:invalid:not(:focus),
+  body:not(.ptf-dark) .field select:invalid:not(:focus) {
     border-color: #dc2626 !important;
     background: #fef2f2 !important;
   }
 
-  /* Valid input */
-  .fld input:valid:not(:placeholder-shown),
-  .field input:valid:not(:placeholder-shown),
-  .fld textarea:valid:not(:placeholder-shown),
-  .field textarea:valid:not(:placeholder-shown) {
+  /* Valid input — مانند حالت نامعتبر، نباید رنگٔ روشنِ تم روز را در نمای شب
+     بر رنگٔ فیلد تیره تحمیل کند. */
+  body:not(.ptf-dark) .fld input:valid:not(:placeholder-shown),
+  body:not(.ptf-dark) .field input:valid:not(:placeholder-shown),
+  body:not(.ptf-dark) .fld textarea:valid:not(:placeholder-shown),
+  body:not(.ptf-dark) .field textarea:valid:not(:placeholder-shown) {
     border-color: #059669 !important;
     background: #ecfdf5 !important;
   }
