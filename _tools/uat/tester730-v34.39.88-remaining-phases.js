@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-/* tester730 — v34.39.88
+/* tester730 — v34.39.89
    Acceptanceهای فازهای باقی‌مانده: state رابط، قفل تب مالی، مختلط‌ارزی
    گزارش پرونده و قرارداد امنیتی ثبت پیشنهاد. رفتار توابع واقعی در VM اجرا می‌شود. */
 const fs = require('fs');
@@ -20,7 +20,7 @@ function between(src, start, end) {
   return src.slice(a, b);
 }
 const VERSION = JSON.parse(read('VERSION.json'));
-T('CRM release هواخوان است', VERSION.crm_version === 'v34.39.88' && VERSION.site_public_version === 'v34.39.14');
+T('CRM release هواخوان است', VERSION.crm_version === 'v34.39.89' && VERSION.site_public_version === 'v34.39.14');
 
 /* ---------- ۱) state سرنخ‌ها: جستجو، نما و مرحله پس از بازسازی DOM ---------- */
 const leadsSrc = read('crm/leads.js');
@@ -134,7 +134,7 @@ T('ورود عادی به هاب مالی به تب petty برمی‌گردد', 
 
 /* ---------- ۴) گزارش پرونده: معادل ریالی و هشدار نرخ ناقص ---------- */
 const caseSrc = read('crm/case-status.js');
-function caseEnv(store, snapExtra, supplierInvoices) {
+function caseEnv(store, snapExtra, supplierInvoices, fxRates) {
   const deal = {
     cd: 'D-FX', inqNo: 'INQ-FX', buyerCo: 'کارفرمای ارزی', wonOffer: 'CO-FX', wonAt: '۱۴۰۵/۰۹/۰۱',
     costEvents: [{ cd: 'C1', cat: 'shipping', amt: 100 }],
@@ -158,8 +158,15 @@ function caseEnv(store, snapExtra, supplierInvoices) {
     ptfSalesFileOffers: () => [], sfStageOf: () => 1, sfStageLabel: () => 'باز',
     PRJ_FOLDERS: [], SELLER_INFO: { logo: '', company: 'PTF', address: '', tel: '', email: '' },
     ptfPdfFileName: (parts) => parts.join('-'), windowOpenCapture: null,
-    _ptfFxLive: { rates: { eur_free: 999999 } }
+    _ptfFxLive: { rates: { eur_free: 999999 } },
+    /* v34.39.89: تسعیر با نرخ «زمان ساخت فرم» (آیس/آزاد/کاربر) */
+    Promise,
+    sessionStorage: { getItem: () => null, setItem: () => { } },
+    prompt: () => null,
+    alertMessages: [],
+    _ptfIceLive: fxRates ? { ok: true, rates: fxRates, t: '۱۴۰۵/۰۹/۰۱ ۱۰:۰۰', src: 'ice.ir' } : null
   };
+  sb.alert = (m) => { sb.alertMessages.push(String(m)); };
   sb.window = sb;
   sb.open = function () {
     const doc = { _html: '', write(s) { this._html += s; }, close() {} };
@@ -179,18 +186,24 @@ const fxStore = {
 };
 const fxEnv = caseEnv(fxStore, { fxRateRef: 100 });
 const fxData = fxEnv.sfCaseStatusData('D-FX');
-T('پیش‌فاکتور ارزی معادل ریالی با نرخ ثبت‌شده می‌گیرد', fxData.proforma.rialEquivalent === 20000 && fxData.proforma.fxRate === 100);
+T('پیش‌فاکتور ارزی با نرخ «زمان ساخت فرم» تسعیر می‌شود (نرخ سند فقط اطلاع‌رسانی)',
+  fxData.proforma.rialEquivalent === null && !!fxData.proforma.fxNeeds && fxData.proforma.fxNeeds.want === 'ice' &&
+  !!fxData.proforma.recordedFx && fxData.proforma.recordedFx.rate === 100);
 T('خرید ارزی مبلغ سند و معادل ریالی جدا نگه می‌دارد', fxData.purchases[1].cur === 'USD' && fxData.purchases[1].total === 150 && fxData.purchases[1].irrTotal === 3000);
 T('خرید ارزی بدون نرخ پرچم ناقص می‌گیرد', fxData.purchases[2].fxMissing === true && fxData.purchases[2].irrTotal === null && fxData.flags.fxMissing === true);
-fxEnv.sfCaseStatusPrint('D-FX');
-const fxHtml = fxEnv.windowOpenCapture._html;
-T('چاپ گزارش هر دو مبلغ ارزی و معادل ریالی را نشان می‌دهد', fxHtml.indexOf('200 EUR') > -1 && fxHtml.indexOf('20,000 IRR') > -1 && fxHtml.indexOf('150 USD') > -1 && fxHtml.indexOf('500 EUR') > -1);
+const fxPrintEnv = caseEnv(fxStore, { fxRateRef: 100 }, undefined, { EUR: 120, USD: 120 });
+fxPrintEnv.sfCaseStatusPrint('D-FX');
+const fxHtml = fxPrintEnv.windowOpenCapture._html;
+T('چاپ گزارش هر دو مبلغ ارزی و معادل ریالی را نشان می‌دهد', fxHtml.indexOf('200 EUR') > -1 && fxHtml.indexOf('24,000 IRR') > -1 && fxHtml.indexOf('150 USD') > -1 && fxHtml.indexOf('500 EUR') > -1);
 T('جمع مختلط بدون احتساب مبلغ بی‌نرخ انجام نمی‌شود', fxHtml.indexOf('3,200 IRR') > -1 && fxHtml.indexOf('قطعی موجود؛ نه کل خرید') > -1 && fxHtml.indexOf('نرخ تسعیر قطعی ثبت نشده است') > -1);
 const missingEnv = caseEnv(fxStore, {});
 const missingData = missingEnv.sfCaseStatusData('D-FX');
 missingEnv.sfCaseStatusPrint('D-FX');
 const missingHtml = missingEnv.windowOpenCapture._html;
-T('نرخ زنده برای پر کردن معادل ریالی استفاده نمی‌شود', missingData.proforma.fxMissing === true && missingHtml.indexOf('نرخ تسعیر قطعی ثبت نشده') > -1 && missingHtml.indexOf('999999') === -1 && missingHtml.indexOf('معادل ریالی: <b>0 IRR') === -1);
+T('بدون نرخ، معادل ساختگی ساخته نمی‌شود و فرم تا دریافت نرخ ساخته نمی‌شود',
+  missingData.proforma.fxMissing === true && missingData.proforma.rialEquivalent === null &&
+  missingHtml.indexOf('CASE STATUS REPORT') === -1 &&
+  missingHtml.indexOf('999999') === -1);
 
 /* ---------- سناریوهای قطعیِ نرخ و عدم دوبارشماری ---------- */
 const companionStore = Object.assign({}, fxStore, {
@@ -210,7 +223,9 @@ const noRateEnv = caseEnv(fxStore, { fxRateRef: 0, advance: { rate: 777 } });
 const noRateData = noRateEnv.sfCaseStatusData('D-FX');
 T('advance.rate به‌عنوان نرخ تبدیل کل پیش‌فاکتور استفاده نمی‌شود', noRateData.proforma.fxMissing === true && noRateData.proforma.rialEquivalent === null);
 noRateEnv.sfCaseStatusPrint('D-FX');
-T('بدون نرخ قطعی معادل ریالی ساختگی چاپ نمی‌شود', noRateEnv.windowOpenCapture._html.indexOf('155,400 IRR') === -1 && noRateEnv.windowOpenCapture._html.indexOf('نرخ تسعیر قطعی ثبت نشده') > -1);
+const noRateHtml = noRateEnv.windowOpenCapture._html || '';
+T('بدون نرخ قطعی معادل ریالی ساختگی چاپ نمی‌شود و فرم ساخته نمی‌شود',
+  noRateData.proforma.rialEquivalent === null && noRateHtml.indexOf('155,400 IRR') === -1 && noRateHtml.indexOf('CASE STATUS REPORT') === -1);
 
 const canonicalMissingStore = Object.assign({}, fxStore, {
   ptf_crm_buycmp: [{ inqNo: 'INQ-FX', items: [{ nm: 'A' }, { nm: 'B' }], purchases: [
@@ -218,7 +233,7 @@ const canonicalMissingStore = Object.assign({}, fxStore, {
     { idx: 1, qty: 3, price: 1000, cur: 'IRR', srcCur: 'USD', priceFx: 50, rate: 0, sup: 'دلاری' }
   ] }]
 });
-const canonicalMissingEnv = caseEnv(canonicalMissingStore, { fxRateRef: 100 });
+const canonicalMissingEnv = caseEnv(canonicalMissingStore, { fxRateRef: 100 }, undefined, { EUR: 120 });
 const canonicalMissingData = canonicalMissingEnv.sfCaseStatusData('D-FX');
 T('خرید canonical بدون نرخ، معادل ریالی ذخیره‌شده را قطعی نمی‌کند', canonicalMissingData.purchases[1].sourceTotal === 150 && canonicalMissingData.purchases[1].irrTotal === null && canonicalMissingData.purchases[1].fxMissing === true);
 canonicalMissingEnv.sfCaseStatusPrint('D-FX');
@@ -227,12 +242,14 @@ T('مبلغ ریالی خام خرید بی‌نرخ در جمع قطعی لحا
 
 const supplierMissingEnv = caseEnv(fxStore, { fxRateRef: 100 }, [{ no: 'PI-FX', amount: 500, cur: 'EUR', rate: 0, amountIrr: 60000 }]);
 const supplierMissingData = supplierMissingEnv.sfCaseStatusData('D-FX');
-T('فاکتور ارزی بدون نرخ، مبلغ amountIrr را به‌عنوان معادل قطعی نمی‌پذیرد', supplierMissingData.flags.fxMissing === true && supplierMissingData.proforma.fxMissing === false);
-supplierMissingEnv.sfCaseStatusPrint('D-FX');
-const supplierMissingHtml = supplierMissingEnv.windowOpenCapture._html;
+T('فاکتور ارزی بدون نرخ، مبلغ amountIrr را به‌عنوان معادل قطعی نمی‌پذیرد',
+  supplierMissingData.flags.fxMissing === true && supplierMissingData.proforma.rialEquivalent === null);
+const supplierMissingEnv2 = caseEnv(fxStore, { fxRateRef: 100 }, [{ no: 'PI-FX', amount: 500, cur: 'EUR', rate: 0, amountIrr: 60000 }], { EUR: 120 });
+supplierMissingEnv2.sfCaseStatusPrint('D-FX');
+const supplierMissingHtml = supplierMissingEnv2.windowOpenCapture._html;
 T('فاکتور بی‌نرخ هشدار می‌گیرد و معادل ساختگی ندارد', supplierMissingHtml.indexOf('60,000 IRR') === -1 && supplierMissingHtml.indexOf('نرخ تسعیر قطعی ثبت نشده') > -1);
 
-const supplierValidEnv = caseEnv(fxStore, { fxRateRef: 100 }, [{ no: 'PI-FX', amount: 500, cur: 'EUR', rate: 120, amountIrr: 60000 }]);
+const supplierValidEnv = caseEnv(fxStore, { fxRateRef: 100 }, [{ no: 'PI-FX', amount: 500, cur: 'EUR', rate: 120, amountIrr: 60000 }], { EUR: 120 });
 supplierValidEnv.sfCaseStatusData('D-FX');
 supplierValidEnv.sfCaseStatusPrint('D-FX');
 const supplierValidHtml = supplierValidEnv.windowOpenCapture._html;

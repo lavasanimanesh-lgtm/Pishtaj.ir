@@ -21,10 +21,10 @@ var sw = read('crm/sw.js');
 var gate = read('_tools/uat/run-ci-gate.js');
 
 /* ---------- نسخه ---------- */
-T('VERSION.json = v34.39.88', ver.crm_version === 'v34.39.88', ver.crm_version);
-T('index PTF_CRM_RELEASE = v34.39.88', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.88'") > -1);
-T('sw RELEASE = v34.39.88', sw.indexOf("RELEASE = 'v34.39.88'") > -1);
-T('storage.js cache-bust 34.39.88', idx.indexOf('storage.js?v=34.39.88') > -1);
+T('VERSION.json = v34.39.89', ver.crm_version === 'v34.39.89', ver.crm_version);
+T('index PTF_CRM_RELEASE = v34.39.89', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.89'") > -1);
+T('sw RELEASE = v34.39.89', sw.indexOf("RELEASE = 'v34.39.89'") > -1);
+T('storage.js cache-bust 34.39.89', idx.indexOf('storage.js?v=34.39.89') > -1);
 
 /* ---------- سرور ---------- */
 T('list توکن ورودی می‌پذیرد', php.indexOf("$token = (string)($in['token'] ?? ($_GET['token'] ?? ''))") > -1);

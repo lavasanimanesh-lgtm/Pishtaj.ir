@@ -117,7 +117,7 @@ T('A18 سرور همچنان فقط پیشوند rfqatt/ را می‌پذیرد 
   /const SD_RFQ_ROLES = \['admin', 'chairman', 'ceo', 'commercial', 'sales', 'buyer', 'accountant'\]/.test(PHP_SALES) &&
   /\$allowedCategories = \['inq', 'ds', 'img', 'dwg', 'oth', 'cat'\]/.test(PHP_SALES));
 
-/* v34.39.88: این چک از این پس دینامیک است — نسخه از خود VERSION.json خوانده می‌شود
+/* v34.39.89: این چک از این پس دینامیک است — نسخه از خود VERSION.json خوانده می‌شود
    تا هر بامپ بعدی، این تستر را نشکند (قبلاً نسخه سخت‌کد بود). */
 var CURV = String(VERSION.crm_version || '').replace(/^v/, '');
 var CURV_RE = CURV.replace(/\./g, '\\.');

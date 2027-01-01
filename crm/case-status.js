@@ -58,6 +58,82 @@
     var n = +v;
     return isFinite(n) ? n : null;
   }
+  /* v34.39.89 (CASE-STATUS-AMOUNT-FIX): اعداد سند ممکن است رشتهٔ قالبی باشند
+     («1,250»، «۱٬۲۵۰»، «1250 ریال»، «۱۲٫۵») — تبدیل «+v» آن‌ها را NaN و در ادامه
+     صفر می‌کرد و همین، مبلغ پیش‌فاکتور را در فرم وضعیت صفر نشان می‌داد. */
+  function pxNum(v) {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    var t = String(v)
+      .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
+      .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+      .replace(/[\u066C\u060C,\s\u00A0]/g, '')
+      .replace(/\u066B/g, '.');
+    var m = t.match(/-?\d+(?:\.\d+)?/);
+    return m ? +m[0] : null;
+  }
+  /* مبلغ یک ردیف: خطِ total/amount اگر هست، وگرنه qty × price (با تحمل قالب رشته‌ای) */
+  function lineAmount(it) {
+    if (!it) return 0;
+    var stored = pxNum(it.total);
+    if (stored === null) stored = pxNum(it.amount);
+    if (stored === null) stored = pxNum(it.lineTotal);
+    if (stored === null) stored = pxNum(it.value);
+    var q = pxNum(it.qty);
+    if (q === null) q = pxNum(it.q);
+    if (q === null) q = pxNum(it.quantity);
+    var p = pxNum(it.price);
+    if (p === null) p = pxNum(it.unitPrice);
+    if (stored !== null) return stored;
+    if (q !== null && p !== null) return q * p;
+    return 0;
+  }
+  function itemsOfDoc(sn) {
+    var raw = (sn && (sn.items || sn.lines || sn.rows)) || [];
+    return raw.map(function (it, i) {
+      it = it || {};
+      var q = pxNum(it.qty); if (q === null) q = pxNum(it.q); if (q === null) q = pxNum(it.quantity);
+      var p = pxNum(it.price); if (p === null) p = pxNum(it.unitPrice);
+      return {
+        i: i + 1, name: it.name || it.desc || it.nm, model: it.model, brand: it.brand,
+        qty: q === null ? 0 : q, unit: it.unit || 'NO', price: p === null ? 0 : p,
+        total: lineAmount(it), dlv: it.dlv
+      };
+    });
+  }
+  /* جمعِ صریح سند (وقتی اقلام قیمت ندارند یا سند «مبلغ کل» دارد) */
+  function docGrandTotal(sn) {
+    if (!sn) return null;
+    var keys = ['grandTotal', 'totalAmount', 'contractAmount', 'effectiveContractAmount', 'total', 'amount', 'sum'];
+    for (var i = 0; i < keys.length; i++) {
+      var v = pxNum(sn[keys[i]]);
+      if (v !== null && v > 0) return v;
+    }
+    if (sn.totals) {
+      var tk = ['total', 'grand', 'grandTotal', 'amount'];
+      for (var j = 0; j < tk.length; j++) {
+        var tv = pxNum(sn.totals[tk[j]]);
+        if (tv !== null && tv > 0) return tv;
+      }
+    }
+    if (sn.fxConvert) {
+      var fx = pxNum(sn.fxConvert.totalFx);
+      if (fx !== null && fx > 0) return fx;
+    }
+    return null;
+  }
+  /* {items, sum, source:'items'|'doc'|'none'} — منبع مبلغ برای شفافیت در سند */
+  function amountOfDoc(sn) {
+    var items = itemsOfDoc(sn);
+    var sum = items.reduce(function (a, x) { return a + x.total; }, 0);
+    var source = sum > 0 ? 'items' : '';
+    if (!(sum > 0)) {
+      var g = docGrandTotal(sn);
+      if (g !== null) { sum = g; source = 'doc'; }
+    }
+    if (!source) source = 'none';
+    return { items: items, sum: sum, source: source };
+  }
   function fxBasis(rate, label, basis, documentNo) {
     var n = numOrNull(rate);
     return { rate: n !== null && n > 0 ? n : 0, label: label || 'نرخ ثبت‌شده', basis: basis || '', documentNo: documentNo || '' };
@@ -92,19 +168,20 @@
   function fxRateOf(o) { return offerFxBasis(o).rate; }
   function fxSourceText(b) {
     if (!b) return '';
-    var labels = { free: 'نرخ آزاد', agreed: 'نرخ توافقی', sana: 'سنا (تاریخی)', converted: 'نرخ تبدیل', closed: 'نرخ بسته‌شده' };
+    var labels = { free: 'نرخ آزاد روز', ice: 'نرخ توافقی (آیس)', agreed: 'نرخ توافقی (آیس)', user: 'نرخ ورودی کاربر', sana: 'سنا (تاریخی)', converted: 'نرخ تبدیل', recorded: 'نرخ ثبت‌شده', closed: 'نرخ بسته‌شده', legacy: 'نرخ ثبت‌شده' };
     var text = b.label || 'نرخ ثبت‌شده';
     if (b.documentNo) text += ' (' + b.documentNo + ')';
-    if (b.basis && labels[b.basis]) text += ' — ' + labels[b.basis];
+    if (b.basis && labels[b.basis] && labels[b.basis] !== text) text += ' — ' + labels[b.basis];
+    if (b.t) text += ' · ' + b.t;
     return text;
   }
   function fxEquivalentHtml(amount, cur, basis, explicitIrr) {
     if (curOf(cur) === 'IRR') return '';
     if (typeof basis === 'number') basis = fxBasis(basis, 'نرخ ثبت‌شده');
-    var rate = basis && numOrNull(basis.rate) !== null && +basis.rate > 0 ? +basis.rate : 0;
+    var rate = basis && pxNum(basis.rate) !== null && +basis.rate > 0 ? +basis.rate : 0;
     if (!(rate > 0)) return '<small class="warn">معادل ریالی: نرخ تسعیر قطعی ثبت نشده</small>';
-    var explicit = numOrNull(explicitIrr);
-    var irr = explicit !== null ? explicit : Math.round((numOrNull(amount) || 0) * rate);
+    var explicit = pxNum(explicitIrr);
+    var irr = explicit !== null ? explicit : Math.round((pxNum(amount) || 0) * rate);
     return '<small>معادل ریالی: <b>' + money(irr, 'IRR') + '</b><br>مبدأ نرخ: ' + esc(fxSourceText(basis)) + ' — ' + nf(rate) + ' IRR/' + esc(curOf(cur)) + '</small>';
   }
   function list(k) { try { var v = (typeof getData === 'function') ? getData(k) : []; return Array.isArray(v) ? v : []; } catch (e) { return []; } }
@@ -148,31 +225,77 @@
   }
 
   /* سند قطعی برد = منبع معتبر پیش‌فاکتور (حتی اگر پیشنهاد بعداً تغییر/حذف شود) */
+  function isCommercialDoc(d) {
+    return !!d && (d.role === 'commercial' || d.kind === 'CO' || d.kind === 'TC' || d.kind === 'won_snapshot');
+  }
   function awardSnap(src) {
-    var docs = ((src.deal && src.deal.awardDocs) || (src.project && src.project.awardDocs) || []);
-    for (var i = 0; i < docs.length; i++) if (docs[i] && docs[i].snap && (docs[i].role === 'commercial' || docs[i].kind === 'CO' || docs[i].kind === 'TC')) return docs[i];
-    return docs[0] || null;
+    var docs = (((src.deal && src.deal.awardDocs) || (src.project && src.project.awardDocs) || []))
+      .filter(function (d) { return d && d.snap; });
+    if (!docs.length) return null;
+    /* v34.39.89: سندی انتخاب می‌شود که «مبلغ» دارد؛ پیش از این، سند اول (حتی
+       بدون مبلغ) برنده می‌شد و مبلغ پیش‌فاکتور صفر چاپ می‌شد. */
+    var comm = docs.filter(isCommercialDoc);
+    var pool = comm.length ? comm : docs;
+    for (var i = 0; i < pool.length; i++) {
+      if (amountOfDoc(pool[i].snap).sum > 0) return pool[i];
+    }
+    return pool[0];
+  }
+
+  function liveWonOffer(src) {
+    var wonNo = S((src.deal && (src.deal.wonOffer || src.deal.offerNo)) || (src.project && (src.project.wonOffer || src.project.offerNo)));
+    var all = offersOf(src) || [];
+    var hit = all.filter(function (o) { return o && wonNo && S(o.no) === wonNo; })[0];
+    if (hit) return hit;
+    for (var i = 0; i < all.length; i++) {
+      var o = all[i];
+      if (!o) continue;
+      if (o.kind === 'TO' || isCommercialDoc({ role: '', kind: o.kind })) {
+        if (amountOfDoc(o).sum > 0) return o;
+      }
+    }
+    return all[0] || null;
+  }
+
+  function buildProforma(doc, aw, fromSnapshot) {
+    doc = doc || {};
+    var amt = amountOfDoc(doc);
+    var freight = 0;
+    try { if (typeof window.ptfFreightAmt === 'function') freight = pxNum(window.ptfFreightAmt(doc)) || 0; } catch (e) { freight = 0; }
+    /* اگر مبلغ از «جمع کل سند» آمده باشد، حمل داخل آن است و نباید دوباره جمع شود */
+    if (amt.source === 'doc') freight = 0;
+    return {
+      no: (aw && aw.no) || doc.no, rev: (aw && aw.rev) || doc.rev || 0,
+      kind: (aw && aw.kind) || doc.kind, t: (aw && aw.t) || doc.dateFa || doc.dateEn || doc.t,
+      validUntil: doc.validUntil, cur: curOf(doc.currency || doc.cur || 'IRR'),
+      items: amt.items, sum: amt.sum, freight: freight, total: amt.sum + freight,
+      amountSource: amt.source, amountMissing: amt.source === 'none',
+      terms: doc.terms || [], advance: doc.advance || null, snap: doc, fromSnapshot: !!fromSnapshot
+    };
   }
 
   function proformaOf(src) {
     var aw = awardSnap(src);
     if (aw && aw.snap) {
-      var sn = aw.snap;
-      var items = (sn.items || []).map(function (it, i) { return { i: i + 1, name: it.name || it.desc, model: it.model, brand: it.brand, qty: +it.qty || 0, unit: it.unit || 'NO', price: +it.price || 0, total: (+it.qty || 0) * (+it.price || 0), dlv: it.dlv }; });
-      var sum = items.reduce(function (s, x) { return s + x.total; }, 0);
-      var freight = 0;
-      try { if (typeof window.ptfFreightAmt === 'function') freight = +window.ptfFreightAmt(sn) || 0; } catch (e) { freight = 0; }
-      return { no: aw.no || sn.no, rev: sn.rev || aw.rev || 0, kind: aw.kind || sn.kind, t: aw.t || sn.dateFa || sn.dateEn, validUntil: sn.validUntil, cur: sn.currency || 'IRR', items: items, sum: sum, freight: freight, total: sum + freight, terms: sn.terms || [], advance: sn.advance || null, snap: sn, fromSnapshot: true };
+      var pf = buildProforma(aw.snap, aw, true);
+      /* سند قطعی بدون هیچ مبلغی: اگر پیشنهاد زندهٔ برنده مبلغ دارد، از آن استفاده
+         می‌شود تا سند با «۰» چاپ نشود (منبع در سند ذکر می‌شود). */
+      if (pf.amountMissing) {
+        var liveFb = liveWonOffer(src);
+        if (liveFb) {
+          var lf = buildProforma(liveFb, null, false);
+          if (!lf.amountMissing) {
+            lf.amountFallback = true;
+            lf.amountNote = 'سند قطعی برد مبلغ ثبت‌شده ندارد؛ مبلغ از پیشنهاد زندهٔ سامانه خوانده شد.';
+            return lf;
+          }
+        }
+      }
+      return pf;
     }
-    var wonNo = S((src.deal && (src.deal.wonOffer || src.deal.offerNo)) || (src.project && (src.project.wonOffer || src.project.offerNo)));
-    var all = offersOf(src);
-    var live = all.filter(function (o) { return o && S(o.no) === wonNo; })[0] || all[0];
+    var live = liveWonOffer(src);
     if (!live) return null;
-    var items2 = (live.items || []).map(function (it, i) { return { i: i + 1, name: it.name || it.desc, model: it.model, brand: it.brand, qty: +it.qty || 0, unit: it.unit || 'NO', price: +it.price || 0, total: (+it.qty || 0) * (+it.price || 0), dlv: it.dlv }; });
-    var sum2 = items2.reduce(function (s, x) { return s + x.total; }, 0);
-    var fr2 = 0;
-    try { if (typeof window.ptfFreightAmt === 'function') fr2 = +window.ptfFreightAmt(live) || 0; } catch (e2) { fr2 = 0; }
-    return { no: live.no, rev: live.rev || 0, kind: live.kind, t: live.dateFa || live.dateEn, validUntil: live.validUntil, cur: live.currency || 'IRR', items: items2, sum: sum2, freight: fr2, total: sum2 + fr2, terms: live.terms || [], advance: live.advance || null, snap: live, fromSnapshot: false };
+    return buildProforma(live, null, false);
   }
 
   function purchasesOf(src) {
@@ -352,7 +475,18 @@
     var tolerance = Math.max(0.01, Math.abs(current) * 0.001);
     return Math.abs(recorded - current) <= tolerance;
   }
-  function enrichProformaFx(pf, offers) {
+  /* مبنای خواسته‌شدهٔ نرخ برای یک سند ارزی:
+     «آزاد» → نرخ آزاد روز | «توافقی» (یا هر چیز دیگر) → نرخ توافقی مرکز مبادله (ice.ir) */
+  function wantedFxBasis(o) {
+    var b = S(o && (o.fxBasis || o.fxRateBasis || o.rateBasis)).toLowerCase();
+    if (b === 'free' || b === 'market' || b === 'آزاد') return 'free';
+    return 'ice';
+  }
+  function fxBasisLabelFor(want) {
+    return want === 'free' ? 'نرخ آزاد روز' : 'نرخ توافقی (آیس)';
+  }
+
+  function enrichProformaFx(pf, offers, fxTable) {
     if (!pf) return pf;
     var cur = curOf(pf.cur);
     pf.fxRate = 0;
@@ -361,9 +495,17 @@
     pf.rialEquivalentSum = null;
     pf.rialEquivalentFreight = null;
     pf.fxMissing = cur !== 'IRR';
+    pf.fxNeeds = null;
+    pf.recordedFx = null;
     if (cur === 'IRR') { pf.fxMissing = false; return pf; }
 
+    /* اگر مبلغ سند اصلاً ثبت نشده باشد، تسعیر معنا ندارد و نرخ هم پرسیده نمی‌شود. */
+    if (pf.amountMissing) return pf;
+
     var snap = pf.snap || {};
+    var want = wantedFxBasis(snap);
+    pf.fxWant = want;
+
     var allOffers = (offers || []).slice();
     list('ptf_crm_offers').forEach(function (o) {
       if (o && !allOffers.some(function (x) { return x === o || (S(x && x.no) && S(x.no) === S(o.no)); })) allOffers.push(o);
@@ -371,45 +513,47 @@
     var linked = allOffers.filter(function (o) {
       return o && S(o.rialOf) === S(pf.no) && curOf(o.currency || 'IRR') === 'IRR';
     });
+
     var basis = null, explicit = null;
+    /* ① سند ریالیِ واقعی (نسخهٔ همراه) معتبرترین منبع است: نرخ و مبلغ ریالی
+       همان سند، نه حدس و نه نرخ روز. */
     if (linked.length) {
-      /* اگر نسخهٔ ریالی همراه وجود دارد، نرخ مستقل و totalIrrِ همان سند
-         معتبر است؛ نباید با fxRateRefِ مبدأ یا نرخ زنده مخلوط شود. */
       for (var i = 0; i < linked.length; i++) {
         var fc = linked[i].fxConvert || {};
         var fromOk = !fc.from || S(fc.from) === S(pf.no);
         var curOk = !fc.cur || curOf(fc.cur) === cur;
-        if (fromOk && curOk && numOrNull(fc.rate) !== null && +fc.rate > 0 && conversionMatches(fc, pf)) {
+        if (fromOk && curOk && pxNum(fc.rate) !== null && +fc.rate > 0 && conversionMatches(fc, pf)) {
           basis = fxBasis(fc.rate, 'نرخ تبدیل ثبت‌شده در نسخه ریالی', 'converted', linked[i].no || linked[i].cd || '');
-          explicit = numOrNull(fc.totalIrr);
+          explicit = pxNum(fc.totalIrr);
           break;
         }
       }
       if (!basis) {
-        pf.fxRateBasis = fxBasis(0, 'نرخ نسخه ریالی با مبلغ یا ارز مبدأ هم‌خوان نیست', 'invalid', linked[0].no || linked[0].cd || '');
+        pf.fxRateBasis = fxBasis(0, 'نرخ نسخهٔ ریالی با مبلغ یا ارز مبدأ هم‌خوان نیست', 'invalid', linked[0].no || linked[0].cd || '');
+        pf.fxNeeds = { cur: cur, want: want, label: fxBasisLabelFor(want) };
         return pf;
       }
     } else {
-      basis = offerFxBasis(snap);
-      if (!basis.rate && !pf.fromSnapshot) {
-        var live = allOffers.filter(function (o) { return o && S(o.no) === S(pf.no); })[0];
-        if (live) basis = offerFxBasis(live);
-      }
-      if (basis.rate) {
-        var ownFc = snap.fxConvert || {};
-        if (ownFc.totalFx !== undefined && !conversionMatches(ownFc, pf)) {
-          basis = fxBasis(0, 'نرخ تبدیل با مبلغ مبدأ هم‌خوان نیست', 'invalid', pf.no || '');
-        } else {
-          explicit = numOrNull(ownFc.totalIrr);
-        }
+      /* ② نرخ ثبت‌شده در سند فقط برای اطلاع نمایش داده می‌شود؛ مبنای چاپ، نرخ
+         «زمان ساخت فرم» است (دستور کارفرما ۱۴۰۵/۱۰/۱۰). */
+      var rec = offerFxBasis(snap);
+      if (rec && rec.rate) pf.recordedFx = { rate: rec.rate, basis: rec.basis, label: rec.label };
+
+      var given = fxTable ? (fxTable[cur] || fxTable[S(cur).toUpperCase()]) : null;
+      var gRate = given ? pxNum(given.rate) : null;
+      if (gRate !== null && gRate > 0) {
+        basis = fxBasis(gRate, given.label || fxBasisLabelFor(want), given.basis || want, given.src || '');
+        basis.t = given.t || nowFa();
+        basis.want = want;
+      } else {
+        pf.fxNeeds = { cur: cur, want: want, label: fxBasisLabelFor(want) };
+        return pf;
       }
     }
     if (!basis || !basis.rate) return pf;
 
-    /* totalIrrِ نسخهٔ همراه فقط اقلام را شامل می‌شود؛ حمل جداگانه و با همان
-       نرخ ثبت‌شده تبدیل می‌شود تا مجموع نهایی دوبارشماری نشود. */
-    var sumIrr = explicit !== null ? explicit : Math.round((numOrNull(pf.sum) || 0) * basis.rate);
-    var freightIrr = (numOrNull(pf.freight) || 0) > 0 ? Math.round((numOrNull(pf.freight) || 0) * basis.rate) : 0;
+    var sumIrr = explicit !== null ? explicit : Math.round((pxNum(pf.sum) || 0) * basis.rate);
+    var freightIrr = (pxNum(pf.freight) || 0) > 0 ? Math.round((pxNum(pf.freight) || 0) * basis.rate) : 0;
     pf.fxRate = basis.rate;
     pf.fxRateBasis = basis;
     pf.rialEquivalentSum = sumIrr;
@@ -420,14 +564,15 @@
   }
 
   /* ---------- دادهٔ کامل سند (بدون HTML؛ قابل تست) ---------- */
-  function dataOf(ref) {
+  function dataOf(ref, opts) {
+    opts = opts || {};
     var src = resolve(ref);
     if (!src.deal && !src.project) return null;
     var base = src.deal || src.project;
     var archived = !!src.project;
     var caseId = archived ? S(src.project.dealCd || src.project.cd || src.project.no) : S(src.deal._id || src.deal.cd);
     var offers = offersOf(src);
-    var pf = enrichProformaFx(proformaOf(src), offers);
+    var pf = enrichProformaFx(proformaOf(src), offers, opts.fx || null);
     var purchases = canBuyPrice() ? purchasesOf(src) : [];
     var fin = financeOf(src, caseId);
     var del = deliveryOf(src);
@@ -464,6 +609,9 @@
       closeKind: archived ? S(src.project.closeKind) : '',
       closeWhy: archived ? S(src.project.closeWhy) : '',
       proforma: pf,
+      /* نیازهای نرخ ارز که باید «در زمان ساخت فرم» تعیین شوند (آزاد/آیس/کاربر) */
+      fxNeeds: (pf && pf.fxNeeds) ? [pf.fxNeeds] : [],
+      fxMeta: opts.fxMeta || null,
       purchases: purchases,
       supplierInvoices: supplierInvoices,
       quotes: quotesOf(src),
@@ -494,10 +642,21 @@
   function orDash(v) { return v == null || v === '' ? '<span class="dash">—</span>' : v; }
 
   function proformaAmountHtml(pf) {
-    var out = '<b>' + money(pf.total, pf.cur) + '</b>';
+    /* v34.39.89: «۰» هرگز به‌جای «مبلغ نامشخص» چاپ نمی‌شود. */
+    var out = pf.amountMissing
+      ? '<span class="warn">مبلغ در سند ثبت نشده است</span>'
+      : '<b>' + money(pf.total, pf.cur) + '</b>';
+    if (pf.amountNote) out += '<small class="warn">' + esc(pf.amountNote) + '</small>';
     if (curOf(pf.cur) !== 'IRR') {
-      if (pf.fxMissing || !pf.fxRateBasis || !pf.fxRateBasis.rate) out += '<small class="warn">معادل ریالی: نرخ تسعیر قطعی ثبت نشده</small>';
-      else out += fxEquivalentHtml(pf.total, pf.cur, pf.fxRateBasis, pf.rialEquivalent);
+      if (pf.fxMissing || !pf.fxRateBasis || !pf.fxRateBasis.rate) {
+        var need = pf.fxNeeds ? (pf.fxNeeds.want === 'free' ? 'آزاد' : 'توافقی (آیس)') : 'روز';
+        out += '<small class="warn">معادل ریالی در زمان ساخت فرم با نرخ ' + esc(need) + ' محاسبه می‌شود</small>';
+      } else {
+        out += fxEquivalentHtml(pf.total, pf.cur, pf.fxRateBasis, pf.rialEquivalent);
+        if (pf.recordedFx && pf.recordedFx.rate && Math.round(pf.recordedFx.rate) !== Math.round(pf.fxRateBasis.rate)) {
+          out += '<small>نرخ ثبت‌شده در خود سند: ' + nf(pf.recordedFx.rate) + ' IRR/' + esc(curOf(pf.cur)) + ' — مبنای چاپ، نرخ روز است</small>';
+        }
+      }
     }
     return out;
   }
@@ -552,6 +711,9 @@
       ['پیش‌فاکتور (CO)', pf ? '<b dir="ltr">' + esc(pf.no) + '</b>' : '<span class="dash">—</span>'],
       ['تاریخ ابلاغ سفارش', orDash(d.wonAt ? esc(d.wonAt) : '')],
       ['مبلغ پیش‌فاکتور', pf ? proformaAmountHtml(pf) : '<span class="dash">—</span>'],
+      (pf && curOf(pf.cur) !== 'IRR' && pf.rialEquivalent != null)
+        ? ['معادل ریالی پیش‌فاکتور', '<b>' + money(pf.rialEquivalent, 'IRR') + '</b> <small>(' + esc(fxSourceText(pf.fxRateBasis)) + ')</small>']
+        : '',
       ['تحویل تعهدی', orDash(d.delivery.dueISO ? esc(d.delivery.dueISO) : '')],
       ['تاریخ تحویل واقعی', d.delivery.delivered ? esc(d.delivery.delivered.dateISO || d.delivery.delivered.t || '—') : '<span class="dash">ثبت نشده</span>']
     ];
@@ -566,7 +728,7 @@
       if (d.profit) cells.push(['سود ریالی', d.profit.profit == null ? '<span class="dash">فاکتور رسمی صادر نشده</span>' : '<b>' + money(d.profit.profit, 'IRR') + '</b>' + (d.profit.pct != null ? ' (' + nf(Math.round(d.profit.pct)) + '٪)' : '')]);
       if (d.profit && d.profit.warnings && d.profit.warnings.length) cells.push(['هشدار سود', '<span class="warn">' + esc(d.profit.warnings[0]) + (d.profit.warnings.length > 1 ? ' (+' + faN(d.profit.warnings.length - 1) + ')' : '') + '</span>']);
     }
-    var body = '<div class="kpi">' + cells.map(function (c) {
+    var body = '<div class="kpi">' + cells.filter(Boolean).map(function (c) {
       return '<div class="cell"><span>' + c[0] + '</span><div>' + c[1] + '</div></div>';
     }).join('') + '</div>';
     body += '<div class="note">این صفحه، خلاصهٔ وضعیت است؛ جزئیات کامل (اقلام پیش‌فاکتور، تامین و خرید، هزینه‌ها، تحویل، فاکتور/وصولی و فهرست اسناد) در صفحات بعد آمده است.</div>';
@@ -590,7 +752,19 @@
       ['منبع سند', pf.fromSnapshot ? 'سند قطعی برد (snapshot داخل پرونده) — تغییرناپذیر' : 'پیشنهاد زندهٔ سامانه']
     ]);
     var terms = (pf.terms && pf.terms.length) ? '<div class="terms"><b>شرایط:</b><ol>' + pf.terms.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol></div>' : '';
-    return meta + table(head, rows) + terms;
+    var fxNote = '';
+    if (curOf(pf.cur) !== 'IRR') {
+      if (pf.fxRateBasis && pf.fxRateBasis.rate) {
+        fxNote = '<div class="note">💱 تسعیر در زمان ساخت فرم — ' + esc(fxSourceText(pf.fxRateBasis)) +
+          ' | نرخ: <b>' + nf(pf.fxRateBasis.rate) + ' IRR/' + esc(curOf(pf.cur)) + '</b>' +
+          ' | معادل ریالی کل سند: <b>' + money(pf.rialEquivalent == null ? 0 : pf.rialEquivalent, 'IRR') + '</b>' +
+          (pf.recordedFx && pf.recordedFx.rate && Math.round(pf.recordedFx.rate) !== Math.round(pf.fxRateBasis.rate)
+            ? ' | نرخ ثبت‌شدهٔ سند: ' + nf(pf.recordedFx.rate) : '') + '</div>';
+      } else {
+        fxNote = '<div class="note warn">معادل ریالی این سند ارزی هنوز تعیین نشده است؛ پیش از چاپ، نرخ آزاد/آیس روز لازم است.</div>';
+      }
+    }
+    return meta + table(head, rows) + fxNote + terms;
   }
 
   function supplyHtml(d) {
@@ -732,7 +906,7 @@
     else if (d.flags.metaOnly) out += '<div class="banner amber">🗄 این پرونده «بایگانی متادیتایی» است؛ فایل‌های ابری وجود ندارد ولی فهرست اسناد حفظ شده است.</div>';
     if (d.flags.noDealId) out += '<div class="banner amber">این رکورد بایگانی شناسهٔ پروندهٔ اصلی (dealCd) ندارد؛ بخش مالی مشتری ممکن است ناقص باشد.</div>';
     if (d.flags.currencyMixed) out += '<div class="banner amber">مبالغ ارزی و ریالی در کنار هم هستند؛ هر مبلغ به ارز سند خود نمایش داده می‌شود و جمع بین‌ارزی انجام نمی‌شود. معادل ریالی فقط با نرخ قطعی ثبت‌شده نمایش داده می‌شود.</div>';
-    if (d.flags.fxMissing) out += '<div class="banner amber">⚠️ برخی مبالغ ارزی بدون معادل ریالی قطعی هستند؛ برای تکمیل گزارش، نرخ تسعیر و مبلغ ریالی مرتبط را ثبت کنید.</div>';
+    if (d.flags.fxMissing) out += '<div class="banner amber">⚠️ برخی مبالغ ارزی بدون معادل ریالی قطعی هستند؛ معادل ریالی پیش‌فاکتور با نرخ روز (آزاد/آیس) در زمان ساخت فرم تعیین می‌شود و خریدهای ارزی با نرخ ثبت‌شدهٔ خودشان.</div>';
     if (!d.perms.buyPrice) out += '<div class="banner grey">🔒 قیمت خرید، تامین‌کننده و سود برای نقش شما نمایش داده نمی‌شود.</div>';
     return out;
   }
@@ -813,16 +987,190 @@
       '<script>setTimeout(function(){try{window.focus();window.print()}catch(e){}},500)<\/script></body></html>';
   }
 
+  /* ---------- تعیین نرخ ارز «در زمان ساخت فرم» ----------
+     قاعدهٔ کارفرما (۱۴۰۵/۱۰/۱۰):
+       • پیش‌فاکتور با نرخ آزاد  → نرخ آزاد همان لحظه (api/fx-rates.php / کش زندهٔ سامانه)
+       • پیش‌فاکتور با نرخ توافقی → نرخ توافقی مرکز مبادله (ice.ir) از مسیر api/ice-rate.php
+       • اگر آیس در دسترس نبود → نرخ روز از کاربر پرسیده می‌شود و بعد فرم ساخته می‌شود
+     هیچ نرخی بی‌برچسب استفاده نمی‌شود: منبع و زمان نرخ در خود سند چاپ می‌شود. */
+  function fxApiUrl(path, force) {
+    var base = 'api/';
+    try {
+      if (location && /\/crm\//.test(location.pathname)) base = '../api/';
+    } catch (e) { }
+    return base + path + (force ? (path.indexOf('?') > -1 ? '&' : '?') + 'force=1' : '');
+  }
+  function getJson(url, ms) {
+    if (typeof Promise !== 'function' || typeof fetch !== 'function') return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = null;
+      var finish = function (v) {
+        if (done) return;
+        done = true;
+        if (timer && typeof clearTimeout === 'function') { try { clearTimeout(timer); } catch (e0) { } }
+        resolve(v);
+      };
+      try {
+        if (typeof setTimeout === 'function') timer = setTimeout(function () { finish(null); }, ms || 7000);
+      } catch (e1) { timer = null; }
+      try {
+        fetch(url, { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { finish(j); })
+          .catch(function () { finish(null); });
+      } catch (e2) { finish(null); }
+    });
+  }
+  function freeRateFor(cur, R) {
+    R = R || {};
+    var c = curOf(cur);
+    if (c === 'USD') return pxNum(R.usd_free) || 0;
+    if (c === 'EUR') return pxNum(R.eur_free) || 0;
+    if (c === 'CNY') return pxNum(R.cny_free) || pxNum(R.cny_hav) || 0;
+    if (c === 'AED' && pxNum(R.usd_free) > 0) return 0; /* درهم در منبع آزاد نیست */
+    return pxNum(R[c.toLowerCase() + '_free']) || 0;
+  }
+  function iceRateFor(cur, R) {
+    R = R || {};
+    var c = curOf(cur);
+    return pxNum(R[c]) || pxNum(R[c.toUpperCase()]) || pxNum(R[c.toLowerCase()]) || 0;
+  }
+  function askUserRate(cur, want) {
+    var lb = want === 'free' ? 'نرخ آزاد' : 'نرخ توافقی (آیس)';
+    var msg = 'نرخ ' + lb + ' ' + curOf(cur) + ' در تاریخ ' + (todayFa() || 'امروز') + ' (ریال) را وارد کنید:\n' +
+      (want === 'free' ? 'منبع آزاد در دسترس نبود؛ نرخ بازار آزاد روز را وارد کنید.' : 'سامانهٔ ice.ir در دسترس نبود؛ نرخ توافقی همین روز را از ice.ir وارد کنید.');
+    var raw = null;
+    try { raw = (typeof prompt === 'function') ? prompt(msg, '') : null; } catch (e) { raw = null; }
+    if (raw === null || raw === undefined || S(raw).trim() === '') return 0;
+    var n = pxNum(raw);
+    return (n !== null && n > 0) ? n : 0;
+  }
+  /* needs: [{cur, want:'free'|'ice'}] → cb(fxTable|null, meta)
+     اگر نرخ‌ها از قبل در حافظهٔ سامانه باشند، کامل سنکرون کار می‌کند (بدون انتظار). */
+  window.sfCaseStatusFxResolve = function (needs, cb) {
+    cb = cb || function () { };
+    var list = (needs || []).filter(function (n) { return n && curOf(n.cur) !== 'IRR'; });
+    if (!list.length) { cb({}, { free: null, ice: null, asked: [], missing: [] }); return; }
+
+    var wantFree = {}, wantIce = {};
+    list.forEach(function (n) {
+      var c = curOf(n.cur);
+      if (n.want === 'free') wantFree[c] = true; else wantIce[c] = true;
+    });
+    var freeKeys = Object.keys(wantFree), iceKeys = Object.keys(wantIce);
+
+    function cachedFree() {
+      var live = null;
+      try { live = window._ptfFxLive; } catch (e) { live = null; }
+      if (live && live.ok && live.rates) return live;
+      try {
+        var raw = (typeof sessionStorage !== 'undefined') ? sessionStorage.getItem('ptf_fx_live_cache') : null;
+        if (raw) { var j = JSON.parse(raw); if (j && j.ok && j.rates) return j; }
+      } catch (e2) { }
+      return null;
+    }
+    function cachedIce() {
+      try { var ice = window._ptfIceLive; return (ice && ice.ok && ice.rates) ? ice : null; } catch (e) { return null; }
+    }
+
+    function finish(free, ice, fetchedFree, fetchedIce) {
+      var fxTable = {}, meta = { free: null, ice: null, asked: [], missing: [] };
+      meta.free = free ? { t: free.t || '', src: free.src_market || free.src || 'fx-rates.php', stale: free.cache === 'stale' ? (free.staleMin || 0) : 0, fetched: !!fetchedFree } : null;
+      meta.ice = ice ? { t: ice.t || '', src: ice.src || 'ice.ir', fetched: !!fetchedIce } : null;
+      freeKeys.forEach(function (c) {
+        var r = free ? freeRateFor(c, free.rates) : 0;
+        if (r > 0) fxTable[c] = { rate: r, basis: 'free', label: 'نرخ آزاد روز', src: meta.free.src, t: meta.free.t, want: 'free' };
+      });
+      iceKeys.forEach(function (c) {
+        var r = ice ? iceRateFor(c, ice.rates) : 0;
+        if (r > 0) fxTable[c] = { rate: r, basis: 'ice', label: 'نرخ توافقی (آیس)', src: meta.ice.src, t: meta.ice.t, want: 'ice' };
+      });
+      var missing = [];
+      list.forEach(function (n) {
+        var c = curOf(n.cur);
+        if (fxTable[c]) return;
+        var r = askUserRate(c, n.want);
+        if (r > 0) {
+          fxTable[c] = { rate: r, basis: 'user', label: 'نرخ ورودی کاربر (' + (n.want === 'free' ? 'آزاد' : 'آیس') + ')', src: 'کاربر', t: nowFa(), want: n.want };
+          meta.asked.push({ cur: c, rate: r });
+        } else {
+          missing.push({ cur: c, want: n.want });
+        }
+      });
+      meta.missing = missing;
+      cb(missing.length ? null : fxTable, meta);
+    }
+
+    var free = freeKeys.length ? cachedFree() : null;
+    var ice = iceKeys.length ? cachedIce() : null;
+    var needFree = freeKeys.length && !free;
+    var needIce = iceKeys.length && !ice;
+
+    /* مسیر سنکرون: همهٔ نرخ‌های لازم از قبل در حافظهٔ سامانه هستند */
+    if (!needFree && !needIce) { finish(free, ice, false, false); return; }
+
+    if (typeof Promise !== 'function') { finish(free, ice, false, false); return; }
+    var pFree = needFree ? getJson(fxApiUrl('fx-rates.php?action=rates'), 7000) : Promise.resolve(free);
+    var pIce = needIce ? getJson(fxApiUrl('ice-rate.php?action=rates'), 9000) : Promise.resolve(ice);
+    Promise.all([pFree, pIce]).then(function (res) {
+      var f = res[0], i = res[1];
+      if (f && f.ok && f.rates) { try { window._ptfFxLive = f; } catch (e3) { } }
+      if (i && i.ok && i.rates) { try { window._ptfIceLive = i; } catch (e4) { } }
+      finish((f && f.ok ? f : null) || free, (i && i.ok ? i : null) || ice, !!needFree, !!needIce);
+    }).catch(function () {
+      finish(free, ice, false, false);
+    });
+  };
+
   /* ---------- API عمومی ---------- */
   window.sfCaseStatusData = dataOf;
 
   window.sfCaseStatusPrint = function (ref, opts) {
     opts = opts || {};
-    var d = dataOf(ref);
+    var d = dataOf(ref, opts);
     if (!d) { alert('⛔ پرونده یافت نشد — صفحه را همگام‌سازی کنید و دوباره تلاش کنید.'); return null; }
-    var w = null;
-    try { w = window.open('', '_blank'); } catch (e) { w = null; }
+    /* نرخ ارز باید «در زمان ساخت فرم» تعیین شود؛ تا وقتی نرخ آزاد/آیس/کاربر
+       مشخص نشده، فرم ساخته نمی‌شود (تصمیم کارفرما ۱۴۰۵/۱۰/۱۰). */
+    if (d.fxNeeds && d.fxNeeds.length && !opts.fxResolved) {
+      try { if (typeof window.ptfCaseStatusToast === 'function') window.ptfCaseStatusToast('⏳ تعیین نرخ ارز فرم (آزاد / آیس)…', 'info'); } catch (e0) { }
+      /* پنجرهٔ چاپ همین‌جا (در ژست کاربر) باز می‌شود تا مسدودکنندهٔ پاپ‌آپ آن را
+         نگیرد؛ محتوا پس از تعیین نرخ نوشته می‌شود. */
+      var wWait = null;
+      try { wWait = window.open('', '_blank'); } catch (e1) { wWait = null; }
+      if (wWait && wWait.document) {
+        try {
+          wWait.document.write('<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><title>در حال ساخت فرم…</title></head>' +
+            '<body style="font-family:Tahoma,sans-serif;padding:32px;color:#123">⏳ در حال تعیین نرخ ارز (آزاد / آیس) و ساخت فرم وضعیت پرونده…</body></html>');
+          wWait.document.close();
+        } catch (e2) { }
+      }
+      var resolveFn = window.sfCaseStatusFxResolve;
+      if (typeof resolveFn !== 'function') {
+        try { if (wWait) wWait.close(); } catch (eX) { }
+        alert('⛔ تعیین نرخ ارز در این نسخهٔ صفحه بارگذاری نشده است؛ صفحه را با Ctrl+F5 تازه کنید.');
+        return d;
+      }
+      try {
+        resolveFn.call(window, d.fxNeeds, function (fxTable, meta) {
+        if (!fxTable) {
+          try { if (wWait) wWait.close(); } catch (e3) { }
+          var miss = (meta && meta.missing || []).map(function (m) { return m.cur; }).join('، ');
+          alert('⛔ نرخ ارز فرم مشخص نشد' + (miss ? ' (' + miss + ')' : '') + '.\nبرای ارز توافقی، نرخ روز را از ice.ir وارد کنید؛ بدون نرخ، فرم ساخته نمی‌شود.');
+          return;
+        }
+        window.sfCaseStatusPrint(ref, { fx: fxTable, fxMeta: meta, fxResolved: true, fullTimeline: opts.fullTimeline, _w: wWait });
+        });
+      } catch (eR) {
+        try { if (wWait) wWait.close(); } catch (eC) { }
+        alert('⛔ خطا در تعیین نرخ ارز: ' + (eR && eR.message ? eR.message : eR));
+      }
+      return d;
+    }
+    var w = opts._w || null;
+    if (!w) { try { w = window.open('', '_blank'); } catch (e) { w = null; } }
     if (!w || !w.document) { alert('⛔ پنجرهٔ چاپ باز نشد. مسدودکنندهٔ پاپ‌آپ مرورگر را برای این سایت اجازه دهید.'); return null; }
+    try { w.document.open(); } catch (eW) { }
     w.document.write(htmlOf(d, opts));
     w.document.close();
     try { if (typeof audit === 'function') audit('پرونده‌ها', '🖨 چاپ فرم وضعیت پرونده' + (d.flags.archived ? ' (بایگانی)' : ''), d.caseNo); } catch (e2) { }
@@ -830,9 +1178,22 @@
   };
 
   /* نسخهٔ متنی/HTML سند برای پیش‌نمایش در مودال (بدون چاپ) */
-  window.sfCaseStatusPreview = function (ref) {
-    var d = dataOf(ref);
+  window.sfCaseStatusPreview = function (ref, opts) {
+    opts = opts || {};
+    var d = dataOf(ref, opts);
     if (!d) return;
+    if (d.fxNeeds && d.fxNeeds.length) {
+      window.ptfCaseStatusToast('⏳ تعیین نرخ ارز فرم (آزاد / آیس)…', 'info');
+      window.sfCaseStatusFxResolve(d.fxNeeds, function (fxTable, meta) {
+        if (!fxTable) {
+          var miss = (meta && meta.missing || []).map(function (m) { return m.cur; }).join('، ');
+          alert('⛔ نرخ ارز فرم مشخص نشد' + (miss ? ' (' + miss + ')' : '') + '.');
+          return;
+        }
+        window.sfCaseStatusPreview(ref, { fx: fxTable, fxMeta: meta, fxResolved: true });
+      });
+      return;
+    }
     var html = '<div class="md-b" style="display:grid;z-index:3100" onclick="if(event.target===this)this.remove()">' +
       '<div class="md" style="max-width:920px;max-height:93vh;overflow:auto">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +

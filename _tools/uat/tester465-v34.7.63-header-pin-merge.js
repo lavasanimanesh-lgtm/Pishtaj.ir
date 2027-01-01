@@ -16,9 +16,9 @@ var sortable = read('crm/sortable.js');
 var idx = read('crm/index.html');
 var gate = read('_tools/uat/run-ci-gate.js');
 
-T('VERSION.json = v34.39.88', ver.crm_version === 'v34.39.88', ver.crm_version);
-T('sortable.js cache-bust 34.39.88', /sortable\.js\?v=34\.39\.88/.test(idx));
-T('tables.js cache-bust 34.39.88', /tables\.js\?v=34\.39\.88/.test(idx));
+T('VERSION.json = v34.39.89', ver.crm_version === 'v34.39.89', ver.crm_version);
+T('sortable.js cache-bust 34.39.89', /sortable\.js\?v=34\.39\.89/.test(idx));
+T('tables.js cache-bust 34.39.89', /tables\.js\?v=34\.39\.89/.test(idx));
 
 /* مرتب‌سازی: فلش واضح، نه مثلث سنجاق‌مانند */
 T('مرتب‌سازی از فلش ↑/↓ استفاده می‌کند', sortable.indexOf("? ' ↑' : ' ↓'") > -1);

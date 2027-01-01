@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /* ══════════════════════════════════════════════════════════════════════════
-   tester728 — v34.39.88 · CASE-STATUS-PDF (فرم وضعیت پرونده)
+   tester728 — v34.39.89 · CASE-STATUS-PDF (فرم وضعیت پرونده)
 
    درخواست کارفرما:
      «فرم وضعیت پرونده حاوی تمام اطلاعات پرونده برای هر پرونده فعال، طوری که
@@ -47,8 +47,8 @@ const VERSION = JSON.parse(read('VERSION.json'));
 console.log('══ A) قرارداد ایستا ──');
 
 T('A1 ماژول در سامانه بارگذاری شده و نسخهٔ کش هم‌تراز است',
-  /<script defer src="case-status\.js\?v=34\.39\.88"><\/script>/.test(INDEX) &&
-  VERSION.crm_version === 'v34.39.88');
+  /<script defer src="case-status\.js\?v=34\.39\.89"><\/script>/.test(INDEX) &&
+  VERSION.crm_version === 'v34.39.89');
 
 T('A2 دکمهٔ فرم در کشوی پروندهٔ فعال و در مودال بایگانی هست',
   /sfCaseStatusPrint\(\\'' \+ ptfOnClickArg\(r\.cd\)/.test(SF) &&
@@ -57,7 +57,7 @@ T('A2 دکمهٔ فرم در کشوی پروندهٔ فعال و در مودال
 T('A3 API عمومی: داده، چاپ، پیش‌نمایش (یک منبع برای هر دو پنل)',
   /window\.sfCaseStatusData = dataOf;/.test(CS) &&
   /window\.sfCaseStatusPrint = function \(ref, opts\)/.test(CS) &&
-  /window\.sfCaseStatusPreview = function \(ref\)/.test(CS));
+  /window\.sfCaseStatusPreview = function \(ref, opts\)/.test(CS));
 
 T('A4 گیت «حذف قطعی»: چک‌باکس سند وضعیت + الزام در commit',
   /arcPurgeStatus/.test(CS) && /ptfCaseStatusPurgeGateOk/.test(CS) &&
@@ -85,6 +85,7 @@ function mkEnv(opts) {
     console,
     setTimeout: (fn) => { try { fn(); } catch (e) { } return 0; },
     alert: (m) => { writes.push(String(m)); },
+    alertMessages: writes,
     document: { getElementById: (id) => (opts.dom && opts.dom[id]) || null },
     getData: (k) => (store[k] || []),
     escP: (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
@@ -109,6 +110,23 @@ function mkEnv(opts) {
     PRJ_FOLDERS: [{ id: 'req', lb: 'اصل درخواست و ضمائم' }, { id: 'fin', lb: 'پیش‌فاکتور و اسناد مالی' }],
     SELLER_INFO: { logo: '/assets/images/ptf-logo.png', company: 'پیشرو تجهیز فرتاک', address: 'تهران', tel: '021', email: 'info@pishtaj.ir' },
     ptfPdfFileName: (parts) => parts.join('-'),
+    /* v34.39.89: نرخ ارز «در زمان ساخت فرم» — کش‌های سامانه + پرسش از کاربر */
+    Promise,
+    sessionStorage: { getItem: () => null, setItem: () => { } },
+    prompt: () => (opts.promptValue === undefined ? null : opts.promptValue),
+    _ptfFxLive: ('fxFree' in opts)
+      ? (opts.fxFree ? { ok: true, rates: opts.fxFree, t: '۱۴۰۵/۰۹/۱۶ ۱۰:۰۰', src_market: 'tgju.org', cache: 'fresh' } : null)
+      : { ok: true, rates: { usd_free: 1000000, eur_free: 1050000, cny_free: 150000 }, t: '۱۴۰۵/۰۹/۱۶ ۱۰:۰۰', src_market: 'tgju.org', cache: 'fresh' },
+    _ptfIceLive: ('fxIce' in opts)
+      ? (opts.fxIce ? { ok: true, rates: opts.fxIce, t: '۱۴۰۵/۰۹/۱۶ ۱۰:۰۰', src: 'ice.ir' } : null)
+      : { ok: true, rates: { USD: 1100000, EUR: 1150000, CNY: 160000 }, t: '۱۴۰۵/۰۹/۱۶ ۱۰:۰۰', src: 'ice.ir' },
+    fetch: (url) => Promise.resolve({
+      json: () => Promise.resolve(
+        /ice-rate/.test(String(url))
+          ? (opts.iceDown ? { ok: false, reason: 'unreachable' } : { ok: true, rates: opts.fxIce || { USD: 1100000, EUR: 1150000 }, t: '۱۴۰۵/۰۹/۱۶ ۱۰:۰۰', src: 'ice.ir' })
+          : (opts.freeDown ? { ok: false } : { ok: true, rates: opts.fxFree || { usd_free: 1000000, eur_free: 1050000 }, t: '۱۴۰۵/۰۹/۱۶ ۱۰:۰۰', src_market: 'tgju.org' })
+      )
+    }),
     window: null,
     windowOpenCapture: null
   };
@@ -116,7 +134,7 @@ function mkEnv(opts) {
   sb.open = function () {
     const doc = { _html: '', write(s) { this._html += s; }, close() { } };
     sb.windowOpenCapture = doc;
-    return { document: doc, focus() { }, print() { } };
+    return { document: doc, focus() { }, print() { }, close() { doc._closed = true; } };
   };
   vm.createContext(sb);
   vm.runInContext(CS, sb, { filename: 'crm/case-status.js' });
@@ -329,8 +347,141 @@ T('F2 بدون تایید گام ۰، گیت بسته است', envF.ptfCaseStatu
 envF.document.getElementById = () => ({ checked: true });
 T('F3 با تایید گام ۰، گیت باز می‌شود', envF.ptfCaseStatusPurgeGateOk() === true);
 
-/* ─────────────── جمع‌بندی ─────────────── */
+const DEFERRED = [];
+/* ─────────────── G) مبلغ پیش‌فاکتور صفر نمی‌شود ─────────────── */
 console.log('');
-console.log('══ نتیجه: ' + pass + ' PASS / ' + fail + ' FAIL ══');
-if (fail) { console.log('❌ تستر ۷۲۸ قرمز است'); process.exit(1); }
-console.log('✅ tester728 — همهٔ چک‌ها سبز (CASE-STATUS-PDF)');
+console.log('══ G) مبلغ پیش‌فاکتور (رفع «صفر») ──');
+
+function dealWithSnap(snap, extra) {
+  return Object.assign({}, DEAL, { awardDocs: [{ kind: 'CO', no: 'CO-900', rev: 2, role: 'commercial', t: '۱۴۰۵/۰۸/۱۲', snap }] }, extra || {});
+}
+
+/* G1 — سند بدون اقلام قیمت‌دار ولی با «جمع کل» صریح (علت اصلی صفر شدن) */
+const snapDocTotal = { no: 'CO-900', rev: 2, currency: 'IRR', grandTotal: 2500000000, items: [{ name: 'لوله', qty: 10, unit: 'M' }] };
+const envG1 = mkEnv({ store: Object.assign({}, STORE_ACTIVE, { ptf_crm_deals: [dealWithSnap(snapDocTotal)], ptf_crm_offers: [] }), caseState: CASE_STATE });
+const dG1 = envG1.sfCaseStatusData('DEAL-100');
+T('G1 سند با «جمع کل» صریح و بدون قیمت ردیف: مبلغ صفر نمی‌شود',
+  !!dG1.proforma && dG1.proforma.total === 2500000000 && dG1.proforma.amountSource === 'doc' && dG1.proforma.amountMissing === false);
+
+/* G2 — اعداد قالبی رشته‌ای («1,250» و 「۲」) در سند ذخیره شده‌اند */
+const snapStr = { no: 'CO-900', rev: 2, currency: 'IRR', items: [{ name: 'شیر', qty: '۲', unit: 'NO', price: '1,250' }] };
+const envG2 = mkEnv({ store: Object.assign({}, STORE_ACTIVE, { ptf_crm_deals: [dealWithSnap(snapStr)], ptf_crm_offers: [] }), caseState: CASE_STATE });
+const dG2 = envG2.sfCaseStatusData('DEAL-100');
+T('G2 اعداد رشته‌ای/فارسی/کاما‌دار درست خوانده می‌شوند (۲ × 1,250 = 2,500)',
+  !!dG2.proforma && dG2.proforma.sum === 2500 && dG2.proforma.total === 2500);
+
+/* G3 — سند هیچ مبلغی ندارد: به‌جای «۰»، «ثبت نشده» چاپ می‌شود */
+const snapEmpty = { no: 'CO-900', rev: 2, currency: 'IRR', items: [{ name: 'قلم بدون قیمت', qty: 3 }] };
+const envG3 = mkEnv({ store: Object.assign({}, STORE_ACTIVE, { ptf_crm_deals: [dealWithSnap(snapEmpty)], ptf_crm_offers: [] }), caseState: CASE_STATE });
+const dG3 = envG3.sfCaseStatusData('DEAL-100');
+T('G3 سند بدون مبلغ: پرچم amountMissing و پیام صریح (نه عدد صفر)',
+  dG3.proforma.amountMissing === true && dG3.proforma.total === 0);
+
+const envG3b = mkEnv({ store: Object.assign({}, STORE_ACTIVE, { ptf_crm_deals: [dealWithSnap(snapEmpty)], ptf_crm_offers: [] }), caseState: CASE_STATE });
+envG3b.sfCaseStatusPrint('DEAL-100', { fxResolved: true });
+const HTML_G3 = (envG3b.windowOpenCapture && envG3b.windowOpenCapture._html) || '';
+const iG3 = HTML_G3.indexOf('مبلغ پیش‌فاکتور</span>');
+const cellG3 = iG3 > -1 ? HTML_G3.slice(iG3, iG3 + 400) : '';
+T('G3b در سند چاپی «مبلغ در سند ثبت نشده است» می‌آید، نه «0 IRR»',
+  /مبلغ در سند ثبت نشده است/.test(cellG3) && !/<b>0 IRR<\/b>/.test(cellG3));
+
+/* G4 — سند قطعی بدون مبلغ ولی پیشنهاد زندهٔ برنده مبلغ دارد → از پیشنهاد زنده */
+const envG4 = mkEnv({
+  store: Object.assign({}, STORE_ACTIVE, {
+    ptf_crm_deals: [dealWithSnap(snapEmpty)],
+    ptf_crm_offers: [{ no: 'CO-900', kind: 'CO', inqNo: 'INQ-77', currency: 'IRR', items: [{ name: 'زنده', qty: 2, price: 750 }] }]
+  }), caseState: CASE_STATE
+});
+const dG4 = envG4.sfCaseStatusData('DEAL-100');
+T('G4 اگر سند قطعی مبلغ ندارد، مبلغ پیشنهاد زنده با یادداشت شفاف استفاده می‌شود',
+  !!dG4.proforma && dG4.proforma.total === 1500 && dG4.proforma.amountFallback === true && /سند قطعی برد مبلغ/.test(dG4.proforma.amountNote || ''));
+
+/* G5 — اقلام با کلیدهای جایگزین (q/unitPrice) و ردیف با total ذخیره‌شده */
+const snapAlt = { no: 'CO-900', rev: 1, currency: 'IRR', items: [{ name: 'الف', q: 2, unitPrice: 300 }, { name: 'ب', qty: 1, total: 900 }] };
+const envG5 = mkEnv({ store: Object.assign({}, STORE_ACTIVE, { ptf_crm_deals: [dealWithSnap(snapAlt)], ptf_crm_offers: [] }), caseState: CASE_STATE });
+const dG5 = envG5.sfCaseStatusData('DEAL-100');
+T('G5 کلیدهای جایگزین ردیف (q / unitPrice / total) هم پشتیبانی می‌شوند',
+  dG5.proforma.sum === 1500 && dG5.proforma.items.length === 2);
+
+/* ─────────────── H) تسعیر ارزی در زمان ساخت فرم ─────────────── */
+console.log('');
+console.log('══ H) نرخ ارز زمان ساخت فرم (آزاد / آیس / کاربر) ──');
+
+/* H1 — سند ارزی بدون نرخ ثبت‌شده: نیاز به نرخ «آیس» اعلام می‌شود (نه نرخ ساختگی) */
+const envH1 = mkEnv({ store: STORE_ACTIVE, caseState: CASE_STATE });
+const dH1 = envH1.sfCaseStatusData('DEAL-100');
+T('H1 سند ارزی توافقی: نیاز نرخ آیس اعلام می‌شود و عددی از خودش نمی‌سازد',
+  dH1.proforma.cur === 'EUR' && dH1.proforma.fxNeeds && dH1.proforma.fxNeeds.want === 'ice' &&
+  dH1.proforma.fxMissing === true && dH1.proforma.rialEquivalent === null && dH1.fxNeeds.length === 1);
+
+/* H2 — نرخ آیس در همان نشست موجود است → معادل ریالی در داده و در سند */
+const dH2 = envH1.sfCaseStatusData('DEAL-100', { fx: { EUR: { rate: 1150000, basis: 'ice', label: 'نرخ توافقی (آیس)', src: 'ice.ir', t: '۱۴۰۵/۰۹/۱۶ ۱۰:۰۰' } } });
+T('H2 با نرخ آیس: معادل ریالی = مبلغ سند × نرخ (۱٬۵۰۰ × ۱٬۱۵۰٬۰۰۰)',
+  dH2.proforma.rialEquivalent === 1725000000 && dH2.proforma.fxMissing === false && dH2.proforma.fxRateBasis.basis === 'ice');
+
+const envH2 = mkEnv({ store: STORE_ACTIVE, caseState: CASE_STATE });
+envH2.sfCaseStatusPrint('DEAL-100');
+const HTML_H2 = (envH2.windowOpenCapture && envH2.windowOpenCapture._html) || '';
+T('H3 چاپ، نرخ را خودکار از کش آیس می‌گیرد و سند معادل ریالی + منبع را نشان می‌دهد',
+  /1,725,000,000 IRR/.test(HTML_H2) && /نرخ توافقی \(آیس\)/.test(HTML_H2) && /ice\.ir/.test(HTML_H2));
+
+/* H4 — سند با مبنای «آزاد» → نرخ آزاد همان لحظه */
+const snapFree = Object.assign({}, DEAL.awardDocs[0].snap, { fxBasis: 'free' });
+const envH4 = mkEnv({
+  store: Object.assign({}, STORE_ACTIVE, { ptf_crm_deals: [dealWithSnap(snapFree)] }),
+  caseState: CASE_STATE
+});
+const dH4 = envH4.sfCaseStatusData('DEAL-100');
+T('H4 سند با مبنای آزاد: نرخ خواسته‌شده «free» است (نه آیس)',
+  dH4.proforma.fxNeeds && dH4.proforma.fxNeeds.want === 'free');
+envH4.sfCaseStatusPrint('DEAL-100');
+const HTML_H4 = (envH4.windowOpenCapture && envH4.windowOpenCapture._html) || '';
+T('H5 نرخ آزاد (۱٬۰۵۰٬۰۰۰) اعمال و با برچسب «نرخ آزاد روز» چاپ می‌شود',
+  /1,575,000,000 IRR/.test(HTML_H4) && /نرخ آزاد روز/.test(HTML_H4));
+
+/* H6 — آیس در دسترس نیست و کاربر نرخ نمی‌دهد → فرم ساخته نمی‌شود */
+const envH6 = mkEnv({ store: STORE_ACTIVE, caseState: CASE_STATE, fxIce: null, iceDown: true, fxFree: null, promptValue: null });
+const retH6 = envH6.sfCaseStatusPrint('DEAL-100');
+DEFERRED.push(() => {
+  const h6 = (envH6.windowOpenCapture && envH6.windowOpenCapture._html) || '';
+  T('H6 بدون نرخ (آیس قطع + انصراف کاربر) فرم ساخته نمی‌شود و پیام صریح می‌دهد',
+    !/CASE STATUS REPORT/.test(h6) && /نرخ ارز فرم مشخص نشد/.test(envH6.alertMessages.join(' | ')) && !!retH6);
+});
+
+/* H7 — آیس قطع است ولی کاربر نرخ روز را وارد می‌کند → فرم با «نرخ ورودی کاربر» */
+const envH7 = mkEnv({ store: STORE_ACTIVE, caseState: CASE_STATE, fxIce: null, iceDown: true, fxFree: null, promptValue: '1,200,000' });
+envH7.sfCaseStatusPrint('DEAL-100');
+DEFERRED.push(() => {
+  const HTML_H7 = (envH7.windowOpenCapture && envH7.windowOpenCapture._html) || '';
+  T('H7 نرخ پرسیده‌شده از کاربر اعمال می‌شود (۱٬۵۰۰ × ۱٬۲۰۰٬۰۰۰) و منبع «کاربر» در سند است',
+    /1,800,000,000 IRR/.test(HTML_H7) && /نرخ ورودی کاربر/.test(HTML_H7));
+});
+
+/* H8 — نرخ ثبت‌شده در سند فقط اطلاع‌رسانی است و مبنای چاپ نرخ روز می‌ماند */
+const snapRec = Object.assign({}, DEAL.awardDocs[0].snap, { fxBasis: 'agreed', fxRateRef: 900000 });
+const envH8 = mkEnv({ store: Object.assign({}, STORE_ACTIVE, { ptf_crm_deals: [dealWithSnap(snapRec)] }), caseState: CASE_STATE });
+envH8.sfCaseStatusPrint('DEAL-100');
+const HTML_H8 = (envH8.windowOpenCapture && envH8.windowOpenCapture._html) || '';
+T('H8 نرخ قدیمی سند مبنای چاپ نیست؛ نرخ روز آیس اعمال و نرخ سند ذکر می‌شود',
+  /1,725,000,000 IRR/.test(HTML_H8) && /نرخ ثبت‌شدهٔ سند: 900,000/.test(HTML_H8));
+
+/* H9 — قرارداد ایستای endpoint آیس */
+const ICESRC = read('api/ice-rate.php');
+T('H9 endpoint آیس: کش ۳۰دقیقه‌ای، تایم‌اوت، شکست صریح و راهنمای پرسش از کاربر',
+  /ice-cache\.json/.test(ICESRC) && /\$TTL\s*=\s*1800/.test(ICESRC) &&
+  /CURLOPT_TIMEOUT/.test(ICESRC) && /'ok' => false/.test(ICESRC) && /hint/.test(ICESRC));
+
+T('H10 ماژول هیچ نرخ حدسی نمی‌سازد: بدون منبع، rialEquivalent خالی می‌ماند',
+  dH1.proforma.rialEquivalent === null && /fxNeeds/.test(CS) && /askUserRate/.test(CS));
+
+/* ─────────────── جمع‌بندی (پس از تکمیل مسیرهای async نرخ ارز) ─────────────── */
+function summary() {
+  console.log('');
+  console.log('══ نتیجه: ' + pass + ' PASS / ' + fail + ' FAIL ══');
+  if (fail) { console.log('❌ تستر ۷۲۸ قرمز است'); process.exit(1); }
+  console.log('✅ tester728 — همهٔ چک‌ها سبز (CASE-STATUS-PDF)');
+}
+Promise.resolve()
+  .then(() => new Promise((r) => setTimeout(r, 0)))
+  .then(() => { DEFERRED.forEach((fn) => { try { fn(); } catch (e) { T('DEFERRED-CRASH', false, e && e.message); } }); summary(); })
+  .catch((e) => { console.log('ERR', e && e.message); summary(); });

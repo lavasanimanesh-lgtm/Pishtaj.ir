@@ -37,7 +37,7 @@ function stageOf(id) { for (var i=0;i<LEAD_STAGES.length;i++) if (LEAD_STAGES[i]
    می‌شود تا شش ستونِ 900px به محتوای پنهان و بدون نشانهٔ swipe تبدیل نشوند. */
 var LEAD_MOBILE_STAGE = '';
 
-/* v34.39.88: stateٔ رابط سرنخ‌ها نباید با هر ساخت مجدد پنل از DOM موقت
+/* v34.39.89: stateٔ رابط سرنخ‌ها نباید با هر ساخت مجدد پنل از DOM موقت
    صفر شود. این state فقط برای جلسهٔ مرورگر است و رکورد سرنخ یا storage
    سازمان را تغییر نمی‌دهد. */
 function leadsUiState() {

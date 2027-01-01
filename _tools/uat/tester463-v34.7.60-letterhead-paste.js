@@ -19,10 +19,10 @@ var sw = read('crm/sw.js');
 var gate = read('_tools/uat/run-ci-gate.js');
 
 /* ---------- نسخه ---------- */
-T('VERSION.json = v34.39.88', ver.crm_version === 'v34.39.88', ver.crm_version);
-T('index PTF_CRM_RELEASE = v34.39.88', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.88'") > -1);
-T('sw RELEASE = v34.39.88', sw.indexOf("RELEASE = 'v34.39.88'") > -1);
-T('letters.js cache-bust 34.39.88', /letters\.js\?v=34\.39\.88/.test(idx));
+T('VERSION.json = v34.39.89', ver.crm_version === 'v34.39.89', ver.crm_version);
+T('index PTF_CRM_RELEASE = v34.39.89', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.89'") > -1);
+T('sw RELEASE = v34.39.89', sw.indexOf("RELEASE = 'v34.39.89'") > -1);
+T('letters.js cache-bust 34.39.89', /letters\.js\?v=34\.39\.89/.test(idx));
 
 /* ---------- فیچر ---------- */
 T('دکمه در نوار مکاتبات', lt.indexOf('ptfLetterheadPasteOpen()') > -1 && lt.indexOf('📄 متن آماده روی سربرگ') > -1);
