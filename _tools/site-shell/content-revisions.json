@@ -48,10 +48,10 @@
     "report": "docs/existing-radar-seo-2026-09-20.md"
   },
   "knowledge-center/index.html": {
-    "sha256": "b89f31cf8fcd2966b724b6dc8c7273bdeabcf46840eacc76e96a81b6f08f077a",
-    "date": "2026-12-07",
-    "reason": "v34.39.86 refineries piping KC article: added a link to the new guide so it is not orphaned; shared header/footer unchanged.",
-    "report": "docs/kc-refineries-piping-page-2026-12-07.md"
+    "sha256": "b301ff2556e0de9217aafc11dec421c9ff962eba1433aba6ef34c0e7289286d6",
+    "date": "2026-12-31",
+    "reason": "Added links to the two requested piping/flange guides; shared header/footer unchanged.",
+    "report": "docs/kc-requested-seo-pages-2026-12-31.md"
   },
   "knowledge-center/kc-oil-refinery-equipment.html": {
     "sha256": "aeb1d98081bb50ae1fdb3010e3c6ae29aec760b3cc578becd85653cf5605810c",
@@ -70,5 +70,17 @@
     "date": "2026-12-07",
     "reason": "v34.39.86 refineries piping KC article: added a link to the new guide so it is not orphaned; shared header/footer unchanged.",
     "report": "docs/kc-refineries-piping-page-2026-12-07.md"
+  },
+  "knowledge-center/astm-piping-standards-guide.html": {
+    "sha256": "23ae01e0932cc52117070dbe73c99391c6de780240db69ee8da8c1bd68e73882",
+    "date": "2026-12-31",
+    "reason": "Added links to the two requested piping/flange guides; shared header/footer unchanged.",
+    "report": "docs/kc-requested-seo-pages-2026-12-31.md"
+  },
+  "knowledge-center/flange-types-complete-guide.html": {
+    "sha256": "088367fc597f4e1cc6eb03fc66f672018ca8a05e1455614c526b6ea60a2584b4",
+    "date": "2026-12-31",
+    "reason": "Added links to the two requested piping/flange guides; shared header/footer unchanged.",
+    "report": "docs/kc-requested-seo-pages-2026-12-31.md"
   }
 }
