@@ -1647,11 +1647,11 @@
     } catch (e) { return false; }
   };
 
-  /* v34.39.86 (RFQ-DIRECT-OFFER): صدور پیشنهاد فقط برای نقشی مجاز است که
+  /* v34.39.87 (RFQ-DIRECT-OFFER): صدور پیشنهاد فقط برای نقشی مجاز است که
      پنل پیشنهادها را در RBAC دارد. همین گارد هم در رندر ردیف و هم در خود
      offerFromRfq اعمال می‌شود تا فراخوانی مستقیم از کنسول مسیر ناامن نشود. */
   window.ptfRfqCanCreateOffer = function () {
-    try { return typeof canPanel !== 'function' || !!canPanel('off'); }
+    try { return typeof canPanel === 'function' && !!canPanel('off'); }
     catch (eRbac) { return false; }
   };
   window.ptfRfqOfferKind = function (r) {
@@ -1756,7 +1756,7 @@
         customerInqLine = '<div style="font-size:10.5px;color:#0e7490;margin-top:2px">↳ درخواست کارفرما: <span dir="ltr">' + escP(String(r.inqNo).trim()) + '</span></div>';
       }
       var hasOff = ptfRfqHasOffer(r, offers, offerInq);
-      /* v34.39.86: همین دکمه، مسیر موجود offerFromRfq → offerNew → offerForm →
+      /* v34.39.87: همین دکمه، مسیر موجود offerFromRfq → offerNew → offerForm →
          offerSave را باز می‌کند؛ وضعیت درخواست را دستی تغییر نمی‌دهد. */
       var _offerKind = window.ptfRfqOfferKind(r);
       var _offerKindLabel = _offerKind === 'CO' ? 'مالی' : (_offerKind === 'TC' ? 'فنی-مالی' : 'فنی');
@@ -2653,8 +2653,8 @@
     return h + _buildOffers();
   };
 
-  window.offerFromRfq = function (cd, kind) {
-    /* v34.39.86 (RFQ-DIRECT-OFFER): دکمهٔ ردیف و صف انتظار هر دو از همین
+  window.offerFromRfq = function (cd) {
+    /* v34.39.87 (RFQ-DIRECT-OFFER): دکمهٔ ردیف و صف انتظار هر دو از همین
        تابع عبور می‌کنند. ذخیره همچنان در offerSave موجود و فرمان register_offer
        سرور است؛ اینجا هیچ stTO/stCO یا مسیر ذخیرهٔ موازی ساخته نمی‌شود. */
     if (!window.ptfRfqCanCreateOffer()) {
@@ -2673,7 +2673,7 @@
       else if (typeof alert === 'function') alert(_unavailable);
       return { ok: false, reason: 'offer_form_unavailable' };
     }
-    var _kind = kind || window.ptfRfqOfferKind(r);
+    var _kind = window.ptfRfqOfferKind(r);
     offerNew(_kind);
     /* offerNew فرم را با state تازه می‌سازد؛ پیش‌پر کردن بعد از آن و رندر
        دوباره، همان قرارداد موجود صف انتظار را حفظ می‌کند. */

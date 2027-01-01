@@ -18,10 +18,10 @@ var theme = read('crm/theme-contrast.js');
 var gate = read('_tools/uat/run-ci-gate.js');
 
 /* ---------- نسخه ---------- */
-T('VERSION.json = v34.39.86', ver.crm_version === 'v34.39.86', ver.crm_version);
-T('index PTF_CRM_RELEASE = v34.39.86', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.86'") > -1);
-T('sw RELEASE = v34.39.86', sw.indexOf("RELEASE = 'v34.39.86'") > -1);
-T('offers.js cache-bust 34.39.86', idx.indexOf('offers.js?v=34.39.86') > -1);
+T('VERSION.json = v34.39.87', ver.crm_version === 'v34.39.87', ver.crm_version);
+T('index PTF_CRM_RELEASE = v34.39.87', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.87'") > -1);
+T('sw RELEASE = v34.39.87', sw.indexOf("RELEASE = 'v34.39.87'") > -1);
+T('offers.js cache-bust 34.39.87', idx.indexOf('offers.js?v=34.39.87') > -1);
 
 /* ---------- ترتیب فیلدها ---------- */
 var iBuyer = off.indexOf('id="ofBuyer"');

@@ -48,7 +48,7 @@
 /* فیلترهای جدول باید روی دسکتاپ و کارت موبایل یکسان باشند؛ display:block!important
    کارت موبایل قبلاً style.display='none' را خنثی می‌کرد. */
 .ptf-filter-hidden,.tb2 tr.ptf-filter-hidden{display:none!important}
-/* RFQ-DIRECT-OFFER (v34.39.86): برخلاف actionهای آیکونی، این کنترل
+/* RFQ-DIRECT-OFFER (v34.39.87): برخلاف actionهای آیکونی، این کنترل
    نام عملیات را روی خود دکمه نشان می‌دهد تا «ثبت پیشنهاد» قابل‌تشخیص باشد.
    این قاعده بیرون از media موبایل است تا روی دسکتاپ هم متن کامل دیده شود. */
 #rTb tr > td:last-child > button.rfq-create-offer {

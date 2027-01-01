@@ -1,4 +1,4 @@
-/* tester729 — v34.39.86 (RFQ-DIRECT-OFFER)
+/* tester729 — v34.39.87 (RFQ-DIRECT-OFFER)
    اجرای واقعی renderRfq و offerFromRfq در vm؛ دکمهٔ مستقیم باید همان فرم و
    ذخیرهٔ موجود پیشنهاد را باز کند، نه یک مسیر وضعیت/ذخیرهٔ موازی بسازد. */
 require('./harness');
@@ -6,6 +6,9 @@ var fs = require('fs'), path = require('path'), vm = require('vm');
 var BASE = path.resolve(__dirname, '../../crm');
 var bridge = fs.readFileSync(path.join(BASE, 'bridge.js'), 'utf8');
 var styles = fs.readFileSync(path.join(BASE, 'crm-styles.css'), 'utf8');
+var offersSource = fs.readFileSync(path.join(BASE, 'offers.js'), 'utf8');
+var domainSource = fs.readFileSync(path.join(BASE, 'sales-domain-v2.js'), 'utf8');
+var serverSource = fs.readFileSync(path.join(BASE, '../api/sales-domain.php'), 'utf8');
 
 function section(start, end) {
   var a = bridge.indexOf(start), b = bridge.indexOf(end, a);
@@ -14,7 +17,7 @@ function section(start, end) {
 }
 var helpersCode = section('  window.ptfRfqCanCreateOffer = function () {', '  window.renderRfq = function () {');
 var renderCode = section('  window.renderRfq = function () {', '  /* ---- استعلام‌های سایت در انتظار تایید');
-var offerCode = section('  window.offerFromRfq = function (cd, kind) {', '  /* ============ US-139');
+var offerCode = section('  window.offerFromRfq = function (cd) {', '  /* ============ US-139');
 
 function fixture(canOffer, waiting) {
   var tb = { innerHTML: '' };
@@ -103,11 +106,23 @@ T('درخواست با waiting=CO و alias کارفرما، CO پیش‌پر م�
 var deniedCall = denied.sandbox.offerFromRfq('RFQ-1');
 T('فراخوانی مستقیم نقش غیرمجاز قبل از offerNew متوقف می‌شود', deniedCall.reason === 'rbac' && denied.sandbox._offerNewKind === '' && denied.sandbox._offerFormCalls === 0);
 T('پیام denial به کاربر داده می‌شود', denied.sandbox._toasts.length > 0);
+var noRbac = fixture(true);
+delete noRbac.sandbox.canPanel;
+noRbac.sandbox.renderRfq();
+T('اگر RBAC بارگذاری نشده باشد دکمه fail-closed است', noRbac.tb.innerHTML.indexOf('data-rfq-action="offerFromRfq"') === -1);
+T('فراخوانی مستقیم بدون RBAC هم fail-closed است', noRbac.sandbox.offerFromRfq('RFQ-1').reason === 'rbac' && noRbac.sandbox._offerNewKind === '');
+var forcedKind = allowed.sandbox.offerFromRfq('RFQ-1', 'CO');
+T('نوع پیشنهاد فقط از waiting گرفته می‌شود، نه آرگومان فراخوان', forcedKind.ok === true && forcedKind.kind === 'TO' && allowed.sandbox._offerNewKind === 'TO');
 
 SECTION('RFQ-DIRECT-OFFER: قرارداد UI و ذخیرهٔ موجود');
 T('CSS نام دکمه را در موبایل پنهان/بریده نمی‌کند', styles.indexOf('button.rfq-create-offer') > -1 && styles.indexOf('white-space: normal !important') > -1);
 T('offerFromRfq از offerNew و offerForm استفاده می‌کند', offerCode.indexOf('offerNew(_kind)') > -1 && offerCode.indexOf('offerForm();') > -1);
 T('مسیر جدید offerSave را صدا نمی‌زند', offerCode.indexOf('offerSave(') === -1);
+T('دکمهٔ ذخیرهٔ فرم موجود همان window.offerSave را فراخوانی می‌کند', /id="offSaveBtn"[^>]*onclick="window\.offerSave\(\)"/.test(offersSource));
+T('wrapper واقعی ذخیره register_offer و createIntent را ارسال می‌کند', domainSource.indexOf("api('register_offer'") > -1 && domainSource.indexOf('createIntent:ret.idx<0') > -1);
+var winRoles = serverSource.match(/const SD_WIN_ROLES = \[([^\]]+)\]/);
+T('سرور register_offer با همان whitelist نقش‌های مجاز off گارد می‌شود', !!winRoles && ['admin', 'chairman', 'ceo', 'commercial', 'sales'].every(function (r) { return winRoles[1].indexOf("'" + r + "'") > -1; }) && /elseif \(\$action === 'register_offer'\) \{\s*sd_require_role\(SD_WIN_ROLES\)/.test(serverSource));
+T('نقش‌های غیرمجاز در whitelist سرور نیستند', !!winRoles && ['buyer', 'accountant', 'collector'].every(function (r) { return winRoles[1].indexOf("'" + r + "'") === -1; }));
 
-DONE('tester729-v34.39.86-rfq-direct-offer');
+DONE('tester729-v34.39.87-rfq-direct-offer');
 process.exit(RESULTS.fail ? 1 : 0);

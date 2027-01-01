@@ -15,10 +15,10 @@ var gate = read('_tools/uat/run-ci-gate.js');
 var surplus = read('crm/surplus.js');
 var php = read('api/storage.php');
 
-T('VERSION.json = v34.39.86', ver.crm_version === 'v34.39.86', ver.crm_version);
-T('index PTF_CRM_RELEASE = v34.39.86', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.86'") > -1);
-T('sw RELEASE = v34.39.86', sw.indexOf("RELEASE = 'v34.39.86'") > -1);
-T('storage.js cache-bust 34.39.86', idx.indexOf('storage.js?v=34.39.86') > -1);
+T('VERSION.json = v34.39.87', ver.crm_version === 'v34.39.87', ver.crm_version);
+T('index PTF_CRM_RELEASE = v34.39.87', idx.indexOf("window.PTF_CRM_RELEASE = 'v34.39.87'") > -1);
+T('sw RELEASE = v34.39.87', sw.indexOf("RELEASE = 'v34.39.87'") > -1);
+T('storage.js cache-bust 34.39.87', idx.indexOf('storage.js?v=34.39.87') > -1);
 
 T('function ptfPlanCloudKeyRemap', st.indexOf('function ptfPlanCloudKeyRemap') > -1);
 T('function ptfApplyCloudKeyRemap', st.indexOf('function ptfApplyCloudKeyRemap') > -1);
