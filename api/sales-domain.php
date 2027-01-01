@@ -71,7 +71,7 @@ const SD_ADMIN_ROLES = ['admin'];
 /* OPS-01 (v34.7.22): نسخهٔ پاسخ‌های سرویس از یک ثابت واحد خوانده می‌شود و با
    window.PTF_CRM_RELEASE در crm/index.html هم‌راستا نگه داشته می‌شود. پیش از این عدد
    ثابت '34.6.0' در سه نقطه hardcode بود و با نسخهٔ واقعی UI نمی‌خواند. */
-const SD_SERVICE_VERSION = '34.39.86';
+const SD_SERVICE_VERSION = '34.39.88';
 
 const SD_KEYS = [
     'ptf_crm_offers', 'ptf_crm_deals', 'ptf_crm_rfqs', 'ptf_crm_invoices',
@@ -2015,6 +2015,10 @@ try {
         sd_require_role(SD_WIN_ROLES);
         if ($idem === '') sd_out(['ok'=>false,'error'=>'operation_id_required'],428);
         $incoming=is_array($body['offer']??null)?$body['offer']:[];$no=sd_text($incoming['no']??'',100);if($no==='')sd_out(['ok'=>false,'error'=>'offer_number_required'],422);
+        /* نوع سند باید از همان whitelist فرم و موتور پیشنهاد باشد؛ کلاینت
+           نمی‌تواند با مقدار دلخواه مسیر گردش‌کار یا نمایش سند را تغییر دهد. */
+        $incomingKind=strtoupper(sd_text($incoming['kind']??'',10));
+        if(!in_array($incomingKind,['TO','CO','TC'],true))sd_out(['ok'=>false,'error'=>'invalid_offer_kind','kind'=>$incomingKind],422);
         /* v34.7.42: receipt فرمان فقط با مهر خود سرور معتبر است. کلاینت نه می‌تواند
            serverOperationId را spoof کند و نه timestamp ثبت قبلی را بازپخش کند. */
         unset($incoming['_serverState'],$incoming['_serverOpId'],$incoming['_serverError'],$incoming['serverOperationId'],$incoming['serverRequestHash'],$incoming['serverRegisteredAt'],$incoming['serverRegisteredBy']);

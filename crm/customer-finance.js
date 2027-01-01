@@ -678,6 +678,19 @@
     document.getElementById('panels').insertAdjacentHTML('beforeend', html);
     if (typeof attachUploadWidget === 'function') attachUploadWidget('cfRecFileWrap', 'customer-finance/receipt/' + invCd, function (f) { if (f) window._cfReceiptFiles.push(f); });
   };
+  /* فهرست‌های قابل‌مشاهدهٔ حساب مشتری را پس از commit، بدون بازسازی کل پنل
+     و بدون دست‌زدن به workflow/ RBAC، از دادهٔ تازه محاسبه کن. */
+  function refreshCustomerAccountLists() {
+    try {
+      var box = document.getElementById('cfBox');
+      if (box && box.open && typeof window.ptfCfBoxLazy === 'function') window.ptfCfBoxLazy(true);
+      var hub = document.getElementById('cfFinanceHubBox');
+      if (hub && window._finHubTab === 'custacc' && hub.getAttribute('data-finlazy') !== '1') {
+        if (typeof window.cfFinanceRender === 'function') window.cfFinanceRender();
+        else if (typeof window.cfFinanceRowsRender === 'function') window.cfFinanceRowsRender();
+      }
+    } catch (e) {}
+  }
   window.cfReceiptSave = function (invCd) {
     var invs = getData('ptf_crm_invoices');
     var inv = invs.filter(function (i) { return i.cd === invCd; })[0];
@@ -712,6 +725,7 @@
     inv.payments.push(payRec);
     if (window.ptfEntitySaveCollection) window.ptfEntitySaveCollection('ptf_crm_invoices', invs, { reason: 'w3' }); else setData('ptf_crm_invoices', invs);
     var dlg = document.getElementById('cfReceiptDlg'); if (dlg) dlg.remove();
+    refreshCustomerAccountLists();
     try { audit('وصولی', 'ثبت وصولی ' + amt.toLocaleString('fa-IR') + ' ریال برای فاکتور ' + (inv.no || invCd), inv.no || invCd); } catch (e) {}
     var ofr2 = getData('ptf_crm_offers').filter(function (x) { return x.no === inv.offerNo; })[0] || {};
     var custCd = ofr2.buyerCd || inv.buyerCd || '';

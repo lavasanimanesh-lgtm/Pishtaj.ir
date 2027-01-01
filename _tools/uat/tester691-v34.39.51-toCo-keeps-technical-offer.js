@@ -207,7 +207,8 @@ async function request(state, opts) {
   await php.writeFile('/w/bot-config.php', "<?php return ['telegram_token'=>'111:TEST_ONLY','telegram_chat_id'=>'-100123','rfq_notifications'=>false];");
   Object.keys(state).forEach(function (k) { return php.writeFile('/w/app/crm/data/' + k, state[k]); });
   await php.writeFile('/tmp2/body', JSON.stringify(opts.body || {}));
-  var auth = " $user='admin';$role='admin';$now=time();$nonce=bin2hex(random_bytes(16));\n" +
+  var authUser = opts.user || 'admin', authRole = opts.role || 'admin';
+  var auth = " $user='" + authUser + "';$role='" + authRole + "';$now=time();$nonce=bin2hex(random_bytes(16));\n" +
     " $p=$user.'|'.$role.'|'.$now.'|'.$nonce;$sig=hash_hmac('sha256',$p,'" + SECRET + "');\n" +
     " $tok=rtrim(strtr(base64_encode($p.'|'.$sig),'+/','-_'),'=');\n" +
     " $tf='/w/app/crm/data/tokens.json';$ts=is_file($tf)?(json_decode(file_get_contents($tf),true)?:[]):[];\n" +
@@ -280,6 +281,37 @@ function serverState() {
   T('ویرایش سند موجود همچنان در جای خود به‌روزرسانی می‌شود',
     r3.json.ok === true && after3.length === 1 && after3[0].no === TO_NO && after3[0].buyerContact === 'Mrs. Y',
     JSON.stringify(after3.map(function (o) { return o.no + ':' + o.buyerContact; })));
+
+  SECTION('سرور واقعی: RBAC صدور مستقیم TO/CO از RFQ');
+  function rbacOffer(role) {
+    return {
+      no: 'PTF-CO-RBAC-' + role, kind: 'CO', rev: 0, st: 'draft',
+      buyerCd: 'CUST-7', buyerCo: 'Fooled Steel Co', inqNo: INQ,
+      dateEn: '2026-10-07', dateFa: '1405/07/10',
+      items: [{ name: 'RBAC item', qty: 1, unit: 'NO', price: 100 }], terms: []
+    };
+  }
+  var allowedRoles = ['admin', 'chairman', 'ceo', 'commercial', 'sales'];
+  for (var ri = 0; ri < allowedRoles.length; ri++) {
+    var role = allowedRoles[ri], roleState = serverState();
+    var roleResult = await request(roleState, { role: role, user: role, body: payloadFor(rbacOffer(role), -1) });
+    var roleRows = JSON.parse(roleState['sync/ptf_crm_offers.json'] || '[]');
+    var rolePayload = roleResult.json.result || {};
+    T('نقش مجاز ' + role + ' می‌تواند پیشنهاد CO ثبت کند', roleResult.json.ok === true && rolePayload.created === true && rolePayload.offerNo === 'PTF-CO-RBAC-' + role && roleRows.some(function (o) { return o.no === 'PTF-CO-RBAC-' + role; }), JSON.stringify(roleResult.json).slice(0, 220));
+  }
+  var deniedRoles = ['buyer', 'accountant', 'collector'];
+  for (var di = 0; di < deniedRoles.length; di++) {
+    var deniedRole = deniedRoles[di], deniedState = serverState();
+    var deniedResult = await request(deniedState, { role: deniedRole, user: deniedRole, body: payloadFor(rbacOffer(deniedRole), -1) });
+    var deniedRows = JSON.parse(deniedState['sync/ptf_crm_offers.json'] || '[]');
+    T('نقش غیرمجاز ' + deniedRole + ' با permission_denied رد می‌شود', deniedResult.json.ok === false && deniedResult.json.error === 'permission_denied', JSON.stringify(deniedResult.json).slice(0, 220));
+    T('رد ' + deniedRole + ' رکوردی در مخزن پیشنهاد نمی‌سازد', deniedRows.length === 1 && deniedRows[0].no === TO_NO);
+  }
+  var invalidState = serverState();
+  var invalidOffer = rbacOffer('admin');
+  invalidOffer.kind = 'BOGUS';
+  var invalidResult = await request(invalidState, { body: payloadFor(invalidOffer, -1) });
+  T('سرور نوع نامعتبر پیشنهاد را با invalid_offer_kind و 422 رد می‌کند', invalidResult.json.ok === false && invalidResult.json.error === 'invalid_offer_kind', JSON.stringify(invalidResult.json).slice(0, 220));
 
   DONE('tester691-v34.39.51-toCo-keeps-technical-offer');
   process.exitCode = RESULTS.fail ? 1 : 0;

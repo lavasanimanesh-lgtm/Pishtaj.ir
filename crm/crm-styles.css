@@ -48,6 +48,42 @@
 /* فیلترهای جدول باید روی دسکتاپ و کارت موبایل یکسان باشند؛ display:block!important
    کارت موبایل قبلاً style.display='none' را خنثی می‌کرد. */
 .ptf-filter-hidden,.tb2 tr.ptf-filter-hidden{display:none!important}
+/* RFQ-DIRECT-OFFER (v34.39.88): دو انتخاب صریح TO/CO نام عملیات را روی
+   خود دکمه نشان می‌دهند. عرض کمینه برای هر دو انتخاب đủ است و در موبایل
+   متن کامل بدون بریدگی باقی می‌ماند. */
+#rTb tr > td:last-child > button.rfq-create-offer {
+  width: auto !important;
+  min-width: 82px !important;
+  max-width: none !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  flex: 0 0 auto !important;
+  padding: 0 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  color: #5b21b6 !important;
+  background: #f5f3ff !important;
+  border-color: #ddd6fe !important;
+}
+@media(max-width:768px), (max-width:900px) and (max-height:600px) and (orientation:landscape) {
+  #rTb tr > td:last-child > button.rfq-create-offer {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 44px !important;
+    max-height: none !important;
+    padding: 8px 10px !important;
+    font-size: 12px !important;
+    white-space: normal !important;
+  }
+}
+
 /* ============ Sprint 108 / US-112: انقلابی در تجربه موبایل (Mobile Data Card View & Native PWA Feel) ============ */
 @media (max-width: 768px) {
   body { font-size: 14px !important; background: var(--bg, #f1f5f9) !important; } /* US-285: رنگ متغیر — حالت شب موبایل */

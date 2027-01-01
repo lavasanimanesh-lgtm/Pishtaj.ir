@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /* ══════════════════════════════════════════════════════════════════════════
-   tester728 — v34.39.86 · CASE-STATUS-PDF (فرم وضعیت پرونده)
+   tester728 — v34.39.88 · CASE-STATUS-PDF (فرم وضعیت پرونده)
 
    درخواست کارفرما:
      «فرم وضعیت پرونده حاوی تمام اطلاعات پرونده برای هر پرونده فعال، طوری که
@@ -47,8 +47,8 @@ const VERSION = JSON.parse(read('VERSION.json'));
 console.log('══ A) قرارداد ایستا ──');
 
 T('A1 ماژول در سامانه بارگذاری شده و نسخهٔ کش هم‌تراز است',
-  /<script defer src="case-status\.js\?v=34\.39\.86"><\/script>/.test(INDEX) &&
-  VERSION.crm_version === 'v34.39.86');
+  /<script defer src="case-status\.js\?v=34\.39\.88"><\/script>/.test(INDEX) &&
+  VERSION.crm_version === 'v34.39.88');
 
 T('A2 دکمهٔ فرم در کشوی پروندهٔ فعال و در مودال بایگانی هست',
   /sfCaseStatusPrint\(\\'' \+ ptfOnClickArg\(r\.cd\)/.test(SF) &&

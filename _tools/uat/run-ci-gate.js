@@ -78,6 +78,8 @@ var SUITE = [
   { g: 'پیشنهاد/یکپارچگی', f: '_tools/uat/tester411-v34.7.6-winner-repair-parity.js' },
   { g: 'پیشنهاد/موبایل/ACK', f: '_tools/uat/tester442-v34.7.39-offer-ack-workflow.js' },
   { g: 'پیشنهاد/یکپارچگی TO→CO', f: '_tools/uat/tester691-v34.39.51-toCo-keeps-technical-offer.js' },
+  { g: 'درخواست/صدور مستقیم پیشنهاد', f: '_tools/uat/tester729-v34.39.87-rfq-direct-offer.js' },
+  { g: 'فازهای باقی‌مانده/state/مالی/گزارش پرونده', f: '_tools/uat/tester730-v34.39.88-remaining-phases.js' },
   { g: 'پیشنهاد/ستون تکمیلی (جابه‌جایی + چاپ)', f: '_tools/uat/tester692-v34.39.52-offer-custom-column-parity.js' },
   { g: 'پیشنهاد/نسخه همراه ارز — ویرایش نرخ، ارز و شرایط در هر دو جهت', f: '_tools/uat/tester693-v34.39.54-offer-companion-fx-edit.js' },
   { g: 'پیشنهاد/قطعیت نتیجه ثبت', f: '_tools/uat/tester445-v34.7.42-offer-commit-certainty.js' },

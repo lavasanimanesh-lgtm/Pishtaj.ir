@@ -36,7 +36,9 @@
 (function () {
   'use strict';
   function canHub() { try { return ['admin', 'chairman', 'ceo', 'commercial'].indexOf(curRole()) > -1; } catch (e) { return false; } }
-  function tab() { return window._finHubTab || 'petty'; }
+  var FIN_HUB_TABS = ['petty', 'opex', 'share', 'fiscal', 'vat', 'supacc', 'custacc', 'workcap', 'ledger', 'treasury', 'commission', 'quality', 'cheque'];
+  function validTab(id) { return FIN_HUB_TABS.indexOf(id) > -1 ? id : 'petty'; }
+  function tab() { return validTab(window._finHubTab || 'petty'); }
   function finIcon(kind) {
     var p = {
       hub: '<path d="M4 20h16M6 20V9h12v11M4 9l8-5 8 5M9 13h2M13 13h2M9 17h2M13 17h2"/>',
@@ -214,7 +216,12 @@
       '<div class="fin-hub-tabs">' + btn('petty', 'تنخواه', 'petty') + btn('opex', 'هزینه جاری', 'opex') + btn('share', 'سهامداران', 'share') + btn('fiscal', 'سال مالی', 'fiscal') + btn('vat', 'ارزش افزوده', 'report') + btn('supacc', 'حساب تأمین‌کنندگان', 'supplier') + btn('custacc', 'حساب مشتریان', 'customer') + btn('workcap', 'گزارش تجمیعی مالی', 'report') + btn('ledger', 'تراز رسمی/غیررسمی', 'ledger') + btn('treasury', 'خزانه/بانک', 'treasury') + btn('commission', 'پورسانت فروش', 'report') + btn('quality', 'کیفیت داده', 'quality') + btn('cheque', '🧾 چک‌ها', 'cheque') + '</div></div>' +
       finSearchRow() + '</div>';
   }
-  window.finHubSet = function (id) { window._finHubTab = id || 'petty'; finHubApply(); };
+  window.finHubSet = function (id) {
+    if (FIN_HUB_TABS.indexOf(id) < 0) return false;
+    window._finHubTab = id;
+    finHubApply();
+    return true;
+  };
 
   /* ═══ v34.39.46 (FINHUB-PERF — گزارش کندی کارفرما): رندر تنبل تب‌ها ═══
      قبلاً دادهٔ همهٔ تب‌های سنگین (تراز، پورسانت، کیفیت داده، چک‌ها، حساب
@@ -224,7 +231,7 @@
      محاسبه می‌شود؛ دکمهٔ بازخوانی هر باکس همچنان محاسبهٔ کامل می‌کند. */
   window.ptfFinHubLazyGate = function (tabId) {
     if (!window._ptfFinHubOn) return false; /* بدون نوار هاب → رفتار قدیمی، بدون تنبل‌سازی */
-    return (window._finHubTab || 'petty') !== tabId;
+    return tab() !== tabId;
   };
   function lazyFillOne(boxId, fn) {
     var el = document.getElementById(boxId);
@@ -232,6 +239,7 @@
     try { if (typeof window[fn] === 'function') window[fn](); } catch (eLf) {}
   }
   window.ptfFinHubLazyFill = function (t) {
+    t = validTab(t);
     var LAZY = {
       ledger: [['ledgerReportBox', 'ptfLedgerReportRender']],
       commission: [['commissionBox', 'ptfCommissionRefresh']],

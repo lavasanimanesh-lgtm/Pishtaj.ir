@@ -49,6 +49,64 @@
   function faN(v) { var n = +v || 0; return n.toLocaleString('fa-IR'); }
   function curOf(c) { c = S(c || 'IRR').toUpperCase(); return c === 'IRR' ? 'IRR' : c; }
   function money(v, c) { return nf(v) + ' ' + curOf(c); }
+  /* فقط نمایش معادل با نرخِ قطعیِ ثبت‌شده. هیچ نرخ زنده/فرضی و هیچ تغییر
+     رکورد مالی در این ماژول انجام نمی‌شود. در offer-rial-convert.js نرخ
+     advance.rate فقط نرخ زمان ثبت پیش‌پرداخت است؛ بنابراین هرگز به‌عنوان نرخ
+     تبدیل کل سند استفاده نمی‌شود. */
+  function numOrNull(v) {
+    if (v === null || v === undefined || v === '') return null;
+    var n = +v;
+    return isFinite(n) ? n : null;
+  }
+  function fxBasis(rate, label, basis, documentNo) {
+    var n = numOrNull(rate);
+    return { rate: n !== null && n > 0 ? n : 0, label: label || 'نرخ ثبت‌شده', basis: basis || '', documentNo: documentNo || '' };
+  }
+  function offerFxBasis(o) {
+    o = o || {};
+    var fc = o.fxConvert || {};
+    var cur = curOf(o.currency || o.cur || 'IRR');
+    var linked = fc.from || o.rialOf || o.fxOf;
+    if (linked && numOrNull(fc.rate) !== null && +fc.rate > 0) {
+      return fxBasis(fc.rate, 'نرخ تبدیل ثبت‌شده در نسخه همراه', 'converted', o.no || o.cd || '');
+    }
+    /* fxRateRef یک مقدار ذخیره‌شده در خود پیشنهاد است، نه خوانش زنده.
+       مبنای آن (آزاد/توافقی/تاریخی) هم در سند چاپی مشخص می‌شود. */
+    if (cur !== 'IRR' && numOrNull(o.fxRateRef) !== null && +o.fxRateRef > 0) {
+      return fxBasis(o.fxRateRef, 'نرخ مرجع ثبت‌شده در پیشنهاد', o.fxBasis || 'legacy', o.no || o.cd || '');
+    }
+    if (cur !== 'IRR' && o.marginAtClose && numOrNull(o.marginAtClose.fxRate) !== null && +o.marginAtClose.fxRate > 0) {
+      return fxBasis(o.marginAtClose.fxRate, 'نرخ ثبت‌شده در marginAtClose', 'closed', o.no || o.cd || '');
+    }
+    return fxBasis(0, 'نرخ مرجع ثبت‌شده در پیشنهاد');
+  }
+  function invoiceFxBasis(o) {
+    o = o || {};
+    var b = offerFxBasis(o);
+    if (b.rate) return b;
+    if (curOf(o.cur || o.currency || 'IRR') !== 'IRR' && numOrNull(o.rate) !== null && +o.rate > 0) {
+      return fxBasis(o.rate, 'نرخ تسعیر ثبت‌شده در فاکتور', 'recorded', o.no || o.cd || '');
+    }
+    return b;
+  }
+  function fxRateOf(o) { return offerFxBasis(o).rate; }
+  function fxSourceText(b) {
+    if (!b) return '';
+    var labels = { free: 'نرخ آزاد', agreed: 'نرخ توافقی', sana: 'سنا (تاریخی)', converted: 'نرخ تبدیل', closed: 'نرخ بسته‌شده' };
+    var text = b.label || 'نرخ ثبت‌شده';
+    if (b.documentNo) text += ' (' + b.documentNo + ')';
+    if (b.basis && labels[b.basis]) text += ' — ' + labels[b.basis];
+    return text;
+  }
+  function fxEquivalentHtml(amount, cur, basis, explicitIrr) {
+    if (curOf(cur) === 'IRR') return '';
+    if (typeof basis === 'number') basis = fxBasis(basis, 'نرخ ثبت‌شده');
+    var rate = basis && numOrNull(basis.rate) !== null && +basis.rate > 0 ? +basis.rate : 0;
+    if (!(rate > 0)) return '<small class="warn">معادل ریالی: نرخ تسعیر قطعی ثبت نشده</small>';
+    var explicit = numOrNull(explicitIrr);
+    var irr = explicit !== null ? explicit : Math.round((numOrNull(amount) || 0) * rate);
+    return '<small>معادل ریالی: <b>' + money(irr, 'IRR') + '</b><br>مبدأ نرخ: ' + esc(fxSourceText(basis)) + ' — ' + nf(rate) + ' IRR/' + esc(curOf(cur)) + '</small>';
+  }
   function list(k) { try { var v = (typeof getData === 'function') ? getData(k) : []; return Array.isArray(v) ? v : []; } catch (e) { return []; } }
   function todayFa() { try { return (typeof faDate === 'function') ? faDate() : new Date().toISOString().slice(0, 10); } catch (e) { return ''; } }
   function nowFa() { try { return (typeof faDateTime === 'function') ? faDateTime() : todayFa(); } catch (e) { return todayFa(); } }
@@ -126,8 +184,47 @@
       (c.purchases || []).forEach(function (p) {
         if (!p) return;
         var it = (c.items || [])[p.idx] || {};
-        var qty = +p.qty || 0, unit = +p.price || 0;
-        rows.push({ item: it.nm || it.name || it.desc || ('قلم ' + ((+p.idx || 0) + 1)), qty: qty, sup: p.sup, supplierCd: p.supplierCd, price: unit, total: qty * unit, cur: p.cur || 'IRR', srcCur: p.srcCur, rate: p.rate, pay: p.pay, dueISO: p.dueISO, t: p.t, linked: p.financeLinked !== false });
+        var qty = numOrNull(p.qty); qty = qty === null ? 0 : qty;
+        var storedUnit = numOrNull(p.price); storedUnit = storedUnit === null ? 0 : storedUnit;
+        var storedCur = curOf(p.cur || 'IRR');
+        var sourceCur = p.srcCur && curOf(p.srcCur) !== 'IRR' ? curOf(p.srcCur) : (storedCur !== 'IRR' ? storedCur : '');
+        var hasSource = !!(sourceCur && sourceCur !== 'IRR');
+        var rate = numOrNull(p.rate); rate = rate !== null && rate > 0 ? rate : 0;
+        var explicitIrr = numOrNull(p.amountIrr);
+        var sourceUnit = null;
+        if (hasSource) {
+          var priceFx = numOrNull(p.priceFx);
+          if (priceFx !== null && priceFx > 0) sourceUnit = priceFx;
+          else if (storedCur !== 'IRR' && storedCur === sourceCur) sourceUnit = storedUnit;
+        }
+        var storedTotal = qty * storedUnit;
+        var sourceTotal = hasSource && sourceUnit !== null && sourceUnit > 0 ? qty * sourceUnit : null;
+        var irrTotal = null;
+        if (!hasSource) {
+          irrTotal = storedTotal;
+        } else if (rate > 0 && sourceTotal !== null) {
+          /* در مدل جدید buycompare، price مبلغ ریالی گردشدهٔ هر واحد است و
+             priceFx/rate مبلغ و نرخ ارزی مبدأ هستند. مبلغ ریالی ذخیره‌شده را
+             مبنا قرار می‌دهیم تا گردکردن واحد دوبار انجام نشود. */
+          if (storedCur === 'IRR') {
+            if (explicitIrr !== null) irrTotal = explicitIrr;
+            else if (storedUnit > 0) irrTotal = storedTotal;
+            else irrTotal = Math.round(sourceTotal * rate);
+          } else {
+            irrTotal = explicitIrr !== null ? explicitIrr : Math.round(sourceTotal * rate);
+          }
+        }
+        var fxMissing = hasSource && (sourceTotal === null || irrTotal === null);
+        var displayCur = hasSource && sourceTotal !== null ? sourceCur : storedCur;
+        var displayTotal = hasSource && sourceTotal !== null ? sourceTotal : storedTotal;
+        var displayPrice = hasSource && sourceUnit !== null ? sourceUnit : storedUnit;
+        rows.push({
+          item: it.nm || it.name || it.desc || ('قلم ' + ((+p.idx || 0) + 1)), qty: qty, sup: p.sup, supplierCd: p.supplierCd, cd: p.cd || '',
+          price: displayPrice, total: displayTotal, cur: displayCur,
+          storedCur: storedCur, srcCur: hasSource ? sourceCur : '', sourceTotal: sourceTotal, hasFx: hasSource,
+          irrTotal: irrTotal, rate: rate, fxMissing: fxMissing,
+          pay: p.pay, dueISO: p.dueISO, t: p.t, linked: p.financeLinked !== false
+        });
       });
     });
     return rows;
@@ -247,6 +344,81 @@
     return { groups: groups, folders: folders, letters: letters, snapMisc: (src.project && src.project.docSnap && src.project.docSnap.misc) || [] };
   }
 
+  function conversionMatches(fc, pf) {
+    var recorded = numOrNull(fc && fc.totalFx);
+    if (recorded === null) return true; /* رکوردهای legacy بدون totalFx */
+    var current = numOrNull(pf.sum);
+    if (current === null) return false;
+    var tolerance = Math.max(0.01, Math.abs(current) * 0.001);
+    return Math.abs(recorded - current) <= tolerance;
+  }
+  function enrichProformaFx(pf, offers) {
+    if (!pf) return pf;
+    var cur = curOf(pf.cur);
+    pf.fxRate = 0;
+    pf.fxRateBasis = fxBasis(0, 'نرخ مرجع ثبت‌شده در پیشنهاد');
+    pf.rialEquivalent = null;
+    pf.rialEquivalentSum = null;
+    pf.rialEquivalentFreight = null;
+    pf.fxMissing = cur !== 'IRR';
+    if (cur === 'IRR') { pf.fxMissing = false; return pf; }
+
+    var snap = pf.snap || {};
+    var allOffers = (offers || []).slice();
+    list('ptf_crm_offers').forEach(function (o) {
+      if (o && !allOffers.some(function (x) { return x === o || (S(x && x.no) && S(x.no) === S(o.no)); })) allOffers.push(o);
+    });
+    var linked = allOffers.filter(function (o) {
+      return o && S(o.rialOf) === S(pf.no) && curOf(o.currency || 'IRR') === 'IRR';
+    });
+    var basis = null, explicit = null;
+    if (linked.length) {
+      /* اگر نسخهٔ ریالی همراه وجود دارد، نرخ مستقل و totalIrrِ همان سند
+         معتبر است؛ نباید با fxRateRefِ مبدأ یا نرخ زنده مخلوط شود. */
+      for (var i = 0; i < linked.length; i++) {
+        var fc = linked[i].fxConvert || {};
+        var fromOk = !fc.from || S(fc.from) === S(pf.no);
+        var curOk = !fc.cur || curOf(fc.cur) === cur;
+        if (fromOk && curOk && numOrNull(fc.rate) !== null && +fc.rate > 0 && conversionMatches(fc, pf)) {
+          basis = fxBasis(fc.rate, 'نرخ تبدیل ثبت‌شده در نسخه ریالی', 'converted', linked[i].no || linked[i].cd || '');
+          explicit = numOrNull(fc.totalIrr);
+          break;
+        }
+      }
+      if (!basis) {
+        pf.fxRateBasis = fxBasis(0, 'نرخ نسخه ریالی با مبلغ یا ارز مبدأ هم‌خوان نیست', 'invalid', linked[0].no || linked[0].cd || '');
+        return pf;
+      }
+    } else {
+      basis = offerFxBasis(snap);
+      if (!basis.rate && !pf.fromSnapshot) {
+        var live = allOffers.filter(function (o) { return o && S(o.no) === S(pf.no); })[0];
+        if (live) basis = offerFxBasis(live);
+      }
+      if (basis.rate) {
+        var ownFc = snap.fxConvert || {};
+        if (ownFc.totalFx !== undefined && !conversionMatches(ownFc, pf)) {
+          basis = fxBasis(0, 'نرخ تبدیل با مبلغ مبدأ هم‌خوان نیست', 'invalid', pf.no || '');
+        } else {
+          explicit = numOrNull(ownFc.totalIrr);
+        }
+      }
+    }
+    if (!basis || !basis.rate) return pf;
+
+    /* totalIrrِ نسخهٔ همراه فقط اقلام را شامل می‌شود؛ حمل جداگانه و با همان
+       نرخ ثبت‌شده تبدیل می‌شود تا مجموع نهایی دوبارشماری نشود. */
+    var sumIrr = explicit !== null ? explicit : Math.round((numOrNull(pf.sum) || 0) * basis.rate);
+    var freightIrr = (numOrNull(pf.freight) || 0) > 0 ? Math.round((numOrNull(pf.freight) || 0) * basis.rate) : 0;
+    pf.fxRate = basis.rate;
+    pf.fxRateBasis = basis;
+    pf.rialEquivalentSum = sumIrr;
+    pf.rialEquivalentFreight = freightIrr;
+    pf.rialEquivalent = sumIrr + freightIrr;
+    pf.fxMissing = false;
+    return pf;
+  }
+
   /* ---------- دادهٔ کامل سند (بدون HTML؛ قابل تست) ---------- */
   function dataOf(ref) {
     var src = resolve(ref);
@@ -255,7 +427,8 @@
     var archived = !!src.project;
     var caseId = archived ? S(src.project.dealCd || src.project.cd || src.project.no) : S(src.deal._id || src.deal.cd);
     var offers = offersOf(src);
-    var pf = proformaOf(src);
+    var pf = enrichProformaFx(proformaOf(src), offers);
+    var purchases = canBuyPrice() ? purchasesOf(src) : [];
     var fin = financeOf(src, caseId);
     var del = deliveryOf(src);
     var costs = costsOf(src);
@@ -263,13 +436,15 @@
     var profit = canBuyPrice() ? profitOf(src) : null;
     var permBuy = canBuyPrice();
     var permFin = canFinance();
+    var supplierInvoices = permBuy ? (supplierInvoicesOf(src) || []) : [];
     var timeline = (archived ? ((src.project.originTimeline || []).concat(src.project.timeline || [])) : (src.deal.timeline || [])).slice();
     timeline.reverse();
     var flags = {
       archived: archived, purged: !!(src.project && src.project.archivePurged),
       metaOnly: !!(src.project && src.project.archiveMetaOnly),
       noDealId: archived && !src.project.dealCd,
-      currencyMixed: !!(pf && curOf(pf.cur) !== 'IRR' && costs.deal.concat(costs.project).some(function (c) { return c.amt > 0; }))
+      currencyMixed: !!((pf && curOf(pf.cur) !== 'IRR' && (costs.deal.concat(costs.project).some(function (c) { return c.amt > 0; }) || purchases.length)) || purchases.some(function (p) { return p.hasFx || curOf(p.cur) !== 'IRR'; })),
+      fxMissing: !!((pf && pf.fxMissing) || purchases.some(function (p) { return p.fxMissing; }) || supplierInvoices.some(function (i) { return curOf(i && (i.cur || i.currency)) !== 'IRR' && !invoiceFxBasis(i).rate; }))
     };
     return {
       ref: S(ref),
@@ -289,8 +464,8 @@
       closeKind: archived ? S(src.project.closeKind) : '',
       closeWhy: archived ? S(src.project.closeWhy) : '',
       proforma: pf,
-      purchases: permBuy ? purchasesOf(src) : [],
-      supplierInvoices: permBuy ? supplierInvoicesOf(src) : [],
+      purchases: purchases,
+      supplierInvoices: supplierInvoices,
       quotes: quotesOf(src),
       costs: costs,
       delivery: del,
@@ -318,6 +493,53 @@
   }
   function orDash(v) { return v == null || v === '' ? '<span class="dash">—</span>' : v; }
 
+  function proformaAmountHtml(pf) {
+    var out = '<b>' + money(pf.total, pf.cur) + '</b>';
+    if (curOf(pf.cur) !== 'IRR') {
+      if (pf.fxMissing || !pf.fxRateBasis || !pf.fxRateBasis.rate) out += '<small class="warn">معادل ریالی: نرخ تسعیر قطعی ثبت نشده</small>';
+      else out += fxEquivalentHtml(pf.total, pf.cur, pf.fxRateBasis, pf.rialEquivalent);
+    }
+    return out;
+  }
+  function purchaseFxHtml(p) {
+    if (!p || (!p.hasFx && curOf(p.cur) === 'IRR' && !p.srcCur)) return '';
+    var basis = fxBasis(p.rate, 'نرخ تسعیر ثبت‌شده در خرید', 'recorded', p.cd || '');
+    if (p.fxMissing || !basis.rate) {
+      return '<small class="warn">' + (p.sourceTotal == null ? 'مبلغ ارزی سند ناقص است؛ ' : '') + 'نرخ تسعیر قطعی ثبت نشده است</small>';
+    }
+    return fxEquivalentHtml(p.sourceTotal != null ? p.sourceTotal : p.total, p.cur, basis, p.irrTotal);
+  }
+  function purchaseSummaryHtml(rows) {
+    var irr = 0, hasIrr = false, hasForeign = false, missing = 0, byCur = {};
+    (rows || []).forEach(function (p) {
+      var foreign = !!(p.hasFx || p.srcCur || curOf(p.cur) !== 'IRR');
+      var sourceAmount = p.sourceTotal != null ? p.sourceTotal : null;
+      var rowMissing = false;
+      if (!foreign) {
+        if (p.irrTotal != null) { irr += p.irrTotal; hasIrr = true; }
+        else rowMissing = true;
+      } else {
+        hasForeign = true;
+        /* فقط مبلغی که واقعاً به ارز مبدأ قابل بازسازی است در گروه ارزی
+           قرار می‌گیرد؛ مبلغ ریالی ذخیره‌شده هرگز به‌عنوان ارز خارجی جمع نمی‌شود. */
+        if (sourceAmount != null) {
+          var c = curOf(p.srcCur || p.cur);
+          byCur[c] = (byCur[c] || 0) + sourceAmount;
+        }
+        if (p.irrTotal != null && !p.fxMissing) { irr += p.irrTotal; hasIrr = true; }
+        else rowMissing = true;
+        if (p.fxMissing || sourceAmount == null) rowMissing = true;
+      }
+      if (rowMissing) missing++;
+    });
+    if (!hasForeign && !missing) return hasIrr ? '<b>' + money(irr, 'IRR') + '</b>' : '<span class="dash">ثبت نشده</span>';
+    var parts = [];
+    if (hasIrr) parts.push('<b>' + money(irr, 'IRR') + '</b><small> (' + (missing ? 'قطعی موجود؛ نه کل خرید' : 'معادل ریالی با نرخ‌های ثبت‌شده') + ')</small>');
+    Object.keys(byCur).sort().forEach(function (c) { parts.push('<div>' + money(byCur[c], c) + ' <small>(ارز سند)</small></div>'); });
+    if (missing) parts.push('<div class="warn">' + faN(missing) + ' ردیف خرید ناقص یا بدون نرخ قطعی؛ در جمع معادل ریالی لحاظ نشده‌اند.</div>');
+    return parts.join('<br>');
+  }
+
   function summaryHtml(d) {
     var pf = d.proforma;
     var fin = d.finance;
@@ -329,7 +551,7 @@
       ['شمارهٔ درخواست', orDash(d.inqNo ? '<b dir="ltr">' + esc(d.inqNo) + '</b>' : '')],
       ['پیش‌فاکتور (CO)', pf ? '<b dir="ltr">' + esc(pf.no) + '</b>' : '<span class="dash">—</span>'],
       ['تاریخ ابلاغ سفارش', orDash(d.wonAt ? esc(d.wonAt) : '')],
-      ['مبلغ پیش‌فاکتور', pf ? '<b>' + money(pf.total, pf.cur) + '</b>' : '<span class="dash">—</span>'],
+      ['مبلغ پیش‌فاکتور', pf ? proformaAmountHtml(pf) : '<span class="dash">—</span>'],
       ['تحویل تعهدی', orDash(d.delivery.dueISO ? esc(d.delivery.dueISO) : '')],
       ['تاریخ تحویل واقعی', d.delivery.delivered ? esc(d.delivery.delivered.dateISO || d.delivery.delivered.t || '—') : '<span class="dash">ثبت نشده</span>']
     ];
@@ -339,8 +561,7 @@
       cells.push(['مانده (ریال)', st ? '<b>' + money(st.net, 'IRR') + '</b>' : '<span class="dash">—</span>']);
     }
     if (d.perms.buyPrice) {
-      var buySum = d.purchases.reduce(function (s, p) { return s + (+p.total || 0); }, 0);
-      cells.push(['جمع خرید (ریال)', d.purchases.length ? '<b>' + money(buySum, 'IRR') + '</b>' : '<span class="dash">ثبت نشده</span>']);
+      cells.push(['خرید به ارز سند / معادل ریالی قطعی', d.purchases.length ? purchaseSummaryHtml(d.purchases) : '<span class="dash">ثبت نشده</span>']);
       cells.push(['هزینه‌های دیگر (ریال)', '<b>' + money(d.costs.deal.concat(d.costs.project).reduce(function (s, c) { return s + c.amt; }, 0), 'IRR') + '</b>']);
       if (d.profit) cells.push(['سود ریالی', d.profit.profit == null ? '<span class="dash">فاکتور رسمی صادر نشده</span>' : '<b>' + money(d.profit.profit, 'IRR') + '</b>' + (d.profit.pct != null ? ' (' + nf(Math.round(d.profit.pct)) + '٪)' : '')]);
       if (d.profit && d.profit.warnings && d.profit.warnings.length) cells.push(['هشدار سود', '<span class="warn">' + esc(d.profit.warnings[0]) + (d.profit.warnings.length > 1 ? ' (+' + faN(d.profit.warnings.length - 1) + ')' : '') + '</span>']);
@@ -360,7 +581,7 @@
       return '<tr>' + td(faN(it.i)) + td('<b>' + esc(it.name || it.dlv || '—') + '</b>', 'lft') + td(esc(it.model || '—')) + td(esc(it.brand || '—')) + td(nf(it.qty)) + td(esc(it.unit)) + td(money(it.price, pf.cur), 'num') + td(money(it.total, pf.cur), 'num') + '</tr>';
     });
     if (pf.freight > 0) rows.push('<tr class="sub"><td colspan="7" class="lft">حمل و باربری (Shipping &amp; Handling)</td>' + td(money(pf.freight, pf.cur), 'num') + '</tr>');
-    rows.push('<tr class="tot"><td colspan="7" class="lft">جمع کل</td>' + td(money(pf.total, pf.cur), 'num') + '</tr>');
+    rows.push('<tr class="tot"><td colspan="7" class="lft">جمع کل</td>' + td(proformaAmountHtml(pf), 'num') + '</tr>');
     var meta = kv([
       ['شمارهٔ سند', '<b dir="ltr">' + esc(pf.no) + '</b>' + (pf.rev ? ' (رویژن ' + faN(pf.rev) + ')' : '')],
       ['تاریخ سند', orDash(esc(pf.t || ''))],
@@ -378,13 +599,14 @@
       return '<div class="gated">این بخش (تامین‌کننده، قیمت خرید و شرایط خرید) برای نقش شما قابل نمایش نیست.</div>';
     }
     var rows = d.purchases.map(function (p) {
-      return '<tr>' + td('<b>' + esc(p.item) + '</b>', 'lft') + td(esc(p.sup || '—')) + td(nf(p.qty)) + td(money(p.price, p.cur), 'num') + td(money(p.total, p.cur), 'num') + td(esc(p.pay || '—')) + td(orDash(esc(p.dueISO || p.t || ''))) + td(p.linked ? '✅' : '⚠') + '</tr>';
+      return '<tr>' + td('<b>' + esc(p.item) + '</b>', 'lft') + td(esc(p.sup || '—')) + td(nf(p.qty)) + td(money(p.price, p.cur), 'num') + td(money(p.total, p.cur) + purchaseFxHtml(p), 'num') + td(esc(p.pay || '—')) + td(orDash(esc(p.dueISO || p.t || ''))) + td(p.linked ? '✅' : '⚠') + '</tr>';
     });
     out += '<h3>خرید واقعی (قیمت خرید و تامین‌کننده)</h3>' + table(
       ['قلم کالا', 'تامین‌کننده', 'تعداد', 'قیمت واحد', 'جمع', 'شرایط پرداخت', 'سررسید/تاریخ', 'لینک مالی'].map(th), rows,
       'خرید واقعی برای این پرونده ثبت نشده است.');
     var invRows = d.supplierInvoices.map(function (i) {
-      return '<tr>' + td('<b dir="ltr">' + esc(i.no || i.cd) + '</b>') + td(money(i.amount, i.cur || 'IRR'), 'num') + td(esc(i.invDate || i.t || '—')) + td(esc(i.status || '—')) + '</tr>';
+      var invoiceBasis = invoiceFxBasis(i);
+      return '<tr>' + td('<b dir="ltr">' + esc(i.no || i.cd) + '</b>') + td(money(i.amount, i.cur || 'IRR') + fxEquivalentHtml(i.amount, i.cur || 'IRR', invoiceBasis, i.amountIrr), 'num') + td(esc(i.invDate || i.t || '—')) + td(esc(i.status || '—')) + '</tr>';
     });
     out += '<h3>فاکتور خرید تامین‌کننده</h3>' + table(['شمارهٔ فاکتور', 'مبلغ', 'تاریخ', 'وضعیت'].map(th), invRows, 'فاکتور خرید مرتبط ثبت نشده است.');
     var qRows = d.quotes.map(function (q) {
@@ -509,7 +731,8 @@
     if (d.flags.purged) out += '<div class="banner red">⚠️ این پرونده «حذف قطعی» شده است؛ فایل‌ها و بخشی از رکوردهای متصل واقعاً پاک شده‌اند. سند فقط داده‌های بازمانده را نشان می‌دهد.</div>';
     else if (d.flags.metaOnly) out += '<div class="banner amber">🗄 این پرونده «بایگانی متادیتایی» است؛ فایل‌های ابری وجود ندارد ولی فهرست اسناد حفظ شده است.</div>';
     if (d.flags.noDealId) out += '<div class="banner amber">این رکورد بایگانی شناسهٔ پروندهٔ اصلی (dealCd) ندارد؛ بخش مالی مشتری ممکن است ناقص باشد.</div>';
-    if (d.flags.currencyMixed) out += '<div class="banner amber">پیش‌فاکتور ارزی است و هزینه/خرید ریالی هم ثبت شده؛ مبالغ هر بخش به ارز خودش نمایش داده می‌شود و جمع بین‌ارزی انجام نشده است.</div>';
+    if (d.flags.currencyMixed) out += '<div class="banner amber">مبالغ ارزی و ریالی در کنار هم هستند؛ هر مبلغ به ارز سند خود نمایش داده می‌شود و جمع بین‌ارزی انجام نمی‌شود. معادل ریالی فقط با نرخ قطعی ثبت‌شده نمایش داده می‌شود.</div>';
+    if (d.flags.fxMissing) out += '<div class="banner amber">⚠️ برخی مبالغ ارزی بدون معادل ریالی قطعی هستند؛ برای تکمیل گزارش، نرخ تسعیر و مبلغ ریالی مرتبط را ثبت کنید.</div>';
     if (!d.perms.buyPrice) out += '<div class="banner grey">🔒 قیمت خرید، تامین‌کننده و سود برای نقش شما نمایش داده نمی‌شود.</div>';
     return out;
   }

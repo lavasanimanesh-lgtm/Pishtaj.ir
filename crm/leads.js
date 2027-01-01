@@ -37,6 +37,31 @@ function stageOf(id) { for (var i=0;i<LEAD_STAGES.length;i++) if (LEAD_STAGES[i]
    می‌شود تا شش ستونِ 900px به محتوای پنهان و بدون نشانهٔ swipe تبدیل نشوند. */
 var LEAD_MOBILE_STAGE = '';
 
+/* v34.39.88: stateٔ رابط سرنخ‌ها نباید با هر ساخت مجدد پنل از DOM موقت
+   صفر شود. این state فقط برای جلسهٔ مرورگر است و رکورد سرنخ یا storage
+   سازمان را تغییر نمی‌دهد. */
+function leadsUiState() {
+  var s = window._ptfLeadsUiState;
+  if (!s || typeof s !== 'object') {
+    s = window._ptfLeadsUiState = { q: '', view: 'kanban', stage: '' };
+  }
+  if (!leadStageKnown(s.stage)) s.stage = '';
+  if (s.view !== 'table') s.view = 'kanban';
+  return s;
+}
+function captureLeadsUiState() {
+  var s = leadsUiState();
+  var q = document.getElementById('ldSrch');
+  var v = document.getElementById('ldView');
+  if (q) s.q = String(q.value || '');
+  if (v && (v.value === 'table' || v.value === 'kanban')) s.view = v.value;
+  if (leadStageKnown(LEAD_MOBILE_STAGE)) s.stage = LEAD_MOBILE_STAGE;
+  if (leadStageKnown(s.stage)) LEAD_MOBILE_STAGE = s.stage;
+  return s;
+}
+window.ptfLeadsUiState = leadsUiState;
+window.ptfLeadsCaptureState = captureLeadsUiState;
+
 function leadClickArg(v) {
   if (typeof ptfOnClickArg === 'function') return ptfOnClickArg(v);
   return String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -56,10 +81,11 @@ function leadEmptyStageHtml(stage) {
 }
 
 function buildLeads() {
+  var ui = captureLeadsUiState();
   return '<div class="ph leads-head"><h3>🎯 سرنخ‌ها</h3>' +
     '<div class="sb2 leads-toolbar" aria-label="ابزارهای سرنخ‌ها">' +
-    '<input type="text" id="ldSrch" placeholder="جستجو: شرکت، رابط، تلفن..." aria-label="جستجو در سرنخ‌ها" oninput="renderLeads()">' +
-    '<select id="ldView" aria-label="انتخاب نمای سرنخ‌ها" onchange="renderLeads()"><option value="kanban">🧭 نمای مراحل</option><option value="table">📋 جدول</option></select>' +
+    '<input type="text" id="ldSrch" value="' + escP(ui.q) + '" placeholder="جستجو: شرکت، رابط، تلفن..." aria-label="جستجو در سرنخ‌ها" oninput="renderLeads()">' +
+    '<select id="ldView" aria-label="انتخاب نمای سرنخ‌ها" onchange="renderLeads()"><option value="kanban"' + (ui.view === 'kanban' ? ' selected' : '') + '>🧭 نمای مراحل</option><option value="table"' + (ui.view === 'table' ? ' selected' : '') + '>📋 جدول</option></select>' +
     '<div class="leads-toolbar-actions">' +
     '<button type="button" class="bt leads-toolbar-action leads-create-action" title="ثبت سرنخ جدید" aria-label="ثبت سرنخ جدید" onclick="showLeadModal()"><span aria-hidden="true">＋</span><span>لید جدید</span></button>' +
     '<button type="button" class="bt bt-o leads-toolbar-action leads-import-action" title="ورود سرنخ از اکسل" aria-label="ورود سرنخ از اکسل" onclick="ptfShowExcelGuidelineModal(&quot;LEADS&quot;, &quot;leadsXlsInp&quot;)"><span aria-hidden="true">⇧</span><span>ورود اکسل</span></button><input type="file" id="leadsXlsInp" accept=".csv,.xlsx,.xls" style="display:none" onchange="ptfStandardImportLeadsXls(this)">' +
@@ -144,8 +170,9 @@ function leadKanbanHtml(leads) {
 function renderLeads() {
   var el = document.getElementById('ldWrap');
   if (!el) return;
-  var q = ((document.getElementById('ldSrch')||{}).value || '').trim().toLowerCase();
-  var view = (document.getElementById('ldView')||{}).value || 'kanban';
+  var ui = captureLeadsUiState();
+  var q = String(ui.q || '').trim().toLowerCase();
+  var view = ui.view;
   var leads = getData('ptf_crm_leads').filter(function(l) {
     if (!q) return true;
     return ((l.co||'')+' '+(l.person||'')+' '+(l.tel||'')+' '+(l.mob||'')+' '+(l.email||'')).toLowerCase().indexOf(q) > -1;
@@ -158,6 +185,7 @@ function renderLeads() {
 window.ptfLeadSelectStage = function (stage, trigger) {
   if (!leadStageKnown(stage)) return;
   LEAD_MOBILE_STAGE = stage;
+  leadsUiState().stage = stage;
   renderLeads();
   window.requestAnimationFrame(function () {
     var next = document.querySelector('.lead-stage-tab[data-lead-stage="' + stage + '"]');

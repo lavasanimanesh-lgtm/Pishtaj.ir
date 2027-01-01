@@ -17,6 +17,20 @@
       : { schema: 1, invoices: [], payments: [] };
   }
   function save(d) { d = d || { schema: 1, invoices: [], payments: [] }; d.schema = 1; d.invoices = d.invoices || []; d.payments = d.payments || []; return setData(KEY, d); }
+  /* پس از commit، فهرست‌های قابل‌مشاهده را بدون بازسازی کل پنل/مودال به‌روز کن.
+     lazy box بسته لازم نیست محاسبه شود؛ هنگام بازشدن از همان دادهٔ تازه می‌خواند. */
+  function refreshSupplierAccountLists() {
+    try {
+      var box = document.getElementById('slBox');
+      if (box && box.open && typeof window.ptfSlBoxLazy === 'function') window.ptfSlBoxLazy(true);
+      var hub = document.getElementById('slFinanceHubBox');
+      if (hub && window._finHubTab === 'supacc' && hub.getAttribute('data-finlazy') !== '1') {
+        if (typeof window.slFinanceHubRender === 'function') window.slFinanceHubRender();
+        else if (typeof window.slFinanceRowsRender === 'function') window.slFinanceRowsRender();
+      }
+      if (window._finHubTab === 'supacc' && document.getElementById('slLiquidity') && typeof window.slLiquidityRender === 'function') window.slLiquidityRender();
+    } catch (e) {}
+  }
   /* v34.4.38: metadata سندِ آپلودشده باید مستقل از دکمهٔ «ذخیره فرم» و همان
      لحظه روی source-of-truth نوشته شود؛ وگرنه بستن modal فایل را orphan می‌کرد. */
   function fileRecord(kind, cd, d) {
@@ -358,6 +372,7 @@
     if (links.length) { var pays = getData('ptf_crm_payables'); pays.forEach(function (p) { if (links.indexOf(p.cd) > -1) p.sfInvoiceCd = inv.cd; }); if (setData('ptf_crm_payables', pays) === false) { alert('⛔ لینک تعهدهای خرید ذخیره نشد؛ تب را نبندید.'); return; } }
     try { audit('فاکتور خرید تامین', 'ثبت فاکتور ' + no + ' برای ' + sup.co + ' — ' + money(amount) + ' ' + cur + (links.length ? ' | اتصال به ' + links.length + ' تعهد خرید' : ''), inv.cd); } catch (e) {}
     var m = document.getElementById('slInvDlg'); if (m) m.remove();
+    refreshSupplierAccountLists();
     if (typeof window.ptfSyncTrackRecordSave === 'function') window.ptfSyncTrackRecordSave({ key: KEY, id: inv.cd, label: 'فاکتور خرید' });
     else if (typeof ptfToast === 'function') ptfToast('🟡 فاکتور خرید روی این دستگاه ثبت شد؛ در انتظار تأیید سرور…', 'info');
     window.slOpenLedger(supCd);
@@ -497,7 +512,7 @@
     if (save(d) === false) { alert('⛔ پرداخت روی حافظهٔ پایدار این دستگاه ذخیره نشد؛ تب را نبندید و پس از رفع خطا دوباره ثبت کنید.'); return; }
     var legacyList = getData('ptf_crm_payables'); alloc.filter(function(a){return a.legacyCd;}).forEach(function(a){ var lp=legacyList.filter(function(x){return x.cd===a.legacyCd;})[0]; if(lp){ lp.paid=lp.paid||[]; lp.paid.push({amt:a.amount,t:faDate(),by:curSession().name,note:'پرداخت از حساب تامین‌کننده',supplierPaymentCd:payCd}); lp.settled=(typeof ptfPayableRemain==='function'?ptfPayableRemain(lp):0)<=0; }}); if (setData('ptf_crm_payables',legacyList) === false) { alert('⛔ تخصیص پرداخت به تعهدهای خرید ذخیره نشد؛ تب را نبندید.'); return; }
     try { audit('پرداخت تامین', 'پرداخت ' + money(amount) + ' ' + cur + ' به ' + rec.supName + ' — تخصیص ' + money(total) + (rec.unallocated ? ' | اعتبار ' + money(rec.unallocated) : ''), rec.cd); } catch (e) {}
-    var m = document.getElementById('slPayDlg'); if (m) m.remove(); if (typeof window.ptfSyncTrackRecordSave === 'function') window.ptfSyncTrackRecordSave({ key: KEY, id: rec.cd, label: 'پرداخت تأمین‌کننده' }); else if (typeof ptfToast === 'function') ptfToast('🟡 پرداخت روی این دستگاه ثبت شد؛ در انتظار تأیید سرور…', 'info'); slOpenLedger(supCd);
+    var m = document.getElementById('slPayDlg'); if (m) m.remove(); refreshSupplierAccountLists(); if (typeof window.ptfSyncTrackRecordSave === 'function') window.ptfSyncTrackRecordSave({ key: KEY, id: rec.cd, label: 'پرداخت تأمین‌کننده' }); else if (typeof ptfToast === 'function') ptfToast('🟡 پرداخت روی این دستگاه ثبت شد؛ در انتظار تأیید سرور…', 'info'); slOpenLedger(supCd);
   };
   window.slPaymentVoid = function (cd) {
     var d = data(), p = (d.payments || []).filter(function (x) { return x.cd === cd; })[0]; if (!p || p.status === 'void') return;
