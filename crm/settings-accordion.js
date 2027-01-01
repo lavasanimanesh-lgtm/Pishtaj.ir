@@ -8,6 +8,21 @@
   if (window.__ptfSettingsAccordionLoaded) return;
   window.__ptfSettingsAccordionLoaded = true;
 
+  /* v34.39.88: باز بودن یک بخش accordion نباید با هر رندر مجدد پنل
+     تنظیمات از دست برود. state فقط در حافظهٔ جلسه نگه داشته می‌شود. */
+  function settingsUiState() {
+    var s = window._ptfSettingsUiState;
+    if (!s || typeof s !== 'object') s = window._ptfSettingsUiState = { openTitle: '' };
+    return s;
+  }
+  function captureOpenSection(root) {
+    if (!root || root.getAttribute('data-ptf-acc') !== '1') return;
+    if (!root.querySelector('.ptf-set-row')) return; /* در میانهٔ بازسازی، state قبلی از دست نرود */
+    var open = root.querySelector('.ptf-set-row[open]');
+    settingsUiState().openTitle = open ? (open.getAttribute('data-set-title') || '') : '';
+  }
+  window.ptfSettingsUiState = settingsUiState;
+
   function cleanText(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
   /* MOB-042: شناسه‌های داخلی User Story نباید در UI مشتری دیده شوند. */
   function stripUs(s) {
@@ -162,6 +177,7 @@
   function apply() {
     var root = document.getElementById('ptfSettingsAccordionRoot');
     if (!root) return;
+    captureOpenSection(root);
     absorbLooseSettings(root);
     if (root.getAttribute('data-ptf-acc') === '1' && hasLooseChildren(root)) unwrapAccordion(root);
     if (root.getAttribute('data-ptf-acc') === '1') return;
@@ -219,13 +235,16 @@
       det.className = 'ptf-set-row';
       det.id = 'ptfSetSection_' + idx;
       det.setAttribute('data-set-title', title);
-      det.open = false;
+      det.open = settingsUiState().openTitle === title;
       var sum = document.createElement('summary');
       sum.innerHTML = '<span class="ptf-set-ico">' + iconFor(title, usedIcons) + '</span><span class="ptf-set-summary-copy"><b>' + esc(title) + '</b><small>' + esc(desc) + '</small></span><span class="ptf-set-chev">باز کنید</span>';
       det.addEventListener('toggle', function () {
         var c = this.querySelector('.ptf-set-chev'); if (c) c.textContent = this.open ? 'بستن' : 'باز کنید';
         /* در موبایل، بازشدن هم‌زمان چند بخش بلند باعث گم‌شدن مقصد می‌شد؛ این یک accordion واقعی است. */
-        if (this.open) detailsByTitle.forEach(function (item) { if (item.detail !== det) item.detail.open = false; });
+        if (this.open) {
+          detailsByTitle.forEach(function (item) { if (item.detail !== det) item.detail.open = false; });
+          settingsUiState().openTitle = title;
+        } else if (settingsUiState().openTitle === title) settingsUiState().openTitle = '';
       });
       var body = document.createElement('div');
       body.className = 'ptf-set-body';

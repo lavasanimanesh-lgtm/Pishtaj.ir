@@ -19,8 +19,8 @@ var zip = read('api/zip-attachments.php');
 var sup = read('supplier/index.html');
 var gate = read('_tools/uat/run-ci-gate.js');
 
-T('VERSION.json = v34.39.87', ver.crm_version === 'v34.39.87', ver.crm_version);
-T('inqreader.js cache-bust 34.39.87', /inqreader\.js\?v=34\.39\.87/.test(idx));
+T('VERSION.json = v34.39.88', ver.crm_version === 'v34.39.88', ver.crm_version);
+T('inqreader.js cache-bust 34.39.88', /inqreader\.js\?v=34\.39\.88/.test(idx));
 
 /* ① رفع پیشوند ZIP (rfq/) */
 T('کلاینت پیشوند rfq/ را می‌پذیرد', inq.indexOf("key.indexOf('rfq/') !== 0") > -1);

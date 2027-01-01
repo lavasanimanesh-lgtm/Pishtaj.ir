@@ -1144,6 +1144,9 @@ function autoCreateProjectFromCO(o) {
 }
 
 function offerNew(kind) {
+  /* آرگومان دوم فقط برای مسیر مستقیم RFQ است: فرم و autodraft عمومی بعد از
+     پیش‌پر همان درخواست رندر می‌شوند. امضای تابع برای callers قدیمی ثابت می‌ماند. */
+  var _options = arguments[1] || {};
   /* v34.8.40 (R2/T5-2c — DEV→IDB): پیش‌نویس‌ها در Dev-KV (IndexedDB) هستند؛ فرم
      فوراً با وضعیت تازه باز می‌شود و بررسیِ async پیش‌نویس ذخیره‌شده بلافاصله بعد
      انجام می‌شود (تا قبل از مهاجرت، devKv.get از legacy LS هم می‌خواند). */
@@ -1154,7 +1157,8 @@ function offerNew(kind) {
     buyerCd: '', buyerCo: '', buyerContact: '', buyerTel: '', inqNo: '',
     items: [{ name: '', desc: '', model: '', qty: 1, unit: 'NO', brand: '', dlv: '', price: 0 }], /* v122 US-278: ردیف پیش‌فرض */ terms: [], st: 'draft', vatNote: true
   });
-  offerForm();
+  if (!_options.deferForm) offerForm();
+  if (_options.deferDraft) return;
   try {
     if (window.ptfDevKv) window.ptfDevKv.get('ptf_autodraft_offer_' + kind, function (raw) {
       var draft = null;

@@ -1906,10 +1906,10 @@
       }
       var btns = document.querySelectorAll('.sb-i'); for (var i = 0; i < btns.length; i++) btns[i].classList.remove('act');
       if (btn) btn.classList.add('act'); document.getElementById('pgTitle').textContent = '🏛 هاب مالی';
-      /* ورود معمولی به هاب از تب تنخواه شروع می‌شود؛ اما sync پس از save/pull
-         از همان goPanel برای بازسازی پنل عبور می‌کند و نباید تب فعال کاربر را
-         به پیش‌فرض یا تب دیگری برگرداند. */
-      if (!window._ptfNavIsRefresh || !window._finHubTab) window._finHubTab = 'petty';
+      /* ورود عادی به هاب مالی از تب نخست شروع می‌شود؛ refresh داده/sync همان
+         تب فعال کاربر را نگه می‌دارد و history یا hash را هم عوض نمی‌کند. */
+      if (!window._ptfNavIsRefresh) window._finHubTab = 'petty';
+      else if (!window._finHubTab) window._finHubTab = 'petty';
       document.getElementById('panels').innerHTML = buildPetty(); renderPetty(); return;
     }
     _go(id, btn);

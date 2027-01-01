@@ -1647,16 +1647,28 @@
     } catch (e) { return false; }
   };
 
-  /* v34.39.87 (RFQ-DIRECT-OFFER): صدور پیشنهاد فقط برای نقشی مجاز است که
+  /* v34.39.88 (RFQ-DIRECT-OFFER): صدور پیشنهاد فقط برای نقشی مجاز است که
      پنل پیشنهادها را در RBAC دارد. همین گارد هم در رندر ردیف و هم در خود
      offerFromRfq اعمال می‌شود تا فراخوانی مستقیم از کنسول مسیر ناامن نشود. */
   window.ptfRfqCanCreateOffer = function () {
     try { return typeof canPanel === 'function' && !!canPanel('off'); }
     catch (eRbac) { return false; }
   };
-  window.ptfRfqOfferKind = function (r) {
+  window.ptfRfqOfferKind = function (r, requestedKind) {
+    var requested = String(requestedKind || '').toUpperCase();
+    if (requested === 'TO' || requested === 'CO' || requested === 'TC') return requested;
     var k = String((r && r.waiting) || '').toUpperCase();
     return k === 'CO' || k === 'TC' ? k : 'TO';
+  };
+  /* هر ردیف درخواست دو انتخاب صریح دارد؛ waiting فقط برای سازگاری
+     فراخوانی‌های قدیمی به‌عنوان fallback می‌ماند، نه منبع اجباری دکمه. */
+  window.ptfRfqOfferButtons = function (r) {
+    if (!window.ptfRfqCanCreateOffer()) return '';
+    var cd = ptfOnClickArg(r.cd);
+    return ['TO', 'CO'].map(function (kind) {
+      var label = kind === 'TO' ? 'فنی' : 'مالی';
+      return '<button type="button" class="bt bt-o rfq-create-offer rfq-create-offer-' + kind.toLowerCase() + '" data-rfq-action="offerFromRfq" data-offer-kind="' + kind + '" onclick="offerFromRfq(\'' + cd + '\',\'' + kind + '\')" title="ثبت پیشنهاد ' + label + ' (' + kind + ') برای این درخواست" aria-label="ثبت پیشنهاد ' + label + ' (' + kind + ') برای درخواست ' + escP(r.cd) + '">ثبت ' + kind + '</button>';
+    }).join(' ');
   };
 
   window.renderRfq = function () {
@@ -1756,13 +1768,10 @@
         customerInqLine = '<div style="font-size:10.5px;color:#0e7490;margin-top:2px">↳ درخواست کارفرما: <span dir="ltr">' + escP(String(r.inqNo).trim()) + '</span></div>';
       }
       var hasOff = ptfRfqHasOffer(r, offers, offerInq);
-      /* v34.39.87: همین دکمه، مسیر موجود offerFromRfq → offerNew → offerForm →
-         offerSave را باز می‌کند؛ وضعیت درخواست را دستی تغییر نمی‌دهد. */
-      var _offerKind = window.ptfRfqOfferKind(r);
-      var _offerKindLabel = _offerKind === 'CO' ? 'مالی' : (_offerKind === 'TC' ? 'فنی-مالی' : 'فنی');
-      var _offerBtn = window.ptfRfqCanCreateOffer()
-        ? '<button type="button" class="bt bt-o rfq-create-offer" data-rfq-action="offerFromRfq" data-offer-kind="' + _offerKind + '" onclick="offerFromRfq(\'' + ptfOnClickArg(r.cd) + '\')" title="ثبت پیشنهاد ' + _offerKindLabel + ' برای این درخواست" aria-label="ثبت پیشنهاد ' + _offerKindLabel + ' برای درخواست ' + escP(r.cd) + '">ثبت پیشنهاد</button> '
-        : '';
+      /* v34.39.88: صدور TO و CO از هر ردیف، با همان مسیر موجود
+         offerFromRfq → offerNew → offerForm → offerSave؛ وضعیت درخواست
+         را دستی تغییر نمی‌دهد. */
+      var _offerBtn = window.ptfRfqOfferButtons(r) + ' ';
       var asgNm = (typeof window.ptfRfqAssigneeLabel === 'function') ? window.ptfRfqAssigneeLabel(r) : ((r.assignee && (r.assignee.name || r.assignee.user)) || '');
       var asgBadge = asgNm ? (' ' + (typeof window.ptfRfqAssigneeHtml === 'function' ? window.ptfRfqAssigneeHtml(r, { compact: true }) : ('<span class="bd" style="background:#eff6ff;color:#1d4ed8">👤 ' + escP(asgNm) + '</span>'))) : '';
       var mineAsg = (typeof window.ptfRfqIsAssignedToMe === 'function' && window.ptfRfqIsAssignedToMe(r)) ? '1' : '0';
@@ -2646,15 +2655,15 @@
       waitList.forEach(function (r) {
         h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #fed7aa;flex-wrap:wrap">' +
           '<span style="font-size:12.5px"><b>' + escP(r.cd) + '</b> — ' + escP(r.co) + ' <span class="bd" style="background:#fef3c7;color:#b45309">منتظر ' + (r.waiting === 'TO' ? 'پیشنهاد فنی' : 'پیشنهاد مالی') + '</span></span>' +
-          (window.ptfRfqCanCreateOffer() ? '<button class="bt" style="padding:5px 12px;font-size:12px" onclick="offerFromRfq(\'' + ptfOnClickArg(r.cd) + '\')">صدور ' + r.waiting + ' ←</button>' : '') + '</div>';
+          window.ptfRfqOfferButtons(r) + '</div>';
       });
       h += '</div>';
     }
     return h + _buildOffers();
   };
 
-  window.offerFromRfq = function (cd) {
-    /* v34.39.87 (RFQ-DIRECT-OFFER): دکمهٔ ردیف و صف انتظار هر دو از همین
+  window.offerFromRfq = function (cd, requestedKind) {
+    /* v34.39.88 (RFQ-DIRECT-OFFER): دکمهٔ ردیف و صف انتظار هر دو از همین
        تابع عبور می‌کنند. ذخیره همچنان در offerSave موجود و فرمان register_offer
        سرور است؛ اینجا هیچ stTO/stCO یا مسیر ذخیرهٔ موازی ساخته نمی‌شود. */
     if (!window.ptfRfqCanCreateOffer()) {
@@ -2673,8 +2682,9 @@
       else if (typeof alert === 'function') alert(_unavailable);
       return { ok: false, reason: 'offer_form_unavailable' };
     }
-    var _kind = window.ptfRfqOfferKind(r);
-    offerNew(_kind);
+    var _kind = window.ptfRfqOfferKind(r, requestedKind);
+    /* فرم اولیه و autodraft عمومی نباید پیش از پیش‌پر RFQ رندر/بازیابی شوند. */
+    offerNew(_kind, { deferForm: true, deferDraft: true });
     /* offerNew فرم را با state تازه می‌سازد؛ پیش‌پر کردن بعد از آن و رندر
        دوباره، همان قرارداد موجود صف انتظار را حفظ می‌کند. */
     /* alias محلیِ همان state سراسری؛ در strict mode هم assignment به متغیر
